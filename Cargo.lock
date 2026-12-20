@@ -992,6 +992,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+ "themis-core",
  "thiserror",
 ]
 
@@ -1001,6 +1002,7 @@ version = "0.1.0"
 dependencies = [
  "memchr",
  "serde",
+ "socket2",
  "themis-core",
  "thiserror",
  "tokio",

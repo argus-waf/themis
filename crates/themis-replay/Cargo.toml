@@ -13,6 +13,7 @@ thiserror.workspace = true
 serde.workspace = true
 tokio.workspace = true
 memchr.workspace = true
+socket2.workspace = true
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["test-util"] }
