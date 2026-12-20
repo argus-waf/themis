@@ -962,6 +962,7 @@ dependencies = [
  "arrow-array",
  "arrow-buffer",
  "arrow-schema",
+ "bytes",
  "chrono",
  "hex",
  "memchr",
@@ -1030,7 +1031,10 @@ dependencies = [
  "chrono",
  "serde",
  "serde_json",
+ "sha2",
  "themis-core",
+ "themis-decisions",
+ "themis-metrics",
  "themis-score",
 ]
 
@@ -1080,6 +1084,7 @@ dependencies = [
  "themis-core",
  "themis-replay",
  "thiserror",
+ "tokio",
 ]
 
 [[package]]
