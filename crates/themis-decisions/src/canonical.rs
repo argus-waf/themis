@@ -17,6 +17,8 @@ const NO_SCORE: u32 = 0x7fc0_0000;
 #[derive(Clone, Debug)]
 pub struct SetDecisions {
     pub set: String,
+    /// the sha256 of the set file the decisions were made on - empty when unknown, as for an imported file
+    pub set_sha256: String,
     pub ids_digest: String,
     pub rows: usize,
     /// the row was sent or named in the file - not present means missing
@@ -117,6 +119,7 @@ impl Builder {
         Builder {
             d: SetDecisions {
                 set: set.to_string(),
+                set_sha256: String::new(),
                 ids_digest: ids_digest.to_string(),
                 rows,
                 present: Bits::new(rows),
@@ -184,6 +187,11 @@ impl Builder {
 }
 
 impl SetDecisions {
+    pub fn with_set_sha256(mut self, sha256: &str) -> Self {
+        self.set_sha256 = sha256.to_string();
+        self
+    }
+
     /// a live run's outcomes, one per row in the set's order - every row present
     pub fn from_outcomes(set: &str, ids_digest: &str, outcomes: &[Outcome], keep: Keep) -> Self {
         let mut b = Builder::new(set, ids_digest, outcomes.len(), keep);
@@ -409,6 +417,7 @@ impl SetDecisions {
         let sections = self.sections();
         let header = Header {
             set: self.set.clone(),
+            set_sha256: self.set_sha256.clone(),
             ids_digest: self.ids_digest.clone(),
             rows: self.rows as u64,
             counts: self.counts(),
@@ -476,6 +485,8 @@ impl SetDecisions {
 #[serde(deny_unknown_fields)]
 struct Header {
     set: String,
+    #[serde(default)]
+    set_sha256: String,
     ids_digest: String,
     rows: u64,
     counts: DecisionCounts,
@@ -577,6 +588,7 @@ fn decode(bytes: &[u8]) -> Result<SetDecisions, String> {
     let score = score.then(|| take(4 * n as u64).as_chunks::<4>().0.iter().map(|&x| f32::from_le_bytes(x)).collect());
     let d = SetDecisions {
         set: header.set,
+        set_sha256: header.set_sha256,
         ids_digest: header.ids_digest,
         rows: n,
         present,
@@ -678,7 +690,9 @@ mod tests {
         let header_end = first[MAGIC.len()..].iter().position(|&b| b == b'\n').unwrap();
         let header = std::str::from_utf8(&first[MAGIC.len()..MAGIC.len() + header_end]).unwrap();
         assert!(
-            header.starts_with("{\"set\":\"gate\",\"ids_digest\":\"d1\",\"rows\":100,\"counts\":{\"rows\":100,"),
+            header.starts_with(
+                "{\"set\":\"gate\",\"set_sha256\":\"\",\"ids_digest\":\"d1\",\"rows\":100,\"counts\":{\"rows\":100,"
+            ),
             "{header}"
         );
         assert!(header.ends_with(",\"codec\":\"zstd\"}"), "{header}");
@@ -753,7 +767,7 @@ mod tests {
         let (head, body) = d.canonical_parts();
         assert_eq!(
             std::str::from_utf8(&head).unwrap(),
-            "themis-decisions 1\n{\"set\":\"gate\",\"ids_digest\":\"d1\",\"rows\":10,\"counts\":{\"rows\":10,\
+            "themis-decisions 1\n{\"set\":\"gate\",\"set_sha256\":\"\",\"ids_digest\":\"d1\",\"rows\":10,\"counts\":{\"rows\":10,\
              \"allowed\":3,\"blocked\":3,\"rejected\":2,\"unanswered\":2,\"missing\":0,\"rejected_by_status\":{\
              \"400\":1,\"414\":1},\"unanswered_by_kind\":{\"connect\":1,\"timeout\":1}},\"sections\":[{\"name\":\
              \"present\",\"bytes\":2},{\"name\":\"answered\",\"bytes\":2},{\"name\":\"blocked\",\"bytes\":2},{\
@@ -766,7 +780,7 @@ mod tests {
     }
 
     // python3 building the same bytes from the crate docs alone gives this digest too
-    const PINNED_DIGEST: &str = "3c9559cda8a628daee906b527079c0314ed1944364306db0bcc285be8682fc48";
+    const PINNED_DIGEST: &str = "2ed0bc9fb55e25a2a4f019250da6edabbaf9ebeae25130516bc4f561bbbc422b";
 
     #[test]
     fn check_against_refuses_another_set() {

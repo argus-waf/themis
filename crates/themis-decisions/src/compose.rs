@@ -59,6 +59,12 @@ pub fn compose(
     combine: Combine,
 ) -> Result<Composed, DecisionsError> {
     let refuse = |m: String| Err(DecisionsError::Compose(m));
+    if !flagger.set_sha256.is_empty() && !decider.set_sha256.is_empty() && flagger.set_sha256 != decider.set_sha256 {
+        return refuse(format!(
+            "the flagger's decisions are on set file {} and the decider's on {}",
+            flagger.set_sha256, decider.set_sha256
+        ));
+    }
     if flagger.set != decider.set || flagger.ids_digest != decider.ids_digest || flagger.rows != decider.rows {
         return refuse(format!(
             "the flagger's decisions are for {} ({} rows, ids {}) and the decider's for {} ({} rows, ids {})",
