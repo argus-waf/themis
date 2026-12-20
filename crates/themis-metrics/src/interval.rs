@@ -171,17 +171,12 @@ fn ln(x: f64) -> f64 {
     let f = m - 1.0;
     let s = f / (2.0 + f);
     let z = s * s;
-    let r = z
-        * (2.0 / 3.0
-            + z * (2.0 / 5.0
-                + z * (2.0 / 7.0
-                    + z * (2.0 / 9.0
-                        + z * (2.0 / 11.0
-                            + z * (2.0 / 13.0
-                                + z * (2.0 / 15.0
-                                    + z * (2.0 / 17.0
-                                        + z * (2.0 / 19.0
-                                            + z * (2.0 / 21.0 + z * (2.0 / 23.0 + z * (2.0 / 25.0))))))))))));
+    // R = z (2/3 + z (2/5 + z (2/7 + ...))) by Horner, the same operations in the same order as the nested form
+    let mut r = 0.0;
+    for k in (1..=12).rev() {
+        r = r * z + 2.0 / (2 * k + 1) as f64;
+    }
+    let r = z * r;
     let log_m = f - s * (f - r);
     let k = k as f64;
     k * LN2_HI + (log_m + k * LN2_LO)
