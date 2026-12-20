@@ -22,9 +22,10 @@ body_contains = ""
 [http.allow]
 status = [200]
 
-# coraza.conf-recommended rejects a body over 12.5 MB on purpose (SecRequestBodyLimitAction Reject)
+# coraza.conf-recommended denies on purpose with these statuses - 413 for a body over 12.5 MB (SecRequestBodyLimitAction
+# Reject) and 400 from its rules 200002 to 200005 and 200009 (a body or uri that fails to parse, the argument limit)
 [declared]
-statuses = [413]
+statuses = [400, 413]
 reset = false
 
 [start]
