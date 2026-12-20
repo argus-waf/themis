@@ -101,8 +101,9 @@ fn main() -> anyhow::Result<()> {
         timed(&format!("digest, {what}"), || d.digest());
         println!("{:<44} {:>9.1} KB", format!(".tdec size, {what}"), std::fs::metadata(&path)?.len() as f64 / 1e3);
     }
-    let (blocked, counted) =
-        timed("effective under the default policy", || bare.effective(&labels, &Policy::default()));
+    let (blocked, counted) = timed("effective under the default policy", || {
+        bare.effective(&labels, &Policy::default(), &Default::default())
+    });
     println!("\nblocked {} of {} counted", blocked.count_ones(), counted.count_ones());
     std::fs::remove_dir_all(&dir)?;
     Ok(())

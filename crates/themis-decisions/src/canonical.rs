@@ -3,7 +3,7 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use themis_core::{Bits, Outcome, Policy, Unanswered, Verdict};
+use themis_core::{Bits, Declared, Outcome, Policy, Unanswered, Verdict};
 
 use crate::DecisionsError;
 
@@ -263,7 +263,7 @@ impl SetDecisions {
     }
 
     /// the policy applied: (counts as blocked, counted in the denominators) - missing rows count as unanswered
-    pub fn effective(&self, labels: &[u8], policy: &Policy) -> (Bits, Bits) {
+    pub fn effective(&self, labels: &[u8], policy: &Policy, declared: &Declared) -> (Bits, Bits) {
         assert_eq!(labels.len(), self.rows, "{} labels for a set of {} rows", labels.len(), self.rows);
         let mut blocked = Bits::new(self.rows);
         let mut counted = Bits::new(self.rows);
@@ -284,7 +284,7 @@ impl SetDecisions {
                 let kind = unanswered.next_if(|e| e.0 == r).map_or(Unanswered::NoDecision, |e| e.1);
                 Some(Outcome::unanswered(kind))
             };
-            if let Some(b) = policy.counts_as_blocked(outcome.as_ref(), label) {
+            if let Some(b) = policy.counts_as_blocked(outcome.as_ref(), label, declared) {
                 counted.set(row, true);
                 blocked.set(row, b);
             }
@@ -789,17 +789,25 @@ mod tests {
         let labels = [ATTACK, ATTACK, BENIGN, ATTACK, BENIGN, BENIGN];
         let row = |bits: &Bits| bits.iter().map(u8::from).collect::<Vec<_>>();
 
-        let (blocked, counted) = d.effective(&labels, &Policy::default());
+        let none = Declared::default();
+        let (blocked, counted) = d.effective(&labels, &Policy::default(), &none);
         assert_eq!(row(&blocked), vec![0, 1, 1, 0, 1, 1]);
         assert_eq!(row(&counted), vec![1, 1, 1, 1, 1, 1]);
 
         let wcp = Policy { rejected: RejectedAs::Allowed, unanswered: UnansweredAs::Dropped, ..Policy::default() };
-        let (blocked, counted) = d.effective(&labels, &wcp);
+        let (blocked, counted) = d.effective(&labels, &wcp, &none);
         assert_eq!(row(&blocked), vec![0, 1, 0, 0, 0, 0]);
         assert_eq!(row(&counted), vec![1, 1, 1, 0, 0, 0]);
 
-        let (_, counted) = d.effective(&[UNLABELED; 6], &Policy::default());
-        assert_eq!(row(&counted), vec![1, 1, 1, 0, 0, 0]);
+        let (_, counted) = d.effective(&[UNLABELED; 6], &Policy::default(), &none);
+        assert_eq!(row(&counted), vec![1, 1, 0, 0, 0, 0]);
+
+        let attacks = [ATTACK; 6];
+        let (blocked, _) = d.effective(&attacks, &Policy::default(), &none);
+        assert_eq!(row(&blocked), vec![0, 1, 0, 0, 0, 0]);
+        let declared = Declared { statuses: vec![414], reset: false };
+        let (blocked, _) = d.effective(&attacks, &Policy::default(), &declared);
+        assert_eq!(row(&blocked), vec![0, 1, 1, 0, 0, 0]);
     }
 
     #[test]
