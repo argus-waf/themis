@@ -85,15 +85,30 @@ pub fn init(repo: &Path, waf: &str) -> Result<ExitCode> {
     let text = text.replacen("name = \"generic\"", &format!("name = \"{waf}\""), 1);
     std::fs::create_dir_all(dst.parent().expect("a parent"))?;
     std::fs::write(&dst, text)?;
-    println!("wrote {} from {} - fill in every field marked required", repo::rel(repo, &dst), repo::rel(repo, &src));
+    println!(
+        "wrote {} from {} - fill in every value marked FILL IN, then run `themis check --waf {waf}`",
+        repo::rel(repo, &dst),
+        repo::rel(repo, &src)
+    );
     Ok(ExitCode::SUCCESS)
 }
 
 fn check_waf(repo: &Path, path: &Path) -> Result<()> {
     let l = Loaded::read(path)?;
     l.subject.check().with_context(|| repo::rel(repo, path))?;
-    let unfilled: Vec<_> = l.text.lines().filter(|x| x.contains("REQUIRED")).collect();
-    ensure!(unfilled.is_empty(), "{}: {} fields still read REQUIRED", repo::rel(repo, path), unfilled.len());
+    let unfilled: Vec<&str> = l
+        .text
+        .lines()
+        .filter(|x| !x.trim_start().starts_with('#') && x.contains("FILL IN"))
+        .filter_map(|x| x.split('=').next().map(str::trim))
+        .collect();
+    ensure!(unfilled.is_empty(), "{}: still to fill in - {}", repo::rel(repo, path), unfilled.join(", "));
+    ensure!(!l.subject.owner.trim().is_empty(), "{}: owner is empty - give your GitHub handle", repo::rel(repo, path));
+    ensure!(
+        l.subject.name == path.parent().and_then(|d| d.file_name()).and_then(|n| n.to_str()).unwrap_or_default(),
+        "{}: name must be the folder's slug",
+        repo::rel(repo, path)
+    );
     Ok(())
 }
 

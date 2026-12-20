@@ -1,8 +1,10 @@
-# a template for Check Point's WAF (CloudGuard WAF, open-appsec's managed edition) in front of Themis's origin - copy it
-# to subjects/check-point.toml and fill every value marked FILL IN before the first run. Settle the configuration once,
+# Check Point's WAF (CloudGuard WAF, open-appsec's managed edition) in front of Themis's origin - `themis init --waf check-point` writes this to results/check-point/WAF.toml. Fill
+# every value marked FILL IN before the first run, then `themis check --waf check-point`. Settle the configuration once,
 # the way it would ship to a customer: a setting changed after any result is a new version with its own run
 name = "check-point"
 display = "Check Point CloudGuard WAF"
+# FILL IN your GitHub handle - who runs and answers for this WAF
+owner = "FILL IN"
 # FILL IN the agent version, the mode and the confidence, for example "agent-1.1.25-prevent-high"
 version = "FILL IN"
 role = "decider"

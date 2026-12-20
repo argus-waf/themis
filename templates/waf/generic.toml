@@ -1,0 +1,60 @@
+# a WAF in front of Themis's origin - `themis init --waf <slug>` writes this to results/<slug>/WAF.toml. Fill every
+# value marked FILL IN before the first run, then `themis check --waf <slug>`. Settle the configuration once, the way it
+# would ship to a customer: a setting changed after any result is a new version with its own run
+name = "generic"
+# FILL IN the product's name as the reports should print it
+display = "FILL IN"
+# FILL IN your GitHub handle - who runs and answers for this WAF
+owner = "FILL IN"
+# FILL IN the product version and the mode or profile, for example "4.2-blocking-strict"
+version = "FILL IN"
+role = "decider"
+# FILL IN the product family in lowercase, such as the vendor's name
+family = "FILL IN"
+kind = "http"
+third_party = true
+description = "FILL IN one line on what the WAF is and how it sits in front of the origin"
+
+[http]
+# FILL IN where the WAF listens
+url = "http://127.0.0.1:8080"
+# proxy - an allowed request reaches themis origin and comes back with its nonce
+mode = "proxy"
+# FILL IN the host the WAF's policy is defined for when it matches by host, else leave it empty
+host = ""
+health = "/"
+
+[http.block]
+# FILL IN the status of its block page - 403 unless it is set to answer otherwise
+status = [403]
+# optional - a phrase of the block page, so a 403 from anywhere else is not read as its block
+body_contains = ""
+
+[http.allow]
+status = [200]
+
+# FILL IN every other status it answers on purpose when it stops a request, and whether it ever resets the connection
+# instead - a web server's own 400, 413 and 414 are rejections, not blocks, unless the WAF makes them so
+[declared]
+statuses = []
+reset = false
+
+[replay]
+concurrency = 8
+timeout_ms = 30000
+
+[speed]
+# a vendor WAF can't be held to one core - its reading is labelled as served
+one_core = false
+# true only when response caching and anything that learns from traffic are off for the reading
+memo_off = false
+
+[facts]
+# FILL IN each of these before the first run - strings only
+product = "FILL IN"
+product_version = "FILL IN"
+mode = "FILL IN its protection mode or profile - a detect-only mode never blocks, so a run needs the blocking one"
+learning_state = "FILL IN whether it learns from traffic, and for how long it learned before the run"
+rules_updated = "FILL IN when its rules, signatures or models were last updated"
+features_off = "FILL IN what was turned off: rate limiting, bot protection, IP reputation, anything that reacts to volume or source"
+threshold_source = "FILL IN where its settings came from - the vendor's default or a documented choice made before the first run"
