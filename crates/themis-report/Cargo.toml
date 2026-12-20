@@ -10,7 +10,12 @@ publish.workspace = true
 [dependencies]
 themis-core.workspace = true
 themis-score.workspace = true
+themis-metrics.workspace = true
 anyhow.workspace = true
 serde.workspace = true
-serde_json.workspace = true
+serde_json = { workspace = true, features = ["float_roundtrip"] }
 chrono.workspace = true
+
+[dev-dependencies]
+themis-decisions.workspace = true
+sha2.workspace = true
