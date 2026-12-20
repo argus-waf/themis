@@ -1,11 +1,11 @@
+use std::collections::HashSet;
 use std::collections::hash_map::Entry;
-use std::collections::{HashMap, HashSet};
 
 use serde::{Deserialize, Serialize};
 use themis_core::{IdError, Ids};
 
 use crate::canonical::{Builder, us_from_ms};
-use crate::{DecisionCounts, DecisionsError, EXAMPLES, InputDecision, Keep, SetDecisions};
+use crate::{DecisionCounts, DecisionsError, EXAMPLES, IdMap, InputDecision, Keep, SetDecisions};
 
 /// a set's ids in row order with their digest, as the data layer loaded them
 #[derive(Clone, Copy, Debug)]
@@ -127,9 +127,9 @@ pub fn bind(decisions: &[InputDecision], sets: &[SetRef<'_>], keep: Keep) -> Res
 }
 
 /// every id's rows across the sets, refusing what Ids::positions refuses within one set
-fn index<'a>(sets: &[SetRef<'a>]) -> Result<HashMap<&'a str, Place>, DecisionsError> {
+fn index<'a>(sets: &[SetRef<'a>]) -> Result<IdMap<&'a str, Place>, DecisionsError> {
     let total = sets.iter().map(|s| s.ids.len()).sum();
-    let mut index: HashMap<&'a str, Place> = HashMap::with_capacity(total);
+    let mut index: IdMap<&'a str, Place> = IdMap::with_capacity_and_hasher(total, Default::default());
     for (set, s) in sets.iter().enumerate() {
         let refuse = |source| DecisionsError::SetIds { set: s.name.to_string(), source };
         if s.ids.len() > u32::MAX as usize {

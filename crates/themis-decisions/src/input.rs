@@ -15,7 +15,7 @@ use parquet::arrow::arrow_reader::ParquetRecordBatchReaderBuilder;
 use serde::de::{self, Deserialize, Deserializer, Visitor};
 use themis_core::{Outcome, Unanswered};
 
-use crate::{DecisionsError, EXAMPLES};
+use crate::{DecisionsError, EXAMPLES, IdMap};
 
 /// one row of a decisions file. No decision (blocked None) means the row is unanswered, with the reason's kind or
 /// `no-decision`
@@ -72,7 +72,7 @@ pub fn read_decisions(path: &Path) -> Result<Vec<InputDecision>, DecisionsError>
 }
 
 fn refuse_duplicates(rows: &[InputDecision]) -> Result<(), DecisionsError> {
-    let mut seen: HashMap<&str, bool> = HashMap::with_capacity(rows.len());
+    let mut seen: IdMap<&str, bool> = IdMap::with_capacity_and_hasher(rows.len(), Default::default());
     let mut repeated = Vec::new();
     for r in rows {
         match seen.get_mut(r.id.as_str()) {
@@ -502,6 +502,18 @@ fn text(s: Option<&str>) -> Cell<'_> {
     s.map_or(Cell::Null, |s| Cell::Str(Cow::Borrowed(s)))
 }
 
+// a byte column some writers use for text
+fn utf8<'a>(bytes: impl Iterator<Item = Option<&'a [u8]>>) -> Result<Vec<Cell<'a>>, String> {
+    bytes
+        .map(|b| match b {
+            None => Ok(Cell::Null),
+            Some(b) => std::str::from_utf8(b)
+                .map(|s| Cell::Str(Cow::Borrowed(s)))
+                .map_err(|_| "bytes that are not UTF-8".into()),
+        })
+        .collect()
+}
+
 fn cells(a: &dyn Array) -> Result<Vec<Cell<'_>>, String> {
     Ok(match a.data_type() {
         DataType::Null => vec![Cell::Null; a.len()],
@@ -519,6 +531,9 @@ fn cells(a: &dyn Array) -> Result<Vec<Cell<'_>>, String> {
         DataType::Utf8 => a.as_string::<i32>().iter().map(text).collect(),
         DataType::LargeUtf8 => a.as_string::<i64>().iter().map(text).collect(),
         DataType::Utf8View => a.as_string_view().iter().map(text).collect(),
+        DataType::Binary => utf8(a.as_binary::<i32>().iter())?,
+        DataType::LargeBinary => utf8(a.as_binary::<i64>().iter())?,
+        DataType::BinaryView => utf8(a.as_binary_view().iter())?,
         DataType::Dictionary(_, _) => {
             let d = a.as_any_dictionary();
             let values = cells(d.values().as_ref())?;
@@ -732,6 +747,28 @@ mod tests {
             ],
         );
         assert_eq!(blocked(&read_decisions(&floats).unwrap()), vec![Some(true), Some(false), None]);
+    }
+
+    #[test]
+    fn parquet_reads_byte_columns_as_text() {
+        use arrow_array::BinaryArray;
+        let p = write_parquet(
+            "binary.parquet",
+            vec![
+                ("id", Arc::new(BinaryArray::from_vec(vec![b"a", b"b"]))),
+                ("blocked", Arc::new(BooleanArray::from(vec![true, false]))),
+            ],
+        );
+        let rows = read_decisions(&p).unwrap();
+        assert_eq!((rows[0].id.as_str(), rows[1].blocked), ("a", Some(false)));
+        let bad = write_parquet(
+            "badbytes.parquet",
+            vec![
+                ("id", Arc::new(BinaryArray::from_vec(vec![b"a", &[0xff, 0xfe]]))),
+                ("blocked", Arc::new(BooleanArray::from(vec![true, false]))),
+            ],
+        );
+        assert!(read_decisions(&bad).unwrap_err().to_string().contains("not UTF-8"));
     }
 
     #[test]

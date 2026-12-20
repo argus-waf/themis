@@ -738,6 +738,28 @@ mod tests {
         assert!(SetDecisions::from_bytes(&join(&unknown, &body)).unwrap_err().to_string().contains("unknown field"));
     }
 
+    // pins the canonical form - a change here is a new format version, never an edit of version 1
+    #[test]
+    fn the_canonical_bytes_are_pinned() {
+        let d = sample(10, Keep { latency: true, score: true });
+        let (head, body) = d.canonical_parts();
+        assert_eq!(
+            std::str::from_utf8(&head).unwrap(),
+            "themis-decisions 1\n{\"set\":\"gate\",\"ids_digest\":\"d1\",\"rows\":10,\"counts\":{\"rows\":10,\
+             \"allowed\":3,\"blocked\":3,\"rejected\":2,\"unanswered\":2,\"missing\":0,\"rejected_by_status\":{\
+             \"400\":1,\"414\":1},\"unanswered_by_kind\":{\"connect\":1,\"timeout\":1}},\"sections\":[{\"name\":\
+             \"present\",\"bytes\":2},{\"name\":\"answered\",\"bytes\":2},{\"name\":\"blocked\",\"bytes\":2},{\
+             \"name\":\"rejected\",\"bytes\":16},{\"name\":\"unanswered\",\"bytes\":14},{\"name\":\"attempts\",\
+             \"bytes\":9},{\"name\":\"latency_us\",\"bytes\":40},{\"name\":\"score\",\"bytes\":40}],\"codec\":\
+             \"zstd\"}\n"
+        );
+        assert_eq!(&body[..6], &[0xff, 0x03, 0xfb, 0x01, 0x89, 0x00]);
+        assert_eq!(d.digest(), PINNED_DIGEST);
+    }
+
+    // python3 building the same bytes from the crate docs alone gives this digest too
+    const PINNED_DIGEST: &str = "3c9559cda8a628daee906b527079c0314ed1944364306db0bcc285be8682fc48";
+
     #[test]
     fn check_against_refuses_another_set() {
         let d = sample(10, Keep::default());
