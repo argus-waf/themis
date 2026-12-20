@@ -17,7 +17,7 @@ use themis_core::{Outcome, Unanswered};
 
 use crate::{DecisionsError, EXAMPLES, IdMap};
 
-/// one row of a decisions file. No decision (blocked None) means the row is unanswered, with the reason's kind or
+/// one row of a decisions file - no decision (blocked None) means the row is unanswered, with the reason's kind or
 /// `no-decision`
 #[derive(Clone, Debug, PartialEq)]
 pub struct InputDecision {

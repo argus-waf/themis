@@ -18,8 +18,8 @@ impl Interval {
     }
 }
 
-/// a rate with its interval, the counts it came from and how the interval was made - "wilson-95", or
-/// "cluster-bootstrap-95/2000/<seed>"
+/// a rate with its interval, the counts it came from and how the interval was made - `"wilson-95"` or
+/// `"cluster-bootstrap-95/2000/<seed>"`
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Estimate {
     pub value: f64,
@@ -40,7 +40,7 @@ impl Estimate {
 // intervals at 95% equal to theirs bit for bit
 const Z95: f64 = 1.959963984540054;
 
-/// the two-sided normal quantile for a confidence - z_for(0.95) is 1.959963984540054. Panics unless 0 < confidence < 1
+/// the two-sided normal quantile for a confidence (z_for(0.95) is 1.959963984540054) - panics unless 0 < confidence < 1
 pub fn z_for(confidence: f64) -> f64 {
     assert!(confidence > 0.0 && confidence < 1.0, "confidence {confidence} is not inside (0, 1)");
     if confidence == 0.95 {
@@ -52,7 +52,7 @@ pub fn z_for(confidence: f64) -> f64 {
 }
 
 /// the standard normal's inverse CDF by Wichura's AS241 (PPND16), good to about 1e-16 relative - the float steps of
-/// Python's statistics.NormalDist.inv_cdf, with the logarithm computed here. Panics unless 0 < p < 1
+/// Python's statistics.NormalDist.inv_cdf with the logarithm computed here - panics unless 0 < p < 1
 pub fn normal_quantile(p: f64) -> f64 {
     assert!(p > 0.0 && p < 1.0, "p {p} is not inside (0, 1)");
     let q = p - 0.5;
@@ -152,7 +152,7 @@ const LN2_LO: f64 = f64::from_bits(0x3dea_39ef_3579_3c76);
 const TWO_54: f64 = f64::from_bits(0x4350_0000_0000_0000);
 
 // the natural log from + - * / alone, so it rounds the same on every machine - libm's log may differ by an ulp
-// between platforms. x = m 2^k with m in (sqrt(1/2), sqrt(2)], then log(m) = 2 atanh(f / (2 + f)) with f = m - 1
+// between platforms - x = m 2^k with m in (sqrt(1/2), sqrt(2)], then log(m) = 2 atanh(f / (2 + f)) with f = m - 1
 // written as f - s (f - R) as fdlibm does, which keeps it within about an ulp
 fn ln(x: f64) -> f64 {
     debug_assert!(x > 0.0 && x.is_finite());
@@ -183,7 +183,7 @@ fn ln(x: f64) -> f64 {
 }
 
 /// the Wilson score interval for hits out of n, clamped to [0, 1] - exactly 0 below no hits and exactly 1 above all
-/// hits, where the plain formula can leave a float's dust. None when n is 0
+/// hits, where the plain formula can leave a float's dust - or None when n is 0
 pub fn wilson(hits: u64, n: u64, confidence: f64) -> Option<Interval> {
     if n == 0 {
         return None;

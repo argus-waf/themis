@@ -67,7 +67,7 @@ pub fn counts(hits: &Bits, mask: Option<&Bits>) -> Counts {
     }
 }
 
-/// counts per group code, in code order. Rows the mask leaves out and rows coded u32::MAX (no group) are skipped
+/// counts per group code, in code order - rows the mask leaves out and rows coded u32::MAX (no group) are skipped
 pub fn counts_by_group(hits: &Bits, groups: &[u32], n_groups: usize, mask: Option<&Bits>) -> Vec<Counts> {
     assert_eq!(groups.len(), hits.len(), "{} group codes for {} rows", groups.len(), hits.len());
     if let Some(m) = mask {

@@ -16,7 +16,7 @@ impl BootstrapConfig {
         BootstrapConfig { reps: 2000, seed: seed.into(), confidence: 0.95 }
     }
 
-    /// "<name>-95/2000/<seed>"
+    /// `"<name>-95/2000/<seed>"`
     pub fn method(&self, name: &str) -> String {
         format!("{name}-{}/{}/{}", percent_label(self.confidence), self.reps, self.seed)
     }
@@ -32,10 +32,10 @@ pub struct Bootstrap {
     pub dropped: usize,
 }
 
-/// resamples clusters with replacement and hands the statistic each cluster's multiplicity in the draw. Replicate r
+/// resamples clusters with replacement and hands the statistic each cluster's multiplicity in the draw - replicate r
 /// takes draws r n .. (r + 1) n of one [`SeededRng`] stream seeded with `cfg.seed`, each `below(n)` for n clusters, so
-/// any language can redraw it. The interval is the percentile interval over the replicates that are not NaN (NaN
-/// bounds when every one is)
+/// any language can redraw it - and reads the percentile interval over the replicates that are not NaN (NaN bounds
+/// when every one is)
 pub fn cluster_bootstrap(n_clusters: usize, cfg: &BootstrapConfig, mut stat: impl FnMut(&[u32]) -> f64) -> Bootstrap {
     let mut rng = SeededRng::from_seed_str(&cfg.seed);
     let mut weights = vec![0u32; n_clusters];
@@ -54,8 +54,8 @@ pub fn cluster_bootstrap(n_clusters: usize, cfg: &BootstrapConfig, mut stat: imp
 }
 
 /// numpy's default (linear) percentile of sorted values, q in percent: v = (n - 1) (q / 100), then the same lerp numpy
-/// takes between the two values around v - from the upper one when the fraction is 0.5 or more. NaN when empty.
-/// Panics unless 0 <= q <= 100
+/// takes between the two values around v - from the upper one when the fraction is 0.5 or more - NaN when empty and
+/// a panic unless 0 <= q <= 100
 pub fn percentile(sorted: &[f64], q: f64) -> f64 {
     assert!((0.0..=100.0).contains(&q), "percentile {q} is not inside [0, 100]");
     let n = sorted.len();
@@ -72,7 +72,7 @@ pub fn percentile(sorted: &[f64], q: f64) -> f64 {
     if gamma >= 0.5 { b - diff * (1.0 - gamma) } else { a + diff * gamma }
 }
 
-/// the central interval of sorted replicates at a confidence. The tail is rounded to 1e-9 percent first, so 95% reads
+/// the central interval of sorted replicates at a confidence - the tail is rounded to 1e-9 percent first, so 95% reads
 /// the 2.5th and 97.5th percentiles exactly as a Python scorer passes them to numpy
 pub fn percentile_interval(sorted: &[f64], confidence: f64) -> Interval {
     assert!(confidence > 0.0 && confidence < 1.0, "confidence {confidence} is not inside (0, 1)");
@@ -91,8 +91,8 @@ fn pooled(per_cluster: &[Counts], weights: &[u32]) -> f64 {
     if n == 0 { f64::NAN } else { hits as f64 / n as f64 }
 }
 
-/// the pooled rate (every hit over every row) with a bootstrap interval over clusters - benign requests by site,
-/// attacks by payload. None when there are no rows
+/// the pooled rate (every hit over every row) with a bootstrap interval over clusters - benign requests by site and
+/// attacks by payload - or None when there are no rows
 pub fn rate_by_cluster(per_cluster: &[Counts], cfg: &BootstrapConfig) -> Option<Estimate> {
     let total: Counts = per_cluster.iter().copied().sum();
     let value = total.rate()?;
@@ -118,8 +118,8 @@ pub struct PairedEstimate {
     pub method: String,
 }
 
-/// the difference of two pooled rates on the same clusters (a[i] and b[i] are one cluster read by two subjects), with
-/// both resampled by the same draws. None when either side has no rows
+/// the difference of two pooled rates on the same clusters (`a[i]` and `b[i]` are one cluster read by two subjects),
+/// with both resampled by the same draws - None when either side has no rows
 pub fn paired_difference(a: &[Counts], b: &[Counts], cfg: &BootstrapConfig) -> Option<PairedEstimate> {
     assert_eq!(a.len(), b.len(), "paired clusters must line up - {} against {}", a.len(), b.len());
     let (ta, tb): (Counts, Counts) = (a.iter().copied().sum(), b.iter().copied().sum());

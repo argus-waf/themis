@@ -45,10 +45,13 @@ pub struct CascadeBreakdown {
     pub latency_composed: bool,
 }
 
-/// the pipeline's decisions from a flagger's and a decider's on the same set, both complete. Under And a row the
-/// flagger allows is allowed, a flagged row takes the decider's outcome, a row the flagger left unanswered is
-/// Unanswered(Upstream) and one it rejected stays rejected with its status. Under Or a block from either side blocks,
-/// then a rejection from either rejects, then a row either side left unanswered is unanswered, the flagger's kind first
+/// the pipeline's decisions from a flagger's and a decider's on the same set, both complete
+///
+/// under And a row the flagger allows is allowed, a flagged row takes the decider's outcome, a row the flagger left
+/// unanswered is Unanswered(Upstream) and one it rejected stays rejected with its status
+///
+/// under Or a block from either side blocks, then a rejection from either rejects, then a row either side left
+/// unanswered is unanswered with the flagger's kind first
 pub fn compose(
     flagger: &SetDecisions,
     decider: &SetDecisions,

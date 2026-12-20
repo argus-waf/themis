@@ -46,8 +46,8 @@ enum Place {
     Many(Vec<(u32, u32)>),
 }
 
-/// places each decision on its set's row. An id in several sets decides it in each. Ids in no set and an id decided
-/// twice are refused; rows the decisions leave out are reported, not refused - a missing row counts as unanswered
+/// places each decision on its set's row, in every set that holds its id - ids in no set and an id decided twice are
+/// refused, while rows the decisions leave out are reported, not refused, and count as unanswered
 pub fn bind(decisions: &[InputDecision], sets: &[SetRef<'_>], keep: Keep) -> Result<Bound, DecisionsError> {
     for s in sets {
         let found = s.ids.digest();

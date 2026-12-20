@@ -1,5 +1,5 @@
-//! Times reading, binding and writing the decisions of a set the size of the WCP diagnosis half (541,434 rows), and
-//! prints the canonical file's size with bitsets only and with latency.
+//! times reading, binding and writing the decisions of a set the size of the WCP diagnosis half (541,434 rows) and
+//! prints the canonical file's size with bitsets only and with latency
 //!
 //!     cargo run --release -p themis-decisions --example measure
 

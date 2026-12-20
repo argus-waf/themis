@@ -13,7 +13,7 @@ const LEVEL: i32 = 19;
 const NO_LATENCY: u32 = u32::MAX;
 const NO_SCORE: u32 = 0x7fc0_0000;
 
-/// one subject's decisions on one set, keyed by the set's row order. See the crate docs for the file it writes
+/// one subject's decisions on one set, keyed by the set's row order - the crate docs describe the file it writes
 #[derive(Clone, Debug)]
 pub struct SetDecisions {
     pub set: String,
@@ -193,9 +193,9 @@ impl SetDecisions {
         b.finish()
     }
 
-    /// the row's outcome, None when it is missing. Status survives only on rejected rows; attempts come back as kept,
-    /// else 1 for a row answered or lost after it was written (stale, reset, timeout, bad answer, stage) and 0 for one
-    /// never written - a decisions file's answered rows read back 1 rather than the 0 they began with
+    /// the row's outcome, None when it is missing - status survives only on rejected rows, and attempts come back as
+    /// kept, else 1 for a row answered or lost after it was written (stale, reset, timeout, bad answer, stage) and 0
+    /// for one never written, so a decisions file's answered rows read back 1 rather than the 0 they began with
     pub fn outcome(&self, row: usize) -> Option<Outcome> {
         if !self.present.get(row) {
             return None;

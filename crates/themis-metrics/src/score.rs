@@ -3,9 +3,10 @@ use themis_core::{Bits, Label, Policy, Role};
 
 use crate::{Counts, Interval};
 
-/// the one number a run ends on. The formula is the owner's call - this crate only fixes what it reads and returns.
-/// A formula is named by its id and version, and a stored score always carries both, so a change of formula is a new
-/// version that `themis rescore` can apply to every stored run
+/// the one number a run ends on - the formula is the owner's call and this crate only fixes what it reads and returns
+///
+/// a stored score carries the formula's id and version, so a change of formula is a new version that `themis rescore`
+/// can apply to every stored run
 pub trait FinalScore {
     /// a stable name, such as "ts-1"
     fn id(&self) -> &str;

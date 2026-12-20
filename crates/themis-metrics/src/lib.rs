@@ -1,11 +1,11 @@
-//! Metric primitives for Themis: counts and rates by group, Wilson intervals, the seeded cluster bootstrap and
-//! paired differences, plus the trait the final score will implement.
+//! metric primitives for Themis - counts and rates by group, Wilson intervals, the seeded cluster bootstrap and
+//! paired differences, plus the trait the final score will implement
 //!
-//! Every number must come out the same on any machine and in any later version, so:
+//! every number must come out the same on any machine and in any later version, so:
 //! - counts are integers, and a rate is one division of two of them
 //! - results never follow a hash map's iteration order
 //! - no float sum depends on threads - nothing here runs in parallel
-//! - floats only go through IEEE operations every platform rounds the same way (+ - * / and sqrt). The one logarithm
+//! - floats only go through IEEE operations every platform rounds the same way (+ - * / and sqrt) - the one logarithm
 //!   the normal quantile needs is computed here from those, not taken from the platform's libm
 //! - the only randomness is [`themis_core::SeededRng`], named by its seed in every estimate's `method`
 
