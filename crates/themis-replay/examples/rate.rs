@@ -1,4 +1,4 @@
-//! how fast the replayer goes against themis-origin on loopback, and the blocking speed client's floor.
+//! how fast the replayer goes against themis-origin on loopback - and the blocking speed client's floor
 //! cargo run --release --example rate -p themis-replay -- [rows] [connections] [client threads] [origin threads]
 
 use std::sync::Arc;
@@ -11,7 +11,7 @@ fn arg(i: usize, default: usize) -> usize {
     std::env::args().nth(i).and_then(|a| a.parse().ok()).unwrap_or(default)
 }
 
-/// browser-shaped rows - a few hundred bytes each, one in ten a form post
+/// browser-shaped rows - a few hundred bytes each - one in ten a form post
 fn rows(n: usize) -> Requests {
     let mut rng = SeededRng::from_seed_str("rate");
     (0..n)

@@ -25,8 +25,8 @@ pub enum Combine {
     /// a block needs both - the flagger's pass is final and only what it flags reaches the decider
     #[default]
     And,
-    /// either one blocks - for ensembles. the decider sees every row the flagger does not block, and a block from
-    /// either side wins - then a rejection from either - then a row either left unanswered (the flagger's kind first)
+    /// either one blocks - for ensembles. the decider sees every row the flagger does not block - a block from either
+    /// side wins - then a rejection from either - then a row either left unanswered (the flagger's kind first)
     Or,
 }
 
@@ -89,8 +89,8 @@ pub struct Pipeline {
     pub forwarded: usize,
 }
 
-/// the pipeline on the client - every row to the flagger as one replay, then the forwarded rows to the decider as a
-/// second one - so both stages get the full re-send, repair and breaker rules. progress counts the flagger's pass
+/// the pipeline on the client - every row to the flagger as one replay and then the forwarded rows to the decider as
+/// a second one - so both stages get the full re-send, repair and breaker rules. progress counts the flagger's pass
 pub async fn pipeline(
     flagger: &Client,
     decider: &Client,
@@ -173,7 +173,7 @@ pub const T_F: &str = "X-Themis-T-F-ns";
 pub const T_D: &str = "X-Themis-T-D-ns";
 
 /// themis-cascade - forwards each request's exact bytes to the flagger and on its block to the decider over kept-alive
-/// pools, and answers 403 when both block - 200 when the flagger allows - 200 with `X-Themis-Stage: d` when the decider
+/// pools - and answers 403 when both block - 200 when the flagger allows - 200 with `X-Themis-Stage: d` when the decider
 /// allows - 502 with `X-Themis-Stage-Error: first|second` when a stage fails - and any other stage answer's status with
 /// `X-Themis-Rejected-By: f|d`. every answer carries the stages' times in `X-Themis-T-F-ns` and `X-Themis-T-D-ns`
 pub async fn serve(listener: TcpListener, flagger: Stage, decider: Stage) {
@@ -235,7 +235,7 @@ async fn front(mut stream: TcpStream, pools: Arc<[Pool; 2]>) {
     }
 }
 
-/// a stage's own status goes back as it was - a 1xx cannot, so it goes back as a 502 marked the same way
+/// a stage's own status goes back as it was - a 1xx cannot so it goes back as a 502 marked the same way
 fn passed_back(out: &mut Vec<u8>, status: Option<u16>, by: &str, times: (Option<u64>, Option<u64>), close: bool) {
     let status = status.filter(|&s| s >= 200).unwrap_or(502);
     head(out, status, &[(REJECTED_BY, by)], times, close);

@@ -66,7 +66,7 @@ async fn passes_run_abba_with_a_callback_around_each() {
             assert_eq!(*m, Some(v[1]));
         }
     }
-    // 4 passes of 40 rows on each side, each pass on its own connection
+    // 4 passes of 40 rows on each side - each pass on its own connection
     assert_eq!((a.seen().len(), a.connections()), (160, 4));
 }
 

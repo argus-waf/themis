@@ -104,7 +104,7 @@ async fn answer_framings_are_all_read() {
         ]
     );
     assert!(r.outcomes.iter().all(|o| o.attempts == 1));
-    // the close-delimited, HTTP/1.0, Connection: close and over-long answers each end their connection
+    // the close-delimited - HTTP/1.0 - Connection: close and over-long answers each end their connection
     assert_eq!(r.stats.connections, 5);
     assert_eq!(server.connections(), 5);
 }
@@ -138,7 +138,7 @@ async fn bodies_get_their_length_and_host_field_rows_one_host() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_error_kinds_and_their_attempts() {
     let server = FaultServer::paths().await.unwrap();
-    // each row alone on a fresh connection, so a dropped connection reads as reset rather than stale
+    // each row alone on a fresh connection - so a dropped connection reads as reset rather than stale
     for (path, kind, attempts) in [
         ("/reset", Unanswered::Reset, 2),
         ("/close", Unanswered::Reset, 2),
@@ -185,7 +185,7 @@ async fn a_stale_connection_is_resent_once_on_a_fresh_one() {
     );
     assert_eq!((r.stats.resends, r.stats.connections, r.stats.repair_sent), (1, 2, 0));
 
-    // stale, then the re-send on a fresh connection fails too: reset, and no second re-send
+    // stale - then the re-send on a fresh connection fails too - reset with no second re-send
     let r = run(server.endpoint(), quick(), &["/allow", "/close"]).await;
     assert_eq!(shape(&r.outcomes[1]), (Verdict::Unanswered, Some(Unanswered::Reset), None, 3));
     assert_eq!((r.stats.resends, r.stats.repair_sent), (1, 1));
@@ -202,7 +202,7 @@ async fn the_repair_pass_recovers_what_failed_once() {
     })
     .await
     .unwrap();
-    // the failing rows come first, each on a fresh connection - a reset on a reused one would read as stale
+    // the failing rows come first on fresh connections - a reset on a reused one would read as stale
     let r = run(server.endpoint(), quick(), &["/allow?flaky=1", "/block?flaky=2", "/allow"]).await;
     let got: Vec<_> = r.outcomes.iter().map(shape).collect();
     assert_eq!(

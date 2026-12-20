@@ -60,11 +60,11 @@ impl SpeedSide {
 #[serde(rename_all = "kebab-case")]
 pub enum Pass {
     Warmup,
-    /// the round, from 0
+    /// the round from 0
     Timed(usize),
 }
 
-/// where the session stands when it calls back - before and after every pass, warm-ups included, so the caller can
+/// where the session stands when it calls back - before and after every pass (warm-ups included) so the caller can
 /// check the machine is quiet and sample the server's CPU time over each pass
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Moment {
@@ -75,7 +75,7 @@ pub enum Moment {
 #[derive(Clone, Debug)]
 pub struct PassReading {
     pub pass: Pass,
-    /// one per row in the order given - latency from the first byte written to the last byte read, attempts always 1
+    /// one per row in the order given - latency from the first byte written to the last byte read - attempts always 1
     pub outcomes: Vec<Outcome>,
     /// [`decisions_digest`] of the outcomes
     pub digest: String,
@@ -153,7 +153,7 @@ pub fn cache_suspected(subject: &SideReading, reference: &SideReading) -> bool {
     }
 }
 
-/// times every side on the same rows from one dedicated thread - warm-ups first in side order, then the timed rounds,
+/// times every side on the same rows from one dedicated thread - warm-ups first in side order - then the timed rounds
 /// forward on even rounds and backward on odd ones. `on` runs before and after every pass and stops the session by
 /// returning an error. no request is ever re-sent inside a pass
 pub fn session(
