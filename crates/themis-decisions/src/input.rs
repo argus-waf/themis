@@ -17,8 +17,8 @@ use themis_core::{Outcome, Unanswered};
 
 use crate::{DecisionsError, EXAMPLES, IdMap};
 
-/// one row of a decisions file - no decision (blocked None) means the row is unanswered, with the reason's kind or
-/// `no-decision`
+/// one row of a decisions file - no decision (blocked None) means the row is unanswered, with the reason's kind
+/// (a file row always carries one - `no-decision` stands in only for rows built in code)
 #[derive(Clone, Debug, PartialEq)]
 pub struct InputDecision {
     pub id: String,
@@ -196,6 +196,11 @@ impl RowCells<'_> {
         let score = parse_score(&self.score).map_err(|v| format!("{id}: score {v}"))?;
         if let (Some(_), Some(r)) = (blocked, reason) {
             return Err(format!("{id}: has a decision and the reason {r} - a reason is only for a row without one"));
+        }
+        if blocked.is_none() && reason.is_none() {
+            return Err(format!(
+                "{id}: has no decision and no reason - give {decision}, or a reason saying why it went unanswered"
+            ));
         }
         Ok(InputDecision { id, blocked, status, latency_ms, reason, score })
     }
@@ -405,6 +410,7 @@ fn read_jsonl(path: &Path) -> Result<Vec<InputDecision>, DecisionsError> {
     let text = std::str::from_utf8(&bytes)
         .map_err(|e| DecisionsError::File { path: path.into(), message: format!("not UTF-8 text: {e}") })?;
     let mut decision: Option<&'static str> = None;
+    let mut bare: Option<DecisionsError> = None;
     let mut out = Vec::new();
     for (i, line) in text.split('\n').enumerate() {
         let at = || format!("line {}", i + 1);
@@ -433,10 +439,20 @@ fn read_jsonl(path: &Path) -> Result<Vec<InputDecision>, DecisionsError> {
             reason: row.reason,
             score: row.score,
         };
-        out.push(cells.decide(key.or(decision).unwrap_or("blocked")).map_err(value)?);
+        match cells.decide(key.or(decision).unwrap_or("blocked")) {
+            Ok(d) => out.push(d),
+            // a file with no decision key at all is a missing column, not a bad first row
+            Err(m) if decision.is_none() => {
+                bare.get_or_insert_with(|| value(m));
+            }
+            Err(m) => return Err(value(m)),
+        }
     }
-    if !out.is_empty() && decision.is_none() {
+    if (!out.is_empty() || bare.is_some()) && decision.is_none() {
         return Err(DecisionsError::MissingColumn { path: path.into(), column: "blocked" });
+    }
+    if let Some(e) = bare {
+        return Err(e);
     }
     Ok(out)
 }
@@ -593,7 +609,7 @@ mod tests {
              gate:3,0,,,,,\n\
              gate:4, True ,,,,,\n\
              gate:5,1,,,,,\n\
-             gate:6,,,,,,\n\
+             gate:6,,,,no-decision,,\n\
              gate:7,,,2,timeout,,\n",
         );
         let rows = read_decisions(&p).unwrap();
@@ -604,7 +620,7 @@ mod tests {
         assert_eq!(rows[0].status, Some(403));
         assert_eq!(rows[0].latency_ms, Some(1.5));
         assert_eq!(rows[0].score, Some(0.9));
-        assert_eq!((rows[6].reason, rows[7].reason), (None, Some(Unanswered::Timeout)));
+        assert_eq!((rows[6].reason, rows[7].reason), (Some(Unanswered::NoDecision), Some(Unanswered::Timeout)));
         assert_eq!(rows[6].outcome(), Outcome::unanswered(Unanswered::NoDecision));
         assert_eq!(rows[7].outcome().latency_ns, Some(2_000_000));
         assert_eq!(rows[0].outcome(), Outcome::blocked().with_status(403).with_latency_ns(1_500_000).with_score(0.9));
@@ -633,6 +649,9 @@ mod tests {
             ("negative.csv", "id,blocked,latency_ms\na,1,-1\n", "line 2"),
             ("kind.csv", "id,blocked,reason\na,,lost\n", "line 2"),
             ("reason.csv", "id,blocked,reason\na,1,timeout\n", "line 2"),
+            ("bare.csv", "id,blocked,reason\na,1,\nb,,\n", "line 3"),
+            ("bare.jsonl", "{\"id\":\"a\",\"blocked\":true}\n{\"id\":\"b\",\"blocked\":null}\n", "line 2"),
+            ("late.jsonl", "{\"id\":\"a\"}\n{\"id\":\"b\",\"blocked\":true}\n", "line 1"),
             ("noid.csv", "id,blocked\n,1\n", "line 2"),
             ("bad.jsonl", "{\"id\":\"a\",\"blocked\":true}\n\n{\"id\":\"b\",\"blocked\":\"maybe\"}\n", "line 3"),
             ("float.jsonl", "{\"id\":\"a\",\"blocked\":0.5}\n", "line 1"),
@@ -662,7 +681,7 @@ mod tests {
         let p = write(
             "rows.ndjson",
             "{\"id\":\"a\",\"blocked\":true,\"latency_ms\":0.25}\r\n\
-             {\"id\":\"b\",\"blocked\":null}\n\
+             {\"id\":\"b\",\"blocked\":null,\"reason\":\"timeout\"}\n\
              {\"id\":\"c\",\"blocked\":null,\"reason\":\"connect\"}\n\
              {\"id\":7,\"blocked\":\"False\",\"status\":200,\"extra\":[1,2]}\n\
              {\"id\":\"d\",\"blocked\":1,\"score\":-2.5}\n",
@@ -670,7 +689,7 @@ mod tests {
         let rows = read_decisions(&p).unwrap();
         assert_eq!(blocked(&rows), vec![Some(true), None, None, Some(false), Some(true)]);
         assert_eq!(rows[0].latency_ms, Some(0.25));
-        assert_eq!((rows[1].reason, rows[2].reason), (None, Some(Unanswered::Connect)));
+        assert_eq!((rows[1].reason, rows[2].reason), (Some(Unanswered::Timeout), Some(Unanswered::Connect)));
         assert_eq!((rows[3].id.as_str(), rows[3].status), ("7", Some(200)));
         assert_eq!(rows[4].score, Some(-2.5));
     }
@@ -694,7 +713,7 @@ mod tests {
             vec![
                 ("id", Arc::new(StringArray::from(vec!["a", "b", "c", "d"]))),
                 ("blocked", Arc::new(BooleanArray::from(vec![Some(true), Some(false), None, None]))),
-                ("reason", Arc::new(StringArray::from(vec![None, None, None, Some("stage")]))),
+                ("reason", Arc::new(StringArray::from(vec![None, None, Some("reset"), Some("stage")]))),
                 ("status", Arc::new(UInt16Array::from(vec![Some(403), Some(200), None, None]))),
                 ("latency_ms", Arc::new(Float64Array::from(vec![Some(0.5), None, Some(f64::NAN), None]))),
                 ("score", Arc::new(Float32Array::from(vec![Some(0.75f32), None, None, None]))),
@@ -711,7 +730,10 @@ mod tests {
                 ..InputDecision::decided("a", true)
             }
         );
-        assert_eq!((rows[2].latency_ms, rows[2].reason, rows[3].reason), (None, None, Some(Unanswered::Stage)));
+        assert_eq!(
+            (rows[2].latency_ms, rows[2].reason, rows[3].reason),
+            (None, Some(Unanswered::Reset), Some(Unanswered::Stage))
+        );
     }
 
     #[test]
@@ -722,6 +744,7 @@ mod tests {
                 ("blocked", Arc::new(Int8Array::from(vec![Some(1), Some(0), None]))),
                 ("id", Arc::new(LargeStringArray::from(vec!["wcp:x:1", "wcp:x:2", "wcp:x:3"]))),
                 ("status", Arc::new(Int64Array::from(vec![Some(403), None, Some(200)]))),
+                ("reason", Arc::new(LargeStringArray::from(vec![None, None, Some("timeout")]))),
             ],
         );
         let rows = read_decisions(&p).unwrap();

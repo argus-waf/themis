@@ -5,12 +5,12 @@
 //!
 //! [`read_decisions`] reads `.parquet`, `.csv` (with a header row) and `.jsonl` / `.ndjson` with these columns:
 //! - `id` (required) - text, or an integer in JSON lines
-//! - `blocked` (required), or `flagged` for a flagger - true, false, 1 or 0, as booleans, integers, exact 0.0 / 1.0
-//!   floats or text in any case ("1.0" and "0.0" too) - null, empty text and NaN mean the row has no decision
+//! - `blocked` (required), or `flagged` for a flagger - true, false, 1 or 0, as booleans, integers or text in any
+//!   case (floats are refused) - null and empty text mean the row has no decision
 //! - `status` (optional) - an integer, kept on the outcome and checked, never stored in the canonical form
 //! - `latency_ms` (optional) - a float of at least 0, NaN or empty for none
-//! - `reason` (optional) - for a row without a decision, the kind of [`themis_core::Unanswered`] by name; a row
-//!   without a decision or reason is `no-decision`, and a row with a decision cannot carry one
+//! - `reason` - required on a row without a decision, the kind of [`themis_core::Unanswered`] by name (`no-decision`
+//!   when the WAF gave nothing) - a row with a decision cannot carry one, and a row with neither is refused
 //! - `score` (optional) - a finite float, kept only when asked for
 //!
 //! any other column is ignored. A file row is allowed, blocked or unanswered, never rejected - only a live run sees a
