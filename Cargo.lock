@@ -988,6 +988,7 @@ dependencies = [
  "serde_json",
  "sha2",
  "themis-core",
+ "themis-metrics",
  "thiserror",
  "zstd",
 ]
