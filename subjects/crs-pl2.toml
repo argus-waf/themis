@@ -1,0 +1,56 @@
+# built by tools/standard/build.py - one coraza-standard process serves PL1 to PL4 on 9001-9004 and libinjection on
+# 9005, so the five CRS and libinjection subjects share it: start it once, since a second start finds its ports taken
+name = "crs-pl2"
+display = "CRS 4.29 PL2"
+version = "crs-4.29.0-pl2-coraza-3.8.0"
+role = "decider"
+family = "crs"
+kind = "http"
+third_party = false
+description = "OWASP CRS 4.29 on Coraza 3.8 at blocking paranoia level 2, inbound anomaly threshold 5 as the release sets it"
+
+[http]
+url = "http://127.0.0.1:9002"
+mode = "verdict"
+host = ""
+health = "/"
+
+[http.block]
+status = [403]
+body_contains = ""
+
+[http.allow]
+status = [200]
+
+# coraza.conf-recommended rejects a body over 12.5 MB on purpose (SecRequestBodyLimitAction Reject)
+[declared]
+statuses = [413]
+reset = false
+
+[start]
+program = "{bin}/coraza-standard"
+args = ["-crs", "{bin}/crs/coreruleset-4.29.0", "-coraza-conf", "{bin}/crs/coraza.conf-recommended", "-port", "9001"]
+cwd = "{repo}"
+env = {}
+ready_timeout_s = 60
+
+[speed]
+args = ["-crs", "{bin}/crs/coreruleset-4.29.0", "-coraza-conf", "{bin}/crs/coraza.conf-recommended", "-port", "9001"]
+env = { GOMAXPROCS = "1" }
+one_core = true
+memo_off = true
+
+[facts]
+paranoia_level = "2"
+anomaly_threshold = "5"
+threshold_source = "the CRS release default, unchanged - only the blocking paranoia level is set"
+crs = "4.29.0"
+crs_sha256 = "5419c9a005f69731f700be5b0c1e6178c266ff28524f9dc99fd62a799f950305"
+crs_digest = "speed.py's crs_sha over coraza.conf-recommended, crs-setup.conf.example and rules/ - the copy the WCP runs read"
+crs_tarball_sha256 = "cedd55533de917b6e397352a67a31993da4c07816f1fefcc94eacf542fc86337"
+coraza_conf_sha256 = "e980dbe457ef44ecf07dae2f70ccb2ed89448a988e066e4e1eed6fef8b974bfc"
+coraza = "v3.8.0"
+libinjection_go = "v0.3.3"
+source = "tools/standard/server, a byte copy of waf-ml-engine tools/wcp/standard at 0382281b"
+main_go_sha256 = "92e4a88f786ee6bdf64e5e12517bf27e4c598969ae497d33e9c5a51127f0634c"
+build_record = "bin/standard.json - the run copies its go version and binary_sha256"

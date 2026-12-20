@@ -1,0 +1,54 @@
+# built by tools/standard/build.py - the coraza-standard process that serves CRS serves this on 9005: start it once,
+# since a second start finds its ports taken
+name = "libinjection"
+display = "libinjection"
+version = "libinjection-go-0.3.3-slots-v7.8"
+role = "decider"
+family = "libinjection"
+kind = "http"
+third_party = false
+description = "libinjection-go 0.3.3 on its own: a request is blocked when any field of Titan's v7.8 field cut reads as SQL injection or XSS"
+
+[http]
+url = "http://127.0.0.1:9005"
+mode = "verdict"
+host = ""
+health = "/"
+
+[http.block]
+status = [403]
+body_contains = ""
+
+[http.allow]
+status = [200]
+
+[declared]
+statuses = []
+reset = false
+
+[start]
+program = "{bin}/coraza-standard"
+args = ["-crs", "{bin}/crs/coreruleset-4.29.0", "-coraza-conf", "{bin}/crs/coraza.conf-recommended", "-port", "9001"]
+cwd = "{repo}"
+env = {}
+ready_timeout_s = 60
+
+[speed]
+args = ["-crs", "{bin}/crs/coreruleset-4.29.0", "-coraza-conf", "{bin}/crs/coraza.conf-recommended", "-port", "9001"]
+env = { GOMAXPROCS = "1" }
+one_core = true
+memo_off = true
+
+[facts]
+threshold_source = "none - libinjection's own verdict per field"
+fields = "waf_engine.serving.slots as of v7.8: path segments, query and form pairs, JSON strings, multipart parts, cookies and the non-standard headers"
+crs = "4.29.0"
+crs_sha256 = "5419c9a005f69731f700be5b0c1e6178c266ff28524f9dc99fd62a799f950305"
+crs_digest = "speed.py's crs_sha over coraza.conf-recommended, crs-setup.conf.example and rules/ - the copy the WCP runs read"
+crs_tarball_sha256 = "cedd55533de917b6e397352a67a31993da4c07816f1fefcc94eacf542fc86337"
+coraza_conf_sha256 = "e980dbe457ef44ecf07dae2f70ccb2ed89448a988e066e4e1eed6fef8b974bfc"
+coraza = "v3.8.0"
+libinjection_go = "v0.3.3"
+source = "tools/standard/server, a byte copy of waf-ml-engine tools/wcp/standard at 0382281b"
+main_go_sha256 = "92e4a88f786ee6bdf64e5e12517bf27e4c598969ae497d33e9c5a51127f0634c"
+build_record = "bin/standard.json - the run copies its go version and binary_sha256"

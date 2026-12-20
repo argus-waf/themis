@@ -1,0 +1,60 @@
+# a template for Check Point's WAF (CloudGuard WAF, open-appsec's managed edition) in front of Themis's origin - copy it
+# to subjects/check-point.toml and fill every value marked FILL IN before the first run. Settle the configuration once,
+# the way it would ship to a customer: a setting changed after any result is a new version with its own run
+name = "check-point"
+display = "Check Point CloudGuard WAF"
+# FILL IN the agent version, the mode and the confidence, for example "agent-1.1.25-prevent-high"
+version = "FILL IN"
+role = "decider"
+family = "check-point"
+kind = "http"
+third_party = true
+description = "Check Point CloudGuard WAF as a reverse proxy in front of Themis's origin, managed from the Infinity Portal"
+
+[http]
+# FILL IN where the WAF listens - a gateway reached over a network still runs the accuracy sets, but is never timed
+url = "http://127.0.0.1:8080"
+mode = "proxy"
+# FILL IN the host the asset is defined for in the portal, else leave it empty
+host = ""
+health = "/"
+
+[http.block]
+# FILL IN the status of its block page - 403 unless the asset sets a custom response
+status = [403]
+# optional - a phrase of the block page, so a 403 from anywhere else is not read as its block
+body_contains = ""
+
+[http.allow]
+status = [200]
+
+# FILL IN every other status it answers on purpose when it stops a request, and whether it ever resets the connection
+[declared]
+statuses = []
+reset = false
+
+[replay]
+concurrency = 8
+timeout_ms = 30000
+
+# no [start]: deploy the agent from the Infinity Portal with its upstream at themis origin
+
+[speed]
+# a vendor WAF can't be held to one core - its reading is labelled as served
+one_core = false
+# true only when response caching and anything that learns from traffic are off for the reading
+memo_off = false
+
+[facts]
+# FILL IN each of these before the first run - strings only
+product = "Check Point CloudGuard WAF"
+agent_version = "FILL IN"
+deployment = "FILL IN docker, kubernetes or a gateway, and where it runs"
+portal_policy = "FILL IN the asset's practice and its last publish time"
+mode = "FILL IN prevent or detect - detect never blocks, so a run needs prevent"
+confidence = "FILL IN the threat prevention confidence: critical, high or medium"
+learning_state = "FILL IN the learning level and how long it learned before the run"
+model_updated = "FILL IN when its model or signatures were last updated"
+features_off = "FILL IN what was turned off: rate limiting, bot protection, IP reputation, anything that reacts to volume or source"
+licence = "FILL IN the licence terms that cover publishing a result - results stay internal until they are checked"
+threshold_source = "the vendor's mode and confidence, set before the first run"
