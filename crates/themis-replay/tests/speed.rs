@@ -38,19 +38,28 @@ async fn passes_run_abba_with_a_callback_around_each() {
     use Pass::*;
     assert_eq!(
         reading.schedule,
-        vec![(0, Timed(0)), (1, Timed(0)), (1, Timed(1)), (0, Timed(1)), (0, Timed(2)), (1, Timed(2))]
+        vec![
+            (0, Timed(0)),
+            (1, Timed(0)),
+            (1, Timed(1)),
+            (0, Timed(1)),
+            (0, Timed(2)),
+            (1, Timed(2)),
+            (1, Timed(3)),
+            (0, Timed(3))
+        ]
     );
-    assert_eq!(moments.len(), 2 * (2 + 6));
+    assert_eq!(moments.len(), 2 * (2 + 8));
     assert_eq!(moments[0], Moment::Before { side: 0, pass: Warmup });
     assert_eq!(moments[3], Moment::After { side: 1, pass: Warmup });
     assert_eq!(moments[4], Moment::Before { side: 0, pass: Timed(0) });
-    assert_eq!(moments.last(), Some(&Moment::After { side: 1, pass: Timed(2) }));
+    assert_eq!(moments.last(), Some(&Moment::After { side: 0, pass: Timed(3) }));
     assert_eq!(reading.stopped, None);
     #[cfg(target_os = "macos")]
     assert_eq!(reading.thread, "qos user-interactive");
 
     for s in &reading.sides {
-        assert_eq!(s.timed.len(), 3);
+        assert_eq!(s.timed.len(), 4);
         assert!(s.mismatched.is_empty());
         for p in std::iter::once(&s.warmup).chain(&s.timed) {
             assert_eq!(p.outcomes.len(), 40);
@@ -63,11 +72,11 @@ async fn passes_run_abba_with_a_callback_around_each() {
         for (i, m) in s.median_ns.iter().enumerate() {
             let mut v: Vec<u64> = s.timed.iter().map(|p| p.outcomes[i].latency_ns.unwrap()).collect();
             v.sort_unstable();
-            assert_eq!(*m, Some(v[1]));
+            assert_eq!(*m, Some((v[1] + v[2]) / 2));
         }
     }
-    // 4 passes of 40 rows on each side - each pass on its own connection
-    assert_eq!((a.seen().len(), a.connections()), (160, 4));
+    // 5 passes of 40 rows on each side - each pass on its own connection
+    assert_eq!((a.seen().len(), a.connections()), (200, 5));
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

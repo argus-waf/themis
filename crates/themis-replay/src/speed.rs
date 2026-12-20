@@ -33,7 +33,7 @@ pub struct SpeedConfig {
 
 impl Default for SpeedConfig {
     fn default() -> Self {
-        SpeedConfig { passes: 3, timeout_ms: 30_000, connect_timeout_ms: 5_000, stop_on_mismatch: true, pin_cpu: None }
+        SpeedConfig { passes: 4, timeout_ms: 30_000, connect_timeout_ms: 5_000, stop_on_mismatch: true, pin_cpu: None }
     }
 }
 

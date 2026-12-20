@@ -32,8 +32,8 @@ pub struct SpeedArgs {
     pub flagger: Option<String>,
     #[arg(long)]
     pub decider: Option<String>,
-    /// timed passes per side, each after one untimed warm-up
-    #[arg(long, default_value_t = 3)]
+    /// timed passes per side after one untimed warm-up - an even count lets the ABBA order cancel a linear drift
+    #[arg(long, default_value_t = 4)]
     pub passes: usize,
     /// time on a machine the quiet gate calls busy - the reading is flagged and can never be a headline
     #[arg(long)]
