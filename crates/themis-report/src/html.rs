@@ -224,8 +224,74 @@ fn block(s: &mut String, b: &Block) {
     }
 }
 
-/// every heading travels with the block after it, so no heading ends a printed page alone
+/// a printed A4 page's room inside its 14 mm margins, in css px, less a little for what the estimate misses
+const PAGE_ROOM: f64 = 950.0;
+
+/// a rough printed height in css px - enough to tell a section that fits a page from one that cannot
+fn height(b: &Block) -> f64 {
+    let lines = |text: &str, per_line: usize| text.chars().count().div_ceil(per_line).max(1) as f64;
+    let note = |n: &Option<String>| n.as_deref().map_or(0.0, |n| 16.0 * lines(n, 125) + 8.0);
+    match b {
+        Block::Heading(1, _) => 60.0,
+        Block::Heading(2, _) => 64.0,
+        Block::Heading(..) => 44.0,
+        Block::Para(t) => 17.0 * lines(t, 115) + 12.0,
+        Block::Callout(t) => 17.0 * lines(t, 105) + 32.0,
+        Block::Table { head, rows, note: n } => {
+            let per_cell = 110 / head.len().max(1);
+            let row = |r: &Vec<String>| 22.0 * r.iter().map(|c| lines(c, per_cell)).fold(1.0, f64::max);
+            42.0 + rows.iter().map(row).sum::<f64>() + note(n)
+        }
+        Block::Matrix { rows, note: n, .. } => 42.0 + 22.0 * rows.len() as f64 + note(n),
+        Block::Pairs(p) => 20.0 * p.len() as f64 + 20.0,
+        Block::Chart { svg, .. } => {
+            let view = svg.split("viewBox=\"0 0 ").nth(1).and_then(|v| v.split('"').next()).map(|v| {
+                let mut it = v.split(' ').filter_map(|x| x.parse::<f64>().ok());
+                (it.next(), it.next())
+            });
+            match view {
+                Some((Some(w), Some(h))) if w > 0.0 => h * 664.0 / w + 50.0,
+                _ => 400.0,
+            }
+        }
+        Block::Groups { .. } | Block::Page => f64::INFINITY,
+    }
+}
+
+/// a level-2 heading's section runs to the next heading of level 1 or 2, or the next page turn
+fn section_end(blocks: &[Block], start: usize) -> usize {
+    (start + 1..blocks.len())
+        .find(|&j| matches!(blocks[j], Block::Heading(1 | 2, _) | Block::Page))
+        .unwrap_or(blocks.len())
+}
+
+/// a section that fits a page is printed whole - it starts on the next page rather than split. a longer one flows,
+/// each heading kept with the block after it
 pub fn render(blocks: &[Block]) -> String {
+    let mut s = String::new();
+    let mut flowing = 0;
+    let mut i = 0;
+    while i < blocks.len() {
+        if matches!(blocks[i], Block::Heading(2, _)) {
+            let end = section_end(blocks, i);
+            if end > i + 1 && blocks[i..end].iter().map(height).sum::<f64>() <= PAGE_ROOM {
+                s.push_str(&flow(&blocks[flowing..i]));
+                s.push_str(r#"<div class="keep">"#);
+                s.push_str(&flow(&blocks[i..end]));
+                s.push_str("</div>");
+                flowing = end;
+                i = end;
+                continue;
+            }
+        }
+        i += 1;
+    }
+    s.push_str(&flow(&blocks[flowing..]));
+    s
+}
+
+/// every heading travels with the block after it, so no heading ends a printed page alone
+pub(crate) fn flow(blocks: &[Block]) -> String {
     let mut s = String::new();
     let mut i = 0;
     while i < blocks.len() {

@@ -148,6 +148,42 @@ fn a_timeout_other_than_the_default_is_shown_and_flagged() {
 }
 
 #[test]
+fn a_section_that_fits_a_page_prints_whole_and_a_long_one_flows() {
+    use crate::doc::Block;
+    let table = |n: usize| Block::Table {
+        head: vec!["WAF".into(), "flags".into()],
+        rows: (0..n).map(|i| vec![format!("WAF {i}"), "WCP not run".into()]).collect(),
+        note: Some("a note".into()),
+    };
+    let short = || vec![Block::Heading(2, "What differs".into()), Block::Para("shared by every run".into()), table(1)];
+    assert_eq!(html::render(&short()), format!(r#"<div class="keep">{}</div>"#, html::flow(&short())));
+    let long = vec![Block::Heading(2, "Side by side".into()), Block::Para("each column".into()), table(60)];
+    assert_eq!(html::render(&long), html::flow(&long));
+    let mut both = short();
+    both.push(Block::Heading(2, "Next".into()));
+    both.push(Block::Para("after".into()));
+    let html = html::render(&both);
+    assert!(html.starts_with(r#"<div class="keep"><div class="keep"><h2>What differs</h2>"#), "{html}");
+    assert_eq!(html.matches("<h2>").count(), 2);
+}
+
+#[test]
+fn the_runs_table_is_short_and_the_reference_names_itself() {
+    let mut runs = runs();
+    runs[2].speed = None;
+    runs[0].environment.machine.cpu = "Intel(R) Core(TM) i7-8700K CPU @ 3.70GHz".into();
+    let c = lineup(&runs);
+    let md = c.markdown();
+    assert!(md.contains("| WAF | run | runner | machine | Themis |\n"), "no started column");
+    assert!(md.contains("| Intel Core i7-8700K CPU @ 3.70GHz, a test GPU |"), "{md}");
+    assert!(!md.contains("threads |"));
+    let row = md.lines().find(|l| l.contains("| CRS PL1 |") && l.contains("%")).unwrap();
+    assert!(row.ends_with("| reference |"), "{row}");
+    let titan = md.lines().find(|l| l.contains("| Titan |") && l.contains("%")).unwrap();
+    assert!(!titan.ends_with("| reference |"), "{titan}");
+}
+
+#[test]
 fn a_dirty_build_is_shown_and_flagged() {
     let mut runs = runs();
     runs[0].run.runner = "tester".into();

@@ -91,8 +91,12 @@ pub fn balanced(n: usize, max: usize) -> Vec<(usize, usize)> {
 }
 
 /// the headline's speed cell - against CRS PL1 it needs no name, against any other reference it says which
-fn speed_cell(r: &RunSummary) -> String {
+/// the WAF every speed column is read against - its own row says so rather than showing no reading
+const SPEED_REFERENCE: &str = "crs-pl1";
+
+fn speed_cell(e: &Entry, r: &RunSummary) -> String {
     match &r.speed {
+        None if e.waf == SPEED_REFERENCE => "reference".into(),
         None => "-".into(),
         Some(sp) if reference_name(&sp.reference) == "CRS PL1" => pace(sp.ratio.p50.value),
         Some(sp) => pace_vs(sp.ratio.p50.value, &sp.reference),
@@ -330,7 +334,7 @@ impl Comparison {
                     rate(o.map(|o| &o.tpr)),
                     rate(o.map(|o| &o.fpr)),
                     o.and_then(|o| o.ba.value).map(pct).unwrap_or_else(|| "-".into()),
-                    speed_cell(r),
+                    speed_cell(e, r),
                 ]
             })
             .collect();
@@ -447,7 +451,7 @@ impl Comparison {
                     opt(o.map(|o| &o.fpr)),
                     opt(c.and_then(|c| c.let_through.as_ref())),
                     opt(c.and_then(|c| c.forwarded_distinct.as_ref())),
-                    speed_cell(r),
+                    speed_cell(e, r),
                 ]
             })
             .collect();
@@ -801,7 +805,7 @@ impl Comparison {
                         e.pinned.as_ref().map(|_| " (pinned)").unwrap_or("")
                     ),
                     if r.run.runner.is_empty() { "-".into() } else { r.run.runner.clone() },
-                    format!("{}{gpu}, {} threads", m.cpu, m.logical_cpus),
+                    format!("{}{gpu}", m.cpu.replace("(R)", "").replace("(TM)", "")),
                     format!(
                         "{}{}",
                         r.score.themis_version,
@@ -811,7 +815,6 @@ impl Comparison {
                             .map(|c| format!(" at {}", short_hashes(c)))
                             .unwrap_or_default()
                     ),
-                    r.run.started.get(..10).unwrap_or(&r.run.started).to_string(),
                 ]
             })
             .collect();
@@ -821,7 +824,7 @@ impl Comparison {
         vec![
             Block::Heading(2, "The runs".into()),
             Block::Table {
-                head: ["WAF", "run", "runner", "machine", "Themis", "started"].map(String::from).to_vec(),
+                head: ["WAF", "run", "runner", "machine", "Themis"].map(String::from).to_vec(),
                 rows,
                 note: Some("Every number comes from the run folder's score.json and speed.json, read as stored. Each run's own report holds its full environment.".into()),
             },
@@ -846,7 +849,6 @@ impl Comparison {
             out.push(c);
         }
         out.extend(self.comparability());
-        out.push(Block::Page);
         out.extend(self.matrices());
         out.extend(self.wcp());
         out.extend(self.speed());
