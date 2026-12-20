@@ -981,6 +981,12 @@ pub fn rescore_run(repo: &Path, path: &Path) -> Result<Rescored> {
     for s in record.sets.iter().filter(|s| s.kept == "decisions") {
         let entry = m.set(&s.name).with_context(|| format!("data-1 has no {}", s.name))?;
         ensure!(entry.sha256 == s.sha256, "{}: the run read a different file than this checkout holds", s.name);
+        ensure!(
+            entry.path(repo)?.exists(),
+            "{}: its table is not on this machine - {}",
+            s.name,
+            if entry.external { "build it with `themis wcp import`" } else { "get it with `themis fetch`" }
+        );
         let table = read_table_entry(repo, entry, None)?;
         let d = SetDecisions::read(&path.join(format!("decisions/{}.tdec", s.name)))?;
         ensure!(d.digest() == s.decisions_sha256, "{}: the stored decisions don't match run.json", s.name);
