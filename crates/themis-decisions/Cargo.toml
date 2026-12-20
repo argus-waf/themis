@@ -9,6 +9,7 @@ publish.workspace = true
 
 [dependencies]
 themis-core.workspace = true
+themis-metrics.workspace = true
 anyhow.workspace = true
 thiserror.workspace = true
 serde.workspace = true
