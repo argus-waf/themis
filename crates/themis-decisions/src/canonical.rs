@@ -527,6 +527,9 @@ fn decode(bytes: &[u8]) -> Result<SetDecisions, String> {
     };
     let bitset = n.div_ceil(8) as u64;
     let c = &header.counts;
+    if c.rejected > n || c.unanswered > n {
+        return Err(format!("the header counts more rejected or unanswered rows than its {n} rows"));
+    }
     let mut want = vec![bitset, bitset, bitset, 4 + 6 * c.rejected as u64, 4 + 5 * c.unanswered as u64];
     let attempts_bytes = header.sections[5].bytes;
     if attempts_bytes < 4 || !(attempts_bytes - 4).is_multiple_of(5) || (attempts_bytes - 4) / 5 > n as u64 {
@@ -722,6 +725,11 @@ mod tests {
         outside[blocked_at] |= 1 << 2;
         let e = SetDecisions::from_bytes(&join(&header, &outside)).unwrap_err().to_string();
         assert!(e.contains("blocked row is not answered"), "{e}");
+
+        let mut huge = header.clone();
+        huge["counts"]["rejected"] = u64::MAX.into();
+        let e = SetDecisions::from_bytes(&join(&huge, &body)).unwrap_err().to_string();
+        assert!(e.contains("more rejected or unanswered rows than its 13 rows"), "{e}");
 
         let mut counts = header.clone();
         counts["counts"]["allowed"] = 99.into();
