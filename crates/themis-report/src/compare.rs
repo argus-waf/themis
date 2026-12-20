@@ -11,7 +11,7 @@ use themis_score::{SetScore, Status};
 
 use crate::RunSummary;
 use crate::doc::{Block, Shaded, counted, short_hashes};
-use crate::fmt::{figure_pct, ms, pct, points, rate_short};
+use crate::fmt::{figure_pct, ms, pace, pace_interval, pace_vs, pct, points, rate_short, reference_name};
 use crate::html::{self, esc};
 use crate::svg::{self, Bar, Point};
 
@@ -73,6 +73,30 @@ pub struct Comparison {
     pub published: Option<Published>,
     /// the day the comparison was written
     pub generated: String,
+}
+
+/// `n` columns cut into the fewest tables of at most `max`, as even as they go - 9 is 5 and 4, never 8 and 1
+pub fn balanced(n: usize, max: usize) -> Vec<(usize, usize)> {
+    let parts = n.div_ceil(max.max(1)).max(1);
+    let (base, extra) = (n / parts, n % parts);
+    let mut start = 0;
+    (0..parts)
+        .map(|i| {
+            let len = base + usize::from(i < extra);
+            let cut = (start, len);
+            start += len;
+            cut
+        })
+        .collect()
+}
+
+/// the headline's speed cell - against CRS PL1 it needs no name, against any other reference it says which
+fn speed_cell(r: &RunSummary) -> String {
+    match &r.speed {
+        None => "-".into(),
+        Some(sp) if reference_name(&sp.reference) == "CRS PL1" => pace(sp.ratio.p50.value),
+        Some(sp) => pace_vs(sp.ratio.p50.value, &sp.reference),
+    }
 }
 
 fn most_common<'a>(values: impl Iterator<Item = &'a str>) -> Option<&'a str> {
@@ -274,15 +298,15 @@ impl Comparison {
                     rate(o.map(|o| &o.tpr)),
                     rate(o.map(|o| &o.fpr)),
                     o.and_then(|o| o.ba.value).map(pct).unwrap_or_else(|| "-".into()),
-                    r.speed.as_ref().map(|sp| format!("{:.1}x", sp.ratio.p50.value)).unwrap_or_else(|| "-".into()),
+                    speed_cell(r),
                 ]
             })
             .collect();
         vec![Block::Table {
-            head: ["#", "WAF", "TS-1 [95%]", "R", "F", "TPR", "FPR", "BA", "speed"].map(String::from).to_vec(),
+            head: ["#", "WAF", "TS-1 [95%]", "R", "F", "TPR", "FPR", "BA", "speed vs CRS PL1"].map(String::from).to_vec(),
             rows,
             note: Some(
-                "Ranked by TS-1 = 100 R / (1 + 10 F). R is placed-eval's paired recall and F crawl3-check's false alarms per distinct request. TPR, FPR and BA pool placed-eval and crawl3-check per request. Speed is the p50 time over the reference's (CRS PL1 unless the speed table says otherwise) on the same requests and machine - lower is faster."
+                "Ranked by TS-1 = 100 R / (1 + 10 F). R is placed-eval's paired recall and F crawl3-check's false alarms per distinct request. TPR, FPR and BA pool placed-eval and crawl3-check per request. Speed compares p50 times with CRS PL1's on the same requests and machine: 4x slower takes four times as long, 2x faster half as long."
                     .into(),
             ),
         }]
@@ -391,14 +415,14 @@ impl Comparison {
                     opt(o.map(|o| &o.fpr)),
                     opt(c.and_then(|c| c.let_through.as_ref())),
                     opt(c.and_then(|c| c.forwarded_distinct.as_ref())),
-                    r.speed.as_ref().map(|sp| format!("{:.1}x", sp.ratio.p50.value)).unwrap_or_else(|| "-".into()),
+                    speed_cell(r),
                 ]
             })
             .collect();
         vec![
             Block::Heading(2, "Flaggers".into()),
             Block::Table {
-                head: ["WAF", "flag rate on attacks", "flag rate on benign", "placements let through", "crawl3-check forwarded", "speed"]
+                head: ["WAF", "flag rate on attacks", "flag rate on benign", "placements let through", "crawl3-check forwarded", "speed vs CRS PL1"]
                     .map(String::from)
                     .to_vec(),
                 rows,
@@ -420,8 +444,10 @@ impl Comparison {
             return Vec::new();
         }
         let mut out = vec![Block::Heading(3, title.to_string())];
-        let chunks: Vec<&[(&Entry, &RunSummary)]> = cols.chunks(COLUMNS).collect();
-        for (i, chunk) in chunks.iter().enumerate() {
+        let cuts = balanced(cols.len(), COLUMNS);
+        let chunks: Vec<(usize, &[(&Entry, &RunSummary)])> =
+            cuts.iter().map(|&(start, len)| (start, &cols[start..start + len])).collect();
+        for (i, &(start, chunk)) in chunks.iter().enumerate() {
             let mut head = vec![String::new()];
             head.extend(chunk.iter().map(|(e, _)| e.label.clone()));
             let body: Vec<(String, Vec<Shaded>)> = rows
@@ -439,7 +465,6 @@ impl Comparison {
                     } else {
                         known.iter().copied().reduce(f64::min)
                     };
-                    let start = i * COLUMNS;
                     let cells = values[start..start + chunk.len()]
                         .iter()
                         .map(|v| match v {
@@ -636,26 +661,31 @@ impl Comparison {
                     Bar {
                         label: e.label.clone(),
                         value: sp.ratio.p50.value,
-                        tip: format!("{:.2}x", sp.ratio.p50.value),
+                        tip: pace(sp.ratio.p50.value),
                         interval: None,
                         color: Some(self.color(e)),
                     }
                 })
                 .collect();
             out.push(Block::Chart {
-                svg: svg::ratio_bars(&format!("p50 time against {reference}"), &bars, reference),
+                svg: svg::ratio_bars(
+                    &format!("Speed against {} at p50, log scale", reference_name(reference)),
+                    &bars,
+                    reference,
+                ),
                 table: None,
             });
         }
         out.push(Block::Table {
-            head: ["WAF", "p50", "reference p50", "ratio [95%]", "machine", "reading"].map(String::from).to_vec(),
+            head: ["WAF", "p50", "reference p50", "speed [95%]", "machine", "reading"].map(String::from).to_vec(),
             rows: timed
                 .iter()
                 .map(|(e, r)| {
                     let sp = r.speed.as_ref().expect("filtered");
+                    let v = sp.ratio.p50.value;
                     let ratio = sp.ratio.p50.lo.zip(sp.ratio.p50.hi).map_or_else(
-                        || format!("{:.2}x", sp.ratio.p50.value),
-                        |(lo, hi)| format!("{:.2}x [{lo:.2}, {hi:.2}]", sp.ratio.p50.value),
+                        || pace(v),
+                        |(lo, hi)| format!("{} {}", pace(v), pace_interval(v, lo, hi)),
                     );
                     let mut how = Vec::new();
                     if sp.one_core {
@@ -672,14 +702,14 @@ impl Comparison {
                     vec![
                         e.label.clone(),
                         ms(sp.subject_latency.p50_ms),
-                        format!("{} {}", ms(sp.reference_latency.p50_ms), sp.reference),
+                        format!("{} {}", ms(sp.reference_latency.p50_ms), reference_name(&sp.reference)),
                         ratio,
                         sp.machine.clone(),
                         how.join(", "),
                     ]
                 })
                 .collect(),
-            note: Some("Each WAF is timed against the reference on its own machine in the same session, on themis-speed-1's 3,000 requests over one connection. A ratio is comparable across machines; a time in ms is not.".into()),
+            note: Some("Each WAF is timed against the reference on its own machine in the same session, on themis-speed-1's 3,000 requests over one connection. Faster or slower is against the reference on the same machine, so it compares across machines; a time in ms does not. A faster WAF's interval is turned the same way: [1/hi, 1/lo] times faster.".into()),
         });
         out
     }

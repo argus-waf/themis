@@ -911,10 +911,38 @@ pub(crate) fn score_done(
     Ok(themis_score::score(&input)?)
 }
 
+/// the decider release a pipeline ran, from its decider's release fact - v9 from v9-release-2026-12-01
+pub fn decider_release(record: &RunRecord) -> Option<String> {
+    let d = record.components.iter().find(|c| c.role == Some(themis_core::Role::Decider))?;
+    let release = record.environment.subjects.iter().find(|s| s.name == d.name)?.facts.get("release")?;
+    let tag = release.split("-release").next()?;
+    (tag.len() > 1 && tag.starts_with('v') && tag[1..].chars().all(|c| c.is_ascii_digit())).then(|| tag.to_string())
+}
+
+/// a pipeline's name with the Titan release it ran, replacing any release the manifest's name gives - the argus and
+/// argus-v10 rows must never read alike
+pub fn with_release(display: &str, tag: &str) -> String {
+    match display.rfind("Titan") {
+        Some(i) => {
+            let rest = &display[i + "Titan".len()..];
+            let rest = match rest.strip_prefix(" v") {
+                Some(r) if r.starts_with(|c: char| c.is_ascii_digit()) => {
+                    r.trim_start_matches(|c: char| c.is_ascii_digit())
+                }
+                _ => rest,
+            };
+            format!("{}Titan {tag}{rest}", &display[..i])
+        }
+        None => format!("{display}, decider {tag}"),
+    }
+}
+
 pub fn summary(record: &RunRecord, l: &Loaded, score: &Score) -> themis_report::RunSummary {
+    let release = decider_release(record).unwrap_or_default();
+    let name = l.subject.display_name();
     themis_report::RunSummary {
         waf: record.waf.clone(),
-        display: l.subject.display_name().to_string(),
+        display: if release.is_empty() { name.to_string() } else { with_release(name, &release) },
         run_id: record.run_id.clone(),
         owner: if l.subject.owner.is_empty() { record.runner.clone() } else { l.subject.owner.clone() },
         third_party: l.subject.third_party,
@@ -937,6 +965,7 @@ pub fn summary(record: &RunRecord, l: &Loaded, score: &Score) -> themis_report::
                 r.get("workers").or_else(|| r.get("decider").and_then(|d| d.get("workers"))).and_then(|w| w.as_u64())
             }),
             notes: record.notes.clone(),
+            decider_release: release,
         },
     }
 }
@@ -1041,6 +1070,15 @@ pub fn rescore(repo: &Path, path: &Path) -> Result<ExitCode> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_pipeline_name_says_which_titan_it_ran() {
+        use super::with_release;
+        assert_eq!(with_release("Argus (Hermes T 55, then Titan)", "v9"), "Argus (Hermes T 55, then Titan v9)");
+        assert_eq!(with_release("Argus (Hermes T 55, then Titan v10)", "v9"), "Argus (Hermes T 55, then Titan v9)");
+        assert_eq!(with_release("Argus (Hermes T 55, then Titan v10)", "v10"), "Argus (Hermes T 55, then Titan v10)");
+        assert_eq!(with_release("Two stage", "v9"), "Two stage, decider v9");
+    }
+
     use super::*;
 
     #[test]

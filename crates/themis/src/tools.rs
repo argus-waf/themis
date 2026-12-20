@@ -304,12 +304,14 @@ pub fn index(repo: &Path) -> Result<ExitCode> {
         let g = lineup.iter().find(|s| s.waf == r.waf).map_or("Other", |s| s.group.as_str());
         if group != Some(g) {
             md.push_str(&format!(
-                "\n## {g}\n\n| WAF | run | status | Themis score | 95% interval |\n|---|---|---|---|---|\n"
+                "\n## {g}\n\n| WAF | run | status | Themis score | 95% interval | speed, p50 |\n|---|---|---|---|---|---|\n"
             ));
             group = Some(g);
         }
+        let speed = crate::speed::speed_of(&repo.join(&r.path))
+            .map_or_else(|| "-".to_string(), |sp| themis_report::pace_vs(sp.ratio.p50.value, &sp.reference));
         md.push_str(&format!(
-            "| {} | [{}]({}) | {} | {} | [{}, {}] |\n",
+            "| {} | [{}]({}) | {} | {} | [{}, {}] | {speed} |\n",
             lineup
                 .iter()
                 .find(|s| s.waf == r.waf)

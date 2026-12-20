@@ -4,7 +4,7 @@ use themis_core::Role;
 
 use crate::RunSummary;
 use crate::doc::{self, Block, byline};
-use crate::fmt::pct;
+use crate::fmt::{pace, pace_vs, pct, reference_name};
 use crate::svg::{self, Bar};
 
 // both faces are under the SIL Open Font License 1.1, which allows embedding them in documents - the licences sit
@@ -77,7 +77,7 @@ table.kv tr.group th {{ background: var(--accent-soft); color: var(--ink); font-
 table.matrix td, table.matrix th {{ text-align: right; white-space: nowrap; }}
 table.matrix td:first-child, table.matrix th:first-child {{ text-align: left; white-space: normal; }}
 table.matrix td.best {{ font-weight: 700; }}
-table.matrix td:first-child {{ white-space: nowrap; }}
+table.matrix td:first-child, td.nw {{ white-space: nowrap; }}
 table.matrix td + td {{ border-left: 2px solid var(--card); }}
 table.wide td, table.wide th {{ font-size: 12px; padding: 4px 5px; }}
 .note {{ color: var(--muted); font-size: 13px; }}
@@ -115,6 +115,22 @@ dl.pairs dd {{ margin: 0; font-variant-numeric: tabular-nums; overflow-wrap: any
     )
 }
 
+/// an interval never breaks inside its brackets - a narrow cell puts the whole interval on the next line instead
+fn unbroken_brackets(text: &str) -> String {
+    let mut depth = 0;
+    text.chars()
+        .map(|c| {
+            match c {
+                '[' => depth += 1,
+                ']' => depth -= 1,
+                ' ' if depth > 0 => return '\u{a0}',
+                _ => {}
+            }
+            c
+        })
+        .collect()
+}
+
 fn block(s: &mut String, b: &Block) {
     match b {
         Block::Heading(level, text) => {
@@ -136,10 +152,12 @@ fn block(s: &mut String, b: &Block) {
                 let _ = write!(s, "<th>{}</th>", esc(h));
             }
             s.push_str("</tr></thead><tbody>");
+            let short_names = rows.iter().all(|r| r.first().is_none_or(|c| c.chars().count() <= 18));
             for row in rows {
                 s.push_str("<tr>");
-                for c in row {
-                    let _ = write!(s, "<td>{}</td>", esc(c));
+                for (i, c) in row.iter().enumerate() {
+                    let class = if i == 0 && short_names { r#" class="nw""# } else { "" };
+                    let _ = write!(s, "<td{class}>{}</td>", esc(&unbroken_brackets(c)));
                 }
                 s.push_str("</tr>");
             }
@@ -274,10 +292,15 @@ fn hero(run: &RunSummary) -> String {
     let r = s.recall.as_ref().and_then(|r| r.value.value).map(pct).unwrap_or_else(|| "-".into());
     let f = s.false_alarms.as_ref().and_then(|f| f.value.value).map(pct).unwrap_or_else(|| "-".into());
     let ba = s.overall.as_ref().and_then(|o| o.ba.value).map(pct).unwrap_or_else(|| "-".into());
-    let speed =
-        run.speed.as_ref().map(|sp| (format!("{:.1}x", sp.ratio.p50.value), format!("p50 against {}", sp.reference)));
-    let line = match &speed {
-        Some((v, sub)) => format!("Overall BA {ba}. Speed {v} {sub}."),
+    let speed = run.speed.as_ref().map(|sp| {
+        let name = reference_name(&sp.reference);
+        match pace(sp.ratio.p50.value).as_str() {
+            "same" => ("same".to_string(), format!("as {name} at p50")),
+            p => (p.to_string(), format!("than {name} at p50")),
+        }
+    });
+    let line = match &run.speed {
+        Some(sp) => format!("Overall BA {ba}. Speed: {} at p50.", pace_vs(sp.ratio.p50.value, &sp.reference)),
         None => format!("Overall BA {ba}. No speed reading yet."),
     };
     let (sv, ss) = speed.unwrap_or_else(|| ("-".into(), "no speed reading".into()));

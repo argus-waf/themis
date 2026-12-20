@@ -82,6 +82,58 @@ pub fn ms(x: f64) -> String {
     }
 }
 
+/// a speed reference's name as a reader knows it - crs-pl1 is CRS PL1
+pub fn reference_name(slug: &str) -> String {
+    match slug.strip_prefix("crs-pl") {
+        Some(n) => format!("CRS PL{n}"),
+        None => slug.to_string(),
+    }
+}
+
+/// within 2% of the reference a ratio reads as the same speed
+const SAME: f64 = 0.02;
+
+fn factor(x: f64) -> String {
+    if x < 1.1 {
+        format!("{x:.2}x")
+    } else if x < 100.0 {
+        format!("{x:.1}x")
+    } else {
+        format!("{x:.0}x")
+    }
+}
+
+/// a p50 ratio (subject time over the reference's) as a reader says it - "8.3x faster", "1.4x slower" or "same"
+pub fn pace(ratio: f64) -> String {
+    if (ratio - 1.0).abs() <= SAME {
+        "same".into()
+    } else if ratio < 1.0 {
+        format!("{} faster", factor(1.0 / ratio))
+    } else {
+        format!("{} slower", factor(ratio))
+    }
+}
+
+/// the same, against a named reference - "8.3x faster than CRS PL1", "same as CRS PL1"
+pub fn pace_vs(ratio: f64, reference: &str) -> String {
+    let name = reference_name(reference);
+    match pace(ratio).as_str() {
+        "same" => format!("same as {name}"),
+        p => format!("{p} than {name}"),
+    }
+}
+
+/// a ratio's interval turned the same way as its point - a faster subject's [lo, hi] reads [1/hi, 1/lo] times faster
+pub fn pace_interval(ratio: f64, lo: f64, hi: f64) -> String {
+    if (ratio - 1.0).abs() <= SAME {
+        format!("time ratio [{lo:.2}, {hi:.2}]")
+    } else if ratio < 1.0 {
+        format!("[{:.2}, {:.2}]", 1.0 / hi, 1.0 / lo)
+    } else {
+        format!("[{lo:.2}, {hi:.2}]")
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -94,5 +146,18 @@ mod tests {
         assert_eq!(pct(0.0), "0%");
         assert_eq!(count(124984), "124,984");
         assert_eq!(count(16), "16");
+    }
+
+    #[test]
+    fn speed_reads_as_times_faster_or_slower() {
+        assert_eq!(pace(0.12), "8.3x faster");
+        assert_eq!(pace(1.4), "1.4x slower");
+        assert_eq!(pace(35.8), "35.8x slower");
+        assert_eq!(pace(1.015), "same");
+        assert_eq!(pace(0.97), "1.03x faster");
+        assert_eq!(pace_vs(0.5, "crs-pl1"), "2.0x faster than CRS PL1");
+        assert_eq!(pace_vs(1.0, "crs-pl1"), "same as CRS PL1");
+        assert_eq!(pace_interval(0.5, 0.4, 0.625), "[1.60, 2.50]");
+        assert_eq!(pace_interval(4.8, 4.66, 4.94), "[4.66, 4.94]");
     }
 }

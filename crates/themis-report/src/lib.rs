@@ -19,6 +19,7 @@ use themis_core::{Environment, SpeedSummary};
 use themis_score::Score;
 
 pub use compare::{Comparison, Entry, Published, PublishedWaf};
+pub use fmt::{pace, pace_vs, reference_name};
 pub use pdf::{PdfOutcome, find_browser};
 
 /// one run as a report shows it
@@ -57,6 +58,9 @@ pub struct RunMeta {
     /// replay workers - the run's concurrency
     pub workers: Option<u64>,
     pub notes: Vec<String>,
+    /// a pipeline's decider release, v9 or v10 - empty for anything else
+    #[serde(default)]
+    pub decider_release: String,
 }
 
 pub fn scorecard_md(run: &RunSummary) -> String {

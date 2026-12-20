@@ -3,7 +3,7 @@ use themis_metrics::Rate;
 use themis_score::{Score, SetScore, Split, Status};
 
 use crate::RunSummary;
-use crate::fmt::{count, figure_pct, hits, ms, pct, points, rate};
+use crate::fmt::{count, figure_pct, hits, ms, pace_interval, pace_vs, pct, points, rate, reference_name};
 use crate::svg::{self, Bar};
 
 /// one piece of a report - the Markdown and the HTML renderers both read these, so the two never disagree
@@ -81,13 +81,12 @@ pub fn status_line(s: &Score) -> Option<String> {
 pub fn speed_text(run: &RunSummary) -> Option<String> {
     let s = run.speed.as_ref()?;
     let r = &s.ratio.p50;
-    let interval = r.lo.zip(r.hi).map(|(lo, hi)| format!(" [{lo:.2}, {hi:.2}]")).unwrap_or_default();
+    let interval = r.lo.zip(r.hi).map(|(lo, hi)| format!(" {}", pace_interval(r.value, lo, hi))).unwrap_or_default();
     Some(format!(
-        "p50 {} against {} for {} - {:.2}x{interval} on {}",
+        "{}{interval} at p50 - {} against {} - on {}",
+        pace_vs(r.value, &s.reference),
         ms(s.subject_latency.p50_ms),
         ms(s.reference_latency.p50_ms),
-        s.reference,
-        r.value,
         s.machine
     ))
 }
@@ -137,8 +136,13 @@ pub fn headline(run: &RunSummary) -> Vec<Block> {
     out
 }
 
+/// a rate, or which rows the set lacks for it - a benign-only set has no attack rows to read a TPR from
+fn rate_of(r: &Rate, rows: &str) -> String {
+    if r.n == 0 { format!("no {rows} rows") } else { rate(r) }
+}
+
 fn plain_row(name: &str, tpr: &Rate, fpr: &Rate, tnr: &Rate, ba: &themis_score::Figure) -> Vec<String> {
-    vec![name.to_string(), rate(tpr), rate(fpr), rate(tnr), figure_pct(ba)]
+    vec![name.to_string(), rate_of(tpr, "attack"), rate_of(fpr, "benign"), rate_of(tnr, "benign"), figure_pct(ba)]
 }
 
 pub fn plain(s: &Score) -> Vec<Block> {
@@ -146,7 +150,7 @@ pub fn plain(s: &Score) -> Vec<Block> {
     let (t, f) = if flags { ("flag rate on attacks", "flag rate on benign") } else { ("TPR", "FPR") };
     let mut rows = Vec::new();
     if let Some(o) = &s.overall {
-        rows.push(plain_row(&format!("overall ({})", o.sets.join(" + ")), &o.tpr, &o.fpr, &o.tnr, &o.ba));
+        rows.push(plain_row("overall", &o.tpr, &o.fpr, &o.tnr, &o.ba));
     }
     for set in &s.sets {
         let mut name = set.name.clone();
@@ -161,7 +165,11 @@ pub fn plain(s: &Score) -> Vec<Block> {
             head: vec!["".into(), t.into(), f.into(), "TNR".into(), "BA".into()],
             rows,
             note: Some(format!(
-                "Every row counted on its own, never paired, with 95% intervals. Only placed-eval and crawl3-check feed the score. All numbers {}.",
+                "overall pools {} per request. Every row counted on its own, never paired, with 95% intervals. Only placed-eval and crawl3-check feed the score. All numbers {}.",
+                s.overall
+                    .as_ref()
+                    .map(|o| o.sets.join(" and "))
+                    .unwrap_or_else(|| "placed-eval and crawl3-check".into()),
                 s.label
             )),
         },
@@ -458,7 +466,7 @@ pub fn speed(run: &RunSummary) -> Vec<Block> {
             ),
         ),
         (
-            format!("{} p50 / mean / p99", sp.reference),
+            format!("{} p50 / mean / p99", reference_name(&sp.reference)),
             format!(
                 "{} / {} / {}",
                 ms(sp.reference_latency.p50_ms),
@@ -466,7 +474,7 @@ pub fn speed(run: &RunSummary) -> Vec<Block> {
                 ms(sp.reference_latency.p99_ms)
             ),
         ),
-        (format!("ratio to {}", sp.reference), speed_text(run).unwrap_or_default()),
+        (format!("against {}", reference_name(&sp.reference)), speed_text(run).unwrap_or_default()),
         ("machine".into(), sp.machine.clone()),
         ("suite".into(), format!("{} ({} requests, {})", sp.suite, count(sp.subject_latency.requests), sp.kind)),
     ];

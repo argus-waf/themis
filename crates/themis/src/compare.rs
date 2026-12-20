@@ -135,10 +135,16 @@ pub fn compare(repo: &Path, a: &CompareArgs) -> Result<ExitCode> {
             Some(p) => Some(crate::tools::load_summary(repo, &p).with_context(|| repo::rel(repo, &p))?),
             None => None,
         };
-        let label = if !s.label.is_empty() {
-            s.label.clone()
-        } else {
-            run.as_ref().map_or_else(|| s.waf.clone(), |r| r.display.clone())
+        let label = match &run {
+            Some(r)
+                if !r.run.decider_release.is_empty()
+                    && !s.label.contains(&format!("Titan {}", r.run.decider_release)) =>
+            {
+                r.display.clone()
+            }
+            _ if !s.label.is_empty() => s.label.clone(),
+            Some(r) => r.display.clone(),
+            None => s.waf.clone(),
         };
         entries.push(Entry {
             waf: s.waf.clone(),

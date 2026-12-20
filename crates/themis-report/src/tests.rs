@@ -20,9 +20,10 @@ fn the_scorecard_leads_with_the_score_and_the_plain_numbers() {
     clean(&md);
     let ts = titan.score.ts().unwrap();
     assert!(md.contains(&format!("Themis score TS-1: {ts:.1} [")), "{md}");
-    assert!(md.contains("| overall (placed-eval + crawl3-check) |"));
+    assert!(md.contains("| overall |") && md.contains("overall pools placed-eval and crawl3-check"));
     assert!(md.contains("every number open"));
-    assert!(md.contains("x [") && md.contains("CRS PL1"));
+    assert!(md.contains("than CRS PL1 [") || md.contains("same as CRS PL1"), "{md}");
+    assert!(md.contains("| crawl3-check | no attack rows |"), "{md}");
     let detail = detailed_md(titan);
     clean(&detail);
     for part in [
@@ -157,6 +158,17 @@ fn the_html_stands_alone() {
     assert!(all.starts_with("<!DOCTYPE html>"));
     assert!(all.contains("Attacks stopped (R) against false alarms (F)"));
     assert!(all.matches("<svg").count() >= 4, "TS-1 bars, the scatter, the published WCP and speed");
+}
+
+#[test]
+fn a_wide_matrix_is_cut_evenly() {
+    let lens = |n| compare::balanced(n, compare::COLUMNS).iter().map(|c| c.1).collect::<Vec<_>>();
+    assert_eq!(lens(8), [8]);
+    assert_eq!(lens(9), [5, 4]);
+    assert_eq!(lens(10), [5, 5]);
+    assert_eq!(lens(12), [6, 6]);
+    assert_eq!(lens(17), [6, 6, 5]);
+    assert_eq!(compare::balanced(9, 8)[1], (5, 4));
 }
 
 #[test]

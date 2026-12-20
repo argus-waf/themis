@@ -103,53 +103,56 @@ pub fn bars(title: &str, rows: &[Bar], max: f64) -> String {
     s
 }
 
-/// a ratio's tick label - 0.1x, 1x, 30x
+/// a ratio's tick as the factor a reader says - 0.1 is 10x on the faster side, 30 is 30x on the slower side
 fn ratio_tick(v: f64) -> String {
-    if v >= 1.0 { format!("{v:.0}x") } else { format!("{v}x") }
+    let f = if v < 1.0 { 1.0 / v } else { v };
+    format!("{}x", (f * 10.0).round() / 10.0)
 }
 
-/// bars on a log axis that grow from 1x - right for a ratio above one, left below it - so a WAF faster than the
-/// reference points the other way
+/// bars on a log axis that grow from 1x - right for a WAF slower than the reference, left for a faster one - with
+/// each side named under the axis
 pub fn ratio_bars(title: &str, rows: &[Bar], reference: &str) -> String {
     let label_w = rows.iter().map(|b| b.label.chars().count()).max().unwrap_or(10).clamp(10, 34) as f64 * 6.2 + 12.0;
     let (plot_w, tip_w, row_h, bar_h) = (660.0 - label_w - 130.0, 130.0, 24.0, 13.0);
     let width = label_w + plot_w + tip_w;
     let values: Vec<f64> = rows.iter().map(|b| b.value.max(1e-3)).collect();
-    let lo = values.iter().fold(1.0f64, |a, &b| a.min(b)).log10().floor().min(-0.5);
+    let lo = values.iter().fold(1.0f64, |a, &b| a.min(b)).log10().floor().min(-1.0);
     let hi = values.iter().fold(1.0f64, |a, &b| a.max(b)).log10().ceil().max(1.0);
     let x = |v: f64| label_w + (v.max(1e-3).log10() - lo) / (hi - lo) * plot_w;
     let top = 28.0;
     let plot_h = rows.len() as f64 * row_h;
-    let height = top + plot_h + 30.0;
+    let height = top + plot_h + 34.0;
     let mut s = String::new();
     open(&mut s, title, width, height);
-    let mut d = lo.ceil();
+    let mut ticks = Vec::new();
+    let mut d = lo;
     while d <= hi + 1e-9 {
-        for m in [1.0, 3.0] {
-            let v = 10f64.powf(d) * m;
-            if v.log10() > hi + 1e-9 || v.log10() < lo - 1e-9 {
-                continue;
-            }
-            let xv = x(v);
-            let _ = write!(
-                s,
-                r#"<line x1="{xv:.1}" x2="{xv:.1}" y1="{top}" y2="{}" stroke="{RULE}" stroke-width="1"/><text x="{xv:.1}" y="{}" fill="{MUTED}" text-anchor="middle">{}</text>"#,
-                top + plot_h,
-                top + plot_h + 14.0,
-                ratio_tick(v)
-            );
+        ticks.push(10f64.powf(d));
+        if d < hi - 1e-9 {
+            ticks.push(if d < 0.0 { 10f64.powf(d + 1.0) / 3.0 } else { 10f64.powf(d) * 3.0 });
         }
         d += 1.0;
     }
+    for v in ticks {
+        let xv = x(v);
+        let _ = write!(
+            s,
+            r#"<line x1="{xv:.1}" x2="{xv:.1}" y1="{top}" y2="{}" stroke="{RULE}" stroke-width="1"/><text x="{xv:.1}" y="{}" fill="{MUTED}" text-anchor="middle">{}</text>"#,
+            top + plot_h,
+            top + plot_h + 14.0,
+            ratio_tick(v)
+        );
+    }
     let one = x(1.0);
+    let name = crate::fmt::reference_name(reference);
     let _ = write!(
         s,
-        r#"<line x1="{one:.1}" x2="{one:.1}" y1="{top}" y2="{}" stroke="{INK}" stroke-width="1.5"/><text x="{}" y="{}" fill="{MUTED}" text-anchor="middle">p50 time over {} (log scale) - 1x is {} itself, left of it is faster</text>"#,
+        r#"<line x1="{one:.1}" x2="{one:.1}" y1="{top}" y2="{}" stroke="{INK}" stroke-width="1.5"/><text x="{:.1}" y="{y:.1}" fill="{MUTED}" text-anchor="middle">faster than {n}</text><text x="{:.1}" y="{y:.1}" fill="{MUTED}" text-anchor="middle">slower than {n}</text>"#,
         top + plot_h,
-        label_w + plot_w / 2.0,
-        top + plot_h + 28.0,
-        esc(reference),
-        esc(reference)
+        (label_w + one) / 2.0,
+        (one + label_w + plot_w) / 2.0,
+        y = top + plot_h + 30.0,
+        n = esc(&name)
     );
     for (i, b) in rows.iter().enumerate() {
         let y = top + i as f64 * row_h + (row_h - bar_h) / 2.0;
@@ -163,13 +166,8 @@ pub fn ratio_bars(title: &str, rows: &[Bar], reference: &str) -> String {
             esc(&b.label)
         );
         let _ = write!(s, r#"<path d="{}" fill="{fill}"/>"#, bar_path(one, y, w, bar_h));
-        let (tx, anchor) = if w >= 0.0 { (one + w + 6.0, "start") } else { (one + 6.0, "start") };
-        let _ = write!(
-            s,
-            r#"<text x="{tx:.1}" y="{}" fill="{INK}" text-anchor="{anchor}">{}</text>"#,
-            y + 10.5,
-            esc(&b.tip)
-        );
+        let tx = if w >= 0.0 { one + w + 6.0 } else { one + 6.0 };
+        let _ = write!(s, r#"<text x="{tx:.1}" y="{}" fill="{INK}">{}</text>"#, y + 10.5, esc(&b.tip));
     }
     s.push_str("</svg>");
     s
