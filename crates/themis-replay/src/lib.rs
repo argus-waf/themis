@@ -9,6 +9,7 @@ pub mod config;
 pub mod fault;
 pub mod origin;
 pub mod replay;
+pub mod speed;
 pub mod wire;
 
 mod link;
@@ -19,4 +20,8 @@ pub use answer::{Answer, AnswerReader, ReadError, ReadOptions};
 pub use classify::Classifier;
 pub use config::{AllowProfile, BlockProfile, ConfigError, Mode, Order, ReplayConfig};
 pub use replay::{Client, ProbeError, ProbeReport, Probes, Replay, ReplayStats, RunOptions, StopReason};
+pub use speed::{
+    Moment, Pass, PassReading, SideReading, SpeedConfig, SpeedError, SpeedReading, SpeedSide, cache_suspected,
+    decisions_digest, session,
+};
 pub use wire::{EncodeError, Endpoint, EndpointError, Framing, Prebuilt, encode, value_sendable};
