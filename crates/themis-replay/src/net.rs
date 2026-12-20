@@ -17,7 +17,28 @@ pub(crate) fn closed_while_idle<S: std::os::fd::AsRawFd>(stream: &S) -> bool {
     true
 }
 
-#[cfg(not(unix))]
+/// as on unix - an idle keep-alive socket that polls readable holds the FIN, a reset or bytes nobody asked for, and
+/// each of those ends it
+#[cfg(windows)]
+pub(crate) fn closed_while_idle<S: std::os::windows::io::AsRawSocket>(stream: &S) -> bool {
+    #[repr(C)]
+    struct PollFd {
+        fd: usize,
+        events: i16,
+        revents: i16,
+    }
+    #[link(name = "ws2_32")]
+    unsafe extern "system" {
+        fn WSAPoll(fds: *mut PollFd, count: u32, timeout_ms: i32) -> i32;
+    }
+    const POLLRDNORM: i16 = 0x0100;
+    let mut fd = PollFd { fd: stream.as_raw_socket() as usize, events: POLLRDNORM, revents: 0 };
+    // SAFETY: one WSAPOLLFD of our own for a socket the stream owns for the whole call - a zero timeout never blocks
+    let n = unsafe { WSAPoll(&mut fd, 1, 0) };
+    n != 0
+}
+
+#[cfg(not(any(unix, windows)))]
 pub(crate) fn closed_while_idle<S>(_stream: &S) -> bool {
     false
 }
