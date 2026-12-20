@@ -1,0 +1,98 @@
+{
+ "what": "the WAF Comparison Project's own published results - every row run by its authors on the whole WCP with their harness, none run by Themis",
+ "source": "https://github.com/openappsec/waf-comparison-project/blob/main/report/waf_results_2025_2026.json",
+ "source_commit": "8ec8263",
+ "edition": "2025-2026",
+ "set": "the whole WCP, both halves - Themis reads only the diagnosis half, so these sit beside Themis's WCP numbers and are never ranked with them",
+ "metrics": {
+  "tpr": "Security Quality (TPR)",
+  "tnr": "Detection Quality (TNR)",
+  "ba": "Balanced Accuracy"
+ },
+ "wafs": [
+  {
+   "name": "Microsoft Azure WAF - Default (OWASP 3.2 Ruleset)",
+   "tpr": 97.537,
+   "tnr": 45.588,
+   "ba": 71.563
+  },
+  {
+   "name": "CloudFlare WAF - Default Managed + OWASP Core Rulesets",
+   "tpr": 63.462,
+   "tnr": 99.94,
+   "ba": 81.701
+  },
+  {
+   "name": "AWS WAF - Default Managed",
+   "tpr": 79.891,
+   "tnr": 93.954,
+   "ba": 86.922
+  },
+  {
+   "name": "AWS WAF - Default Managed + F5 Ruleset",
+   "tpr": 80.445,
+   "tnr": 93.867,
+   "ba": 87.156
+  },
+  {
+   "name": "NGINX ModSecurity - Default (CRS 4.20.0 Ruleset)",
+   "tpr": 92.257,
+   "tnr": 81.362,
+   "ba": 86.81
+  },
+  {
+   "name": "F5 NGINX App Protect - Default Profile",
+   "tpr": 91.009,
+   "tnr": 97.132,
+   "ba": 94.07
+  },
+  {
+   "name": "F5 NGINX App Protect - Strict Profile",
+   "tpr": 97.907,
+   "tnr": 74.6,
+   "ba": 86.254
+  },
+  {
+   "name": "open-appsec / CloudGuard WAF - Default (High Confidence)",
+   "tpr": 99.56,
+   "tnr": 99.006,
+   "ba": 99.283
+  },
+  {
+   "name": "open-appsec / CloudGuard WAF - Critical Confidence",
+   "tpr": 99.47,
+   "tnr": 99.437,
+   "ba": 99.453
+  },
+  {
+   "name": "Imperva Cloud WAF (2025) - Default Configuration",
+   "tpr": 11.97,
+   "tnr": 99.991,
+   "ba": 55.981
+  },
+  {
+   "name": "F5 BIG-IP Advanced WAF - Rapid Deployment Policy",
+   "tpr": 79.039,
+   "tnr": 97.106,
+   "ba": 88.072
+  },
+  {
+   "name": "FortiAppSec Cloud - Default Configuration",
+   "tpr": 70.143,
+   "tnr": 78.612,
+   "ba": 74.378
+  },
+  {
+   "name": "Google Cloud Armor - Preconfigured ModSecurity Rules",
+   "tpr": 91.006,
+   "tnr": 43.001,
+   "ba": 67.004
+  },
+  {
+   "name": "Barracuda - Default Configuration",
+   "tpr": 34.32,
+   "tnr": 81.803,
+   "ba": 58.061
+  }
+ ]
+}
