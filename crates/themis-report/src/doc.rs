@@ -708,6 +708,9 @@ pub fn environment(run: &RunSummary) -> Vec<Block> {
         if let Some(w) = r.workers {
             rows.push(("concurrency".into(), format!("{w} workers")));
         }
+        if !r.timeouts.is_empty() {
+            rows.push(("timeout".into(), crate::fmt::timeouts(&r.timeouts)));
+        }
         groups.push(("Run".to_string(), rows));
     }
     for sub in &e.subjects {

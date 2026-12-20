@@ -154,7 +154,7 @@ pub fn speed(repo: &Path, a: &SpeedArgs) -> Result<ExitCode> {
     }
     let (subject_side, reference_side) = rt.block_on(async {
         for ((side, _), url) in timed.iter().zip(&urls) {
-            let c = client(side, Some(url), None, Some(1))?;
+            let c = client(side, Some(url), None, Some(1), None)?;
             let name = &side.subject.name;
             match crate::run::live_info(&c).await {
                 Some(info) => {
@@ -174,10 +174,10 @@ pub fn speed(repo: &Path, a: &SpeedArgs) -> Result<ExitCode> {
                 None => servers.note_info(name, "unchecked (no /info)".into()),
             }
         }
-        let ref_client = client(&reference, Some(&urls[0]), None, Some(1))?;
+        let ref_client = client(&reference, Some(&urls[0]), None, Some(1), None)?;
         let subject_side = if let Some((f, d)) = &stages {
-            let fc = client(f, Some(&urls[1]), None, Some(1))?;
-            let dc = client(d, Some(&urls[2]), None, Some(1))?;
+            let fc = client(f, Some(&urls[1]), None, Some(1), None)?;
+            let dc = client(d, Some(&urls[2]), None, Some(1), None)?;
             let stage = |c: &Client| themis_replay::Stage::from_client(c).map_err(|e| anyhow::anyhow!("{e}"));
             let (fs, ds) = (stage(&fc)?, stage(&dc)?);
             let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
@@ -191,7 +191,7 @@ pub fn speed(repo: &Path, a: &SpeedArgs) -> Result<ExitCode> {
             SpeedSide::from_client(l.subject.name.clone(), &front)
         } else {
             let nonce = origin_for(&l, a.target.origin.as_deref()).await?;
-            let c = client(&l, Some(&urls[1]), nonce.as_deref(), Some(1))?;
+            let c = client(&l, Some(&urls[1]), nonce.as_deref(), Some(1), None)?;
             SpeedSide::from_client(l.subject.name.clone(), &c)
         };
         for (name, side) in [(&reference.subject.name, &ref_client)] {

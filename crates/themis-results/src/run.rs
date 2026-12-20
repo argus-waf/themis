@@ -35,6 +35,10 @@ pub struct RunSet {
     pub seconds: f64,
     /// the replay's own counters, per stage for a live pipeline
     pub replay: serde_json::Value,
+    /// how long one request's whole answer could take when the set was sent - absent in runs made before
+    /// `--timeout`, which all used 30 s
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub timeout_s: Option<u64>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -202,5 +206,18 @@ mod tests {
         assert!(a.check_sealed().unwrap_err().to_string().contains("not written"));
         assert!(RunDir::create(&repo, "crs-pl1", "2026-12-20", "Bad Label").is_err());
         std::fs::remove_dir_all(&repo).unwrap();
+    }
+
+    #[test]
+    fn a_set_from_before_the_timeout_flag_reads_and_writes_back_unchanged() {
+        let old = RunSet { name: "gate".into(), ..RunSet::default() };
+        let text = serde_json::to_string(&old).unwrap();
+        assert!(!text.contains("timeout_s"), "{text}");
+        let back: RunSet = serde_json::from_str(&text).unwrap();
+        assert_eq!(back.timeout_s, None);
+        assert_eq!(serde_json::to_string(&back).unwrap(), text);
+        let new = RunSet { timeout_s: Some(120), ..old };
+        let read: RunSet = serde_json::from_str(&serde_json::to_string(&new).unwrap()).unwrap();
+        assert_eq!(read.timeout_s, Some(120));
     }
 }

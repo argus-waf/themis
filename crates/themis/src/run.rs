@@ -68,6 +68,9 @@ pub struct RunArgs {
     /// connections per subject - the logical CPUs by default
     #[arg(long)]
     pub concurrency: Option<usize>,
+    /// seconds one request's whole answer may take before it counts as unanswered
+    #[arg(long, default_value_t = themis_report::DEFAULT_TIMEOUT_S, value_parser = clap::value_parser!(u64).range(1..))]
+    pub timeout: u64,
     /// add the sets to this existing run folder of the same subject and version, then re-score the whole folder
     #[arg(long)]
     pub into: Option<std::path::PathBuf>,
@@ -87,10 +90,19 @@ struct Live {
     client: Client,
 }
 
-pub(crate) fn client(l: &Loaded, url: Option<&str>, nonce: Option<&str>, concurrency: Option<usize>) -> Result<Client> {
+pub(crate) fn client(
+    l: &Loaded,
+    url: Option<&str>,
+    nonce: Option<&str>,
+    concurrency: Option<usize>,
+    timeout_s: Option<u64>,
+) -> Result<Client> {
     let mut cfg = l.subject.replay_config()?;
     if concurrency.is_some() {
         cfg.concurrency = concurrency;
+    }
+    if let Some(t) = timeout_s {
+        cfg.timeout_ms = t * 1000;
     }
     let url = url.map(str::to_string).or_else(|| l.subject.http.as_ref().map(|h| h.url.clone())).unwrap_or_default();
     let endpoint = Endpoint::parse(&url).map_err(|e| anyhow::anyhow!("{}: {url}: {e}", l.subject.name))?;
@@ -178,7 +190,7 @@ pub fn probe(repo: &Path, t: &Target) -> Result<ExitCode> {
     let rt = rt()?;
     let ok = rt.block_on(async {
         let nonce = origin_for(&l, t.origin.as_deref()).await?;
-        let c = client(&l, t.url.as_deref(), nonce.as_deref(), Some(1))?;
+        let c = client(&l, t.url.as_deref(), nonce.as_deref(), Some(1), None)?;
         let b = c.send(&p.benign.as_ref()).await?;
         let a = c.send(&p.blocked.as_ref()).await?;
         let nonce_ok = nonce.is_none() || b.verdict == Verdict::Allowed;
@@ -513,12 +525,12 @@ pub fn run(repo: &Path, a: &RunArgs) -> Result<ExitCode> {
         let (single, flagger, decider) = match &stages {
             None => {
                 let nonce = origin_for(&l, a.target.origin.as_deref()).await?;
-                (Some(Live { client: client(&l, a.target.url.as_deref(), nonce.as_deref(), a.concurrency)?, loaded: l.clone() }), None, None)
+                (Some(Live { client: client(&l, a.target.url.as_deref(), nonce.as_deref(), a.concurrency, Some(a.timeout))?, loaded: l.clone() }), None, None)
             }
             Some((f, d)) => {
                 let nf = origin_for(f, a.target.origin.as_deref()).await?;
-                let fc = client(f, a.flagger_url.as_deref(), nf.as_deref(), a.concurrency)?;
-                let dc = client(d, a.decider_url.as_deref(), None, a.concurrency)?;
+                let fc = client(f, a.flagger_url.as_deref(), nf.as_deref(), a.concurrency, Some(a.timeout))?;
+                let dc = client(d, a.decider_url.as_deref(), None, a.concurrency, Some(a.timeout))?;
                 (None, Some(Live { client: fc, loaded: f.clone() }), Some(Live { client: dc, loaded: d.clone() }))
             }
         };
@@ -688,6 +700,7 @@ pub fn run(repo: &Path, a: &RunArgs) -> Result<ExitCode> {
                 ledger_entry,
                 seconds: secs,
                 replay: replay_json,
+                timeout_s: Some(a.timeout),
             });
             let unsendable = decisions.unanswered.iter().filter(|(_, k)| *k == Unanswered::Unsendable).count();
             if unsendable > 0 {
@@ -977,8 +990,19 @@ pub fn summary(record: &RunRecord, l: &Loaded, score: &Score) -> themis_report::
             }),
             notes: record.notes.clone(),
             decider_release: release,
+            timeouts: timeouts_of(record),
         },
     }
+}
+
+fn timeouts_of(record: &RunRecord) -> BTreeMap<u64, Vec<String>> {
+    let mut out: BTreeMap<u64, Vec<String>> = BTreeMap::new();
+    for s in &record.sets {
+        if let Some(t) = s.timeout_s {
+            out.entry(t).or_default().push(s.name.clone());
+        }
+    }
+    out
 }
 
 pub(crate) fn write_outputs(
@@ -1091,6 +1115,38 @@ mod tests {
     }
 
     use super::*;
+
+    #[derive(clap::Parser)]
+    struct Line {
+        #[command(flatten)]
+        run: RunArgs,
+    }
+
+    fn parse(args: &[&str]) -> Result<RunArgs, clap::Error> {
+        use clap::Parser;
+        Line::try_parse_from(["themis"].iter().chain(args)).map(|l| l.run)
+    }
+
+    #[test]
+    fn the_timeout_defaults_to_thirty_seconds_and_lands_on_each_set() {
+        assert_eq!(parse(&["--waf", "crs-pl1"]).unwrap().timeout, 30);
+        assert_eq!(parse(&["--waf", "crs-pl1", "--timeout", "120"]).unwrap().timeout, 120);
+        assert!(parse(&["--waf", "crs-pl1", "--timeout", "0"]).is_err());
+        let set = |name: &str, t: Option<u64>| RunSet { name: name.into(), timeout_s: t, ..RunSet::default() };
+        let record = RunRecord {
+            sets: vec![
+                set("placed-eval", Some(30)),
+                set("wcp-diag", Some(120)),
+                set("gate", Some(30)),
+                set("old", None),
+            ],
+            ..RunRecord::default()
+        };
+        let got = timeouts_of(&record);
+        assert_eq!(got.len(), 2);
+        assert_eq!(got[&30], ["placed-eval", "gate"]);
+        assert_eq!(got[&120], ["wcp-diag"]);
+    }
 
     #[test]
     fn the_probes_are_fixed_ids_and_a_missing_one_stops_the_run() {

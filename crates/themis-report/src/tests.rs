@@ -124,6 +124,30 @@ fn the_comparison_flags_what_makes_a_row_unlike_the_others() {
 }
 
 #[test]
+fn a_timeout_other_than_the_default_is_shown_and_flagged() {
+    let mut runs = runs();
+    let all = |sets: &[&str]| sets.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+    runs[0].run.runner = "tester".into();
+    runs[2].run.runner = "tester".into();
+    runs[0].run.timeouts = [(30, all(&["placed-eval", "gate"])), (120, all(&["wcp-diag"]))].into_iter().collect();
+    runs[2].run.timeouts = [(30, all(&["placed-eval", "gate", "wcp-diag"]))].into_iter().collect();
+    runs[3].run.timeouts = [(60, all(&["placed-eval"]))].into_iter().collect();
+    let md = detailed_md(&runs[0]);
+    assert!(md.contains("30 s per request on placed-eval, gate - 120 s per request on wcp-diag"), "{md}");
+    assert!(detailed_md(&runs[2]).contains("- timeout: 30 s per request\n"));
+    let c = lineup(&runs);
+    let flags = |waf: &str| c.entries.iter().find(|e| e.waf == waf).unwrap().flags.join("; ");
+    assert!(
+        flags("titan").contains("timeout 120 s on wcp-diag per request, not the default 30 s"),
+        "{}",
+        flags("titan")
+    );
+    assert!(flags("hermes").contains("timeout 60 s per request, not the default 30 s"), "{}", flags("hermes"));
+    assert!(!flags("crs-pl1").contains("timeout"), "{}", flags("crs-pl1"));
+    assert!(!flags("argus").contains("timeout"), "a run from before --timeout carries no flag");
+}
+
+#[test]
 fn a_wide_comparison_cuts_its_matrices_and_keeps_group_colors() {
     let runs = runs();
     let mut c = lineup(&runs);

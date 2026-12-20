@@ -12,6 +12,7 @@ mod md;
 mod pdf;
 mod svg;
 
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
@@ -61,7 +62,13 @@ pub struct RunMeta {
     /// a pipeline's decider release, v9 or v10 - empty for anything else
     #[serde(default)]
     pub decider_release: String,
+    /// seconds one request's answer could take, with the sets sent under it - empty for runs made before --timeout
+    #[serde(default)]
+    pub timeouts: BTreeMap<u64, Vec<String>>,
 }
+
+/// what `themis run --timeout` defaults to, in seconds - a run with any other value is flagged in the comparison
+pub const DEFAULT_TIMEOUT_S: u64 = 30;
 
 pub fn scorecard_md(run: &RunSummary) -> String {
     md::scorecard(run)

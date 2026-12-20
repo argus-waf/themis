@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use themis_metrics::Rate;
 use themis_score::Figure;
 
@@ -132,6 +134,14 @@ pub fn pace_interval(ratio: f64, lo: f64, hi: f64) -> String {
     } else {
         format!("[{lo:.2}, {hi:.2}]")
     }
+}
+
+/// each timeout a run used - with its sets named once the run used more than one
+pub fn timeouts(t: &BTreeMap<u64, Vec<String>>) -> String {
+    if t.len() == 1 {
+        return t.keys().map(|s| format!("{s} s per request")).collect();
+    }
+    t.iter().map(|(s, sets)| format!("{s} s per request on {}", sets.join(", "))).collect::<Vec<_>>().join(" - ")
 }
 
 #[cfg(test)]

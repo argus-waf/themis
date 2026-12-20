@@ -144,6 +144,10 @@ pub fn composed(repo: &Path, a: &RunArgs, mut l: Loaded) -> Result<ExitCode> {
                     "decider": {"run": dr.record.run_id, "decisions_sha256": dd.digest()},
                 }
             }),
+            timeout_s: [&fr, &dr]
+                .iter()
+                .filter_map(|r| r.record.sets.iter().find(|x| x.name == *name).and_then(|x| x.timeout_s))
+                .max(),
         });
         done.push(Done { entry, table, decisions, stage1: Some(stage1), breakdown });
     }

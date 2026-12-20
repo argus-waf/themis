@@ -160,6 +160,25 @@ pub fn flag(entries: &mut [Entry]) {
         if s.headline.as_ref().is_some_and(|h| h.ts.approximate) {
             f.push("approximate TS-1 interval - fewer than 20 clusters carry an error".into());
         }
+        let off: BTreeMap<u64, Vec<String>> = r
+            .run
+            .timeouts
+            .iter()
+            .filter(|(t, _)| **t != crate::DEFAULT_TIMEOUT_S)
+            .map(|(t, v)| (*t, v.clone()))
+            .collect();
+        if !off.is_empty() {
+            let all = off.len() == r.run.timeouts.len();
+            let each: Vec<String> = off
+                .iter()
+                .map(|(t, sets)| if all { format!("{t} s") } else { format!("{t} s on {}", sets.join(", ")) })
+                .collect();
+            f.push(format!(
+                "timeout {} per request, not the default {} s",
+                each.join(" and "),
+                crate::DEFAULT_TIMEOUT_S
+            ));
+        }
         if label.as_deref().is_some_and(|l| l != s.label) {
             f.push(format!("labelled {}", s.label));
         }
