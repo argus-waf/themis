@@ -77,7 +77,7 @@ struct Live {
     client: Client,
 }
 
-fn client(l: &Loaded, url: Option<&str>, nonce: Option<&str>, concurrency: Option<usize>) -> Result<Client> {
+pub(crate) fn client(l: &Loaded, url: Option<&str>, nonce: Option<&str>, concurrency: Option<usize>) -> Result<Client> {
     let mut cfg = l.subject.replay_config()?;
     if concurrency.is_some() {
         cfg.concurrency = concurrency;
@@ -88,7 +88,7 @@ fn client(l: &Loaded, url: Option<&str>, nonce: Option<&str>, concurrency: Optio
 }
 
 /// starts themis-origin for a proxy-mode subject and returns its nonce
-async fn origin_for(l: &Loaded, origin: Option<&str>) -> Result<Option<String>> {
+pub(crate) async fn origin_for(l: &Loaded, origin: Option<&str>) -> Result<Option<String>> {
     let proxy = l.subject.http.as_ref().is_some_and(|h| h.mode == Mode::Proxy);
     if !proxy {
         return Ok(None);
@@ -101,12 +101,12 @@ async fn origin_for(l: &Loaded, origin: Option<&str>) -> Result<Option<String>> 
     Ok(Some(nonce))
 }
 
-fn rt() -> Result<tokio::runtime::Runtime> {
+pub(crate) fn rt() -> Result<tokio::runtime::Runtime> {
     Ok(tokio::runtime::Builder::new_multi_thread().enable_all().build()?)
 }
 
 /// the start-up probes, picked by id from placed-eval - a carrier alone and an attack's own request
-fn probes(repo: &Path, m: &Manifest) -> Result<(Probes, [String; 2])> {
+pub(crate) fn probes(repo: &Path, m: &Manifest) -> Result<(Probes, [String; 2])> {
     let entry = m.set("placed-eval").context("data-1 has no placed-eval")?;
     let w = read_wire(&entry.path(repo)?, entry, None)?;
     let role = w.table.require("role")?;
@@ -123,7 +123,7 @@ fn probes(repo: &Path, m: &Manifest) -> Result<(Probes, [String; 2])> {
     Ok((Probes { benign: w.requests.get(carrier).to_owned(), blocked: w.requests.get(native).to_owned() }, ids))
 }
 
-fn describe(o: &Outcome) -> String {
+pub(crate) fn describe(o: &Outcome) -> String {
     match (o.verdict, o.status, o.reason) {
         (Verdict::Unanswered, _, Some(r)) => format!("unanswered ({r})"),
         (v, Some(s), _) => format!("{v} ({s})"),

@@ -182,29 +182,51 @@ pub fn origin(listen: &str) -> Result<ExitCode> {
 fn load_summary(repo: &Path, path: &Path) -> Result<themis_report::RunSummary> {
     let dir = RunDir::open(path)?;
     let record = dir.read_record()?;
-    let l = Loaded::read(&repo.join(&record.subject.manifest_path))
-        .or_else(|_| themis_subjects::find(repo, &record.waf))
-        .context("the run's subject manifest")?;
+    let l = crate::speed::loaded_for(repo, &record)?;
     let score: Score =
         serde_json::from_slice(&std::fs::read(path.join("score.json"))?).context("reading score.json")?;
     let mut s = run::summary(&record, &l, &score);
-    let sp = path.join("speed").join("speed.json");
-    if sp.exists() {
-        s.speed = serde_json::from_slice(&std::fs::read(&sp)?).ok();
-    }
+    s.speed = crate::speed::speed_of(path);
     Ok(s)
+}
+
+/// rewrites a run's reports from its score.json and speed.json, then seals the folder again
+pub fn write_reports(repo: &Path, path: &Path, pdf: bool) -> Result<()> {
+    let s = load_summary(repo, path)?;
+    let dir = RunDir::open(path)?;
+    dir.write("scorecard.md", themis_report::scorecard_md(&s).as_bytes())?;
+    dir.write("report.md", themis_report::detailed_md(&s).as_bytes())?;
+    dir.write("report.html", themis_report::report_html(&s).as_bytes())?;
+    if pdf {
+        print_pdf(themis_report::pdf(std::slice::from_ref(&s), &path.join("report.pdf"))?);
+    }
+    dir.seal()
+}
+
+/// each WAF's newest run - the one a comparison shows
+fn newest_runs(repo: &Path) -> Result<Vec<PathBuf>> {
+    let mut by_waf: std::collections::BTreeMap<String, (String, PathBuf)> = Default::default();
+    for p in themis_results::runs(repo)? {
+        let r = RunDir::open(&p)?.read_record()?;
+        let e = by_waf.entry(r.waf.clone()).or_insert_with(|| (r.started.clone(), p.clone()));
+        if r.started > e.0 {
+            *e = (r.started, p);
+        }
+    }
+    Ok(by_waf.into_values().map(|v| v.1).collect())
 }
 
 pub fn report(repo: &Path, path: Option<&Path>, all: bool, pdf: bool, out: Option<PathBuf>) -> Result<ExitCode> {
     if all {
         let mut sums = Vec::new();
-        for p in themis_results::runs(repo)? {
+        for p in newest_runs(repo)? {
             sums.push(load_summary(repo, &p)?);
         }
         ensure!(!sums.is_empty(), "results/ holds no runs");
         let out = out.unwrap_or_else(|| repo.join("results").join("report.pdf"));
         std::fs::write(out.with_extension("md"), themis_report::comparison_md(&sums))?;
         std::fs::write(out.with_extension("html"), themis_report::comparison_html(&sums))?;
+        println!("{} runs, each WAF's newest - {}", sums.len(), out.with_extension("html").display());
         if pdf {
             print_pdf(themis_report::pdf(&sums, &out)?);
         }
@@ -212,15 +234,7 @@ pub fn report(repo: &Path, path: Option<&Path>, all: bool, pdf: bool, out: Optio
     }
     let path = path.context("pass --run PATH, or --all")?;
     let path = if path.is_absolute() { path.to_path_buf() } else { std::env::current_dir()?.join(path) };
-    let s = load_summary(repo, &path)?;
-    let dir = RunDir::open(&path)?;
-    dir.write("scorecard.md", themis_report::scorecard_md(&s).as_bytes())?;
-    dir.write("report.md", themis_report::detailed_md(&s).as_bytes())?;
-    dir.write("report.html", themis_report::report_html(&s).as_bytes())?;
-    if pdf {
-        print_pdf(themis_report::pdf(std::slice::from_ref(&s), &path.join("report.pdf"))?);
-    }
-    dir.seal()?;
+    write_reports(repo, &path, pdf)?;
     println!("{}", repo::rel(repo, &path));
     Ok(ExitCode::SUCCESS)
 }

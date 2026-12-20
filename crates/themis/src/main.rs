@@ -2,6 +2,7 @@
 
 mod repo;
 mod run;
+mod speed;
 mod tools;
 
 use std::path::PathBuf;
@@ -67,6 +68,8 @@ enum Command {
     Probe(run::Target),
     /// send the sets to a WAF and write its run folder
     Run(run::RunArgs),
+    /// time a WAF against a reference on themis-speed-1 and add speed/speed.json to its newest run
+    Speed(speed::SpeedArgs),
     /// re-score a run folder from its stored decisions and rewrite its reports
     Score {
         #[arg(long)]
@@ -138,6 +141,7 @@ fn main() -> ExitCode {
             Command::Origin { listen } => tools::origin(&listen),
             Command::Probe(t) => run::probe(&repo, &t),
             Command::Run(a) => run::run(&repo, &a),
+            Command::Speed(a) => speed::speed(&repo, &a),
             Command::Score { run } => run::rescore(&repo, &run),
             Command::Report { run, all, pdf, out } => tools::report(&repo, run.as_deref(), all, pdf, out),
             Command::Index => tools::index(&repo),
