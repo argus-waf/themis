@@ -1,5 +1,220 @@
-# argus-themis
+# Themis, the Argus benchmark
 
-Themis, the Argus benchmark: the benchmark for Argus's two models, Titan and Hermes, for the pipeline they form, and for any other web firewall.
+Themis measures how well a web application firewall (WAF) stops attacks without blocking real customers. It sends every WAF the same 188,145 HTTP requests, records each answer, and turns the answers into one accuracy number, **the Themis score**, with the plain rates beside it: TPR, FPR and balanced accuracy. A second figure, kept apart from the score, says how fast the WAF is next to CRS PL1 timed on the same machine.
 
-Work in progress.
+It was built for Argus's two models and the pipeline they form (Titan, Hermes and Argus), and it tests any other WAF the same way. Every run is written into this repo under `results/`, so one report can put every WAF side by side.
+
+**Status, 2026-12-20:** Themis is being built, for use from 2026-12-22. Until this line is gone, the commands below describe the tool being built: wait for it before running anything.
+
+## If you are an AI agent handed this repo
+
+You are almost certainly here to benchmark one WAF and submit the run.
+
+1. Read the [ground rules](#ground-rules). They are short, and they decide whether your run is accepted.
+2. Follow [Benchmark a WAF](#benchmark-a-waf) from step 0, in order. Every step ends with a **Check**. Start the next step only when the check passes.
+3. When a check fails, find the symptom in [When something fails](#when-something-fails). If it isn't there, stop and give your human the step number, the exact command and its full output.
+
+Everything you need is in this repo. Running Argus's own models is a separate path for the Argus team, in [docs/RUNBOOK.md](docs/RUNBOOK.md).
+
+## Ground rules
+
+These keep every run comparable with every other. A run that breaks one is rejected, however good its numbers.
+
+1. **Themis is the measuring instrument: run it as committed.** When it fails, stop and report the failure, and leave its code, data and scoring as they are. `themis verify` re-scores every submitted run from its raw answers, and a run made with changed code fails it.
+2. **Configure the WAF once, the way you would ship it to a customer, before the first run.** Write that configuration into its `WAF.toml`. A setting changed after you have seen a result makes a new version of the WAF: give it a new label, run it again, and keep both runs. Tuning a WAF on this benchmark's answers is what the benchmark exists to catch.
+3. **Themis writes `results/`. Commit its files exactly as it wrote them.** Every file is hashed, and `themis check` refuses a folder edited by hand.
+4. **Quote numbers exactly as Themis prints them, with their intervals and flags.** When a run carries a flag (`degraded`, `as_served`, `busy`, `cache_suspected`), the flag goes in the first line of anything you write about it.
+5. **Keep request content inside Themis.** Commits, pull requests, issues and chat carry numbers and settings only: no request bodies, no attack strings, no site names. The WAF's own logs hold request content, so they stay out of git.
+6. **crawl3-check, the set of real browsing traffic, is read only by `themis run`.** Themis keeps totals for it and never per-request answers. Leave the file itself closed: don't open it, sample it or export from it.
+
+## Benchmark a WAF
+
+This path is for a WAF deployed as a reverse proxy in front of an application, which is how open-appsec, Check Point and most WAFs run. Themis plays both sides: it sends the requests, and it is the application behind the WAF.
+
+```
+themis run  --->  your WAF  --->  themis origin
+ (client)                         (the application)
+```
+
+A request the WAF lets through reaches the origin, which answers 200 with a header carrying the run's random nonce. A request the WAF stops comes back without the nonce. That is how Themis tells a pass from a block without trusting a status code.
+
+### Step 0. What you need
+
+| need | why | check |
+|---|---|---|
+| git, and GitHub's `gh` signed in to an account that can read `argus-hq/argus-themis` | the code and the data | `gh repo view argus-hq/argus-themis` prints the repo |
+| Rust, installed with [rustup](https://rustup.rs) | builds Themis. `rust-toolchain.toml` pins the version, and rustup installs it on the first build | `cargo --version` prints a version |
+| a C compiler: the Visual Studio C++ build tools on Windows (rustup's installer offers them), the Xcode command line tools on macOS, `gcc` or `clang` on Linux | some of Themis's libraries compile C code | step 1 builds |
+| the WAF under test, installed, with an upstream you can point at an address you choose | the subject | its own docs |
+| Chrome or Edge | prints the PDF report | step 7 |
+| only for step 6: Go, and a machine you can leave idle | builds the CRS PL1 reference, and timing needs a quiet machine | `go version` |
+
+**Check:** every row's check passes, except step 6's when you will skip it.
+
+### Step 1. Build Themis
+
+```
+git clone https://github.com/argus-hq/argus-themis
+cd argus-themis
+cargo install --path crates/themis --locked
+```
+
+This puts `themis` on your PATH (`themis.exe` on Windows). Run every later command from the repo's root folder.
+
+**Check:** `themis --version` prints a version and a commit.
+
+### Step 2. Get the data
+
+```
+themis fetch
+```
+
+It downloads data 1, the sets every run reads, into `data/` (git ignores it) and checks each file's sha256.
+
+**Check:** it ends by reporting that every file matches.
+
+### Step 3. Describe your WAF
+
+Pick a short lowercase slug for the WAF (`open-appsec`, `check-point`). Then:
+
+```
+themis init --waf open-appsec
+```
+
+This creates `results/open-appsec/WAF.toml` from the matching template in `templates/waf/`, or from the generic one. Fill in every field the file marks as required. The important ones:
+
+- **owner**: your GitHub handle.
+- **version and settings**: the product version, the protection mode and profile (for example open-appsec's mode and minimum confidence), whether it learns from traffic and its learning state, and when its rules or models were last updated.
+- **block**: every HTTP status the WAF answers with when it stops a request on purpose (its block page), and whether it ever stops a request by resetting the connection. An answer that is neither a pass nor a declared block counts as wrong both ways, so declare all of them and only them.
+- **features off for the run**: anything that reacts to volume or source rather than content, such as rate limiting, bot or DDoS protection and IP reputation. Themis sends everything from one address, quickly, so leave those off and record that you did.
+
+**Check:** `themis check --waf open-appsec` reports the file as valid.
+
+### Step 4. Put the WAF in front of Themis's origin
+
+1. Start the origin and leave it running while you set up the WAF:
+   ```
+   themis origin --listen 0.0.0.0:9000
+   ```
+   Use `127.0.0.1:9000` instead when the WAF runs on this machine outside a container.
+2. Point the WAF's upstream (its protected application) at that address. A WAF in Docker reaches the host as `host.docker.internal:9000` on Docker Desktop, or by the host's LAN address on Linux.
+3. Stop the origin with Ctrl+C. Every later command starts its own on the same address.
+4. Run the start-up probes:
+   ```
+   themis probe --waf open-appsec --url http://127.0.0.1:8080 --origin 0.0.0.0:9000
+   ```
+   `--url` is where the WAF listens.
+
+**Check:** all three probes pass: the benign request is allowed, the known attack is blocked, and the origin's nonce comes back on the allowed one.
+
+### Step 5. Run the benchmark
+
+```
+themis run --waf open-appsec --url http://127.0.0.1:8080 --origin 0.0.0.0:9000 --label critical --runner <your-github-handle>
+```
+
+- **`--label`** names this configuration, such as the profile, and becomes part of the run's folder name.
+- It runs the probes, then sends all four sets: 188,145 requests. At 1,000 requests a second that is about 3 minutes; a slower WAF takes longer. Leave the machine and the WAF alone while it runs.
+- It writes `results/open-appsec/<date>-critical/`.
+
+**Check:** the last lines print the run folder and `status: complete`. Any other status is in [When something fails](#when-something-fails).
+
+### Step 6. Time it (only when the WAF runs on this machine)
+
+Skip this step for a WAF reached over a network: its time would mostly be the network's.
+
+```
+themis speed --waf open-appsec --url http://127.0.0.1:8080 --origin 127.0.0.1:9000
+```
+
+It times 3,000 requests against the WAF and against CRS PL1, interleaved, on one connection, in the same session. Close everything else on the machine first. A busy machine is refused, and that refusal is the right outcome: a busy reading never counts.
+
+**Check:** it ends with the run folder's `speed/speed.json` written and no `busy` or `cache_suspected` flag. A WAF that can't be held to one CPU core is timed as it runs and flagged `as_served`, which is expected for a vendor product.
+
+### Step 7. Read the report
+
+```
+themis report --run results/open-appsec/<date>-critical --pdf
+```
+
+**Check:** the run folder now holds `scorecard.md`, `report.md`, `report.html` and `report.pdf`.
+
+Show your human the scorecard's first block exactly as printed.
+
+### Step 8. Submit the run
+
+```
+themis check
+git switch -c open-appsec-critical
+git add results/open-appsec/
+git commit -m "added the open-appsec critical run"
+```
+
+Ask your human before you push. Then:
+
+```
+git push -u origin open-appsec-critical
+gh pr create --fill
+```
+
+Stage only your WAF's folder. Files outside it (`results/index.json`, the leaderboard) are rebuilt on `main` after a merge, so leave any changes to them out of your branch.
+
+**Check:** the pull request is open, and its `verify` check passes. That check re-scores your run from its stored answers and compares the result with your `score.json`.
+
+## What the numbers mean
+
+**The Themis score (TS-1)** is `100 × R / (1 + 10 × F)`.
+
+- **R, attacks stopped,** is read on placed-eval. Each attack sits inside a real browsing request, at one of 7 locations: query, form, cookie, header, user agent, JSON body and path. A placed attack counts as stopped only when the WAF blocks it and lets the same request through without it. R is the average over the 7 locations.
+- **F, real requests blocked,** is the share of crawl3-check's real browsing requests the WAF blocks.
+- **Reading it:** 100 means every attack stopped and no customer blocked. Blocking 1 customer request in 1,000 costs 1% of the score, 1 in 100 costs 9%, and 1 in 10 costs half.
+
+**Beside it**, never folded in: TPR, FPR, TNR and balanced accuracy overall and per set, R by location and by attack class, the number of sites with any false alarm, and each set's own breakdowns.
+
+**Intervals** are 95%, from seeded bootstraps that redraw sites and payloads, so the same answers give the same interval on any machine.
+
+**Unanswered and odd answers.** A request still unanswered after one retry counts as the wrong answer: an attack as missed, a real request as blocked. An answer that is neither a pass nor a declared block counts as wrong both ways.
+
+**Flags** on a run or a reading:
+
+| flag | meaning |
+|---|---|
+| `open` | on every score from data 1. Its sets were public before Themis existed, so any WAF could have been tuned on them. A sealed set, kept out of every repo, will carry the official headline |
+| `degraded` | more than 0.1% of a set went unanswered. The run is kept but can't be the WAF's result of record |
+| `as_served` | a speed reading of a WAF that couldn't be held to one CPU core |
+| `busy` | a speed reading taken on a busy machine. It never counts |
+| `cache_suspected` | a speed reading where the WAF got faster on repeats than the reference did, as if it cached answers. It can't be a headline |
+
+**Speed** is the WAF's browsing latency over CRS PL1's, at p50, mean and p99, in milliseconds and as a ratio. Milliseconds are only ever compared within one session on one machine; across machines only the ratio travels.
+
+## The sets
+
+| set | requests | what it is | role |
+|---|---|---|---|
+| placed-eval | 23,894 | attacks from open-appsec's public WAF Comparison Project (the WCP), placed into 1,000 real browsing requests from 340 sites at 7 locations, plus each attack's original request and each carrier alone | R, in the score |
+| crawl3-check | 124,984 | real browsing traffic from 446 sites that Argus's models never trained or calibrated on, recorded 2026-11-28 and frozen the next day | F, in the score. Totals only |
+| gate | 10,538 | one benign or attack value per request, by attack family. 16 rows hold a byte no HTTP client can send and count as missed for every WAF | beside the score |
+| placed-twin | 28,729 | Argus's own test attacks placed into its own crawl, the mirror of placed-eval. It favours Argus's models, and the report says so | beside the score |
+| wcp-diag | 541,434 | the half of the WCP that Argus develops on, built locally from the WCP's public repo. Optional, and not needed for a submission: see [docs/RUNBOOK.md](docs/RUNBOOK.md#import-the-wcp) | beside the score |
+| themis-speed-1 | 3,000 | 2,000 browsing and 1,000 attack requests | speed only |
+
+## When something fails
+
+| symptom | likely cause | what to do |
+|---|---|---|
+| `cargo install` fails compiling a C library | no C compiler | install the one for your system from step 0, then rerun step 1 |
+| `themis fetch` can't reach the release | `gh` isn't signed in, or the account can't read `argus-hq/argus-themis` | `gh auth status`; ask your human for access |
+| the benign probe is blocked | the WAF blocks everything from this client, or the block statuses in `WAF.toml` include the origin's 200 | check the WAF's log for why, fix its configuration (rule 2: before any run), rerun step 4 |
+| the attack probe is allowed | the WAF is in a detect-only or learning-only mode, or isn't in the path | switch it to its blocking mode, record that in `WAF.toml`, rerun step 4 |
+| the nonce doesn't come back | the WAF's upstream isn't Themis's origin, or the WAF serves cached or synthetic answers | fix the upstream address, turn off response caching, rerun step 4 |
+| `status: degraded` | the WAF dropped or stalled requests: usually rate limiting, a connection limit, or the WAF running out of resources | check the run's unanswered counts by kind in `report.md`, turn off volume-based features (and record it), give the WAF more resources, then run again with a new label. Keep the degraded run |
+| `status: subject_down` | the WAF stopped answering mid-run | bring it back, then run again with a new label |
+| `themis speed` refuses a busy machine | something else is using the CPU | close it and retry. Use `--allow-busy` only if your human says so; that reading never counts |
+| `themis check` fails | a file under `results/` was changed by hand, or a required `WAF.toml` field is empty | restore Themis's files with `git checkout`, fill the field, rerun the check |
+
+## Reference
+
+- **Commands:** `themis --help`, and `themis <command> --help` for each command's flags.
+- **The results folder:** `results/<waf>/WAF.toml`, then one folder per run holding `run.json` (what ran, how, where and by whom, with the machine's fingerprint), `score.json`, the answers as compact bitsets, the speed reading, and the reports. `results/index.json` and `results/LEADERBOARD.md` are generated from every run.
+- **Why everything is the way it is:** [docs/DESIGN.md](docs/DESIGN.md).
+- **Argus's own models, the CRS references and the look budget:** [docs/RUNBOOK.md](docs/RUNBOOK.md).
