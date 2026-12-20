@@ -21,7 +21,9 @@ pub use answer::{Answer, AnswerReader, ReadError, ReadOptions};
 pub use cascade::{Combine, Pipeline, PipelineRow, Stage, compose, pipeline};
 pub use classify::Classifier;
 pub use config::{AllowProfile, BlockProfile, ConfigError, Mode, Order, ReplayConfig};
-pub use replay::{Client, ProbeError, ProbeReport, Probes, Replay, ReplayStats, RunOptions, StopReason};
+pub use replay::{
+    Client, ProbeError, ProbeReport, Probes, RepairTick, RepairWatch, Replay, ReplayStats, RunOptions, StopReason,
+};
 pub use speed::{
     Moment, Pass, PassReading, SideReading, SpeedConfig, SpeedError, SpeedReading, SpeedSide, cache_suspected,
     decisions_digest, session,

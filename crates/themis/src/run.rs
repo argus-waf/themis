@@ -12,7 +12,7 @@ use themis_core::{
 };
 use themis_data::{Manifest, SetEntry, read_table_entry, read_wire};
 use themis_decisions::{CascadeBreakdown, Keep, SetDecisions, compose};
-use themis_replay::{Client, Combine, Endpoint, Mode, Probes, RunOptions, pipeline};
+use themis_replay::{Client, Combine, Endpoint, Mode, Probes, RepairTick, RepairWatch, RunOptions, pipeline};
 use themis_results::{EntryKind, Ledger, LookRequest, RunDir, RunRecord, RunSet, SubjectRecord, budgeted_bits};
 use themis_score::{Components, RunInput, Score, SetInput, SubjectRef};
 use themis_subjects::{Kind, Loaded};
@@ -286,14 +286,72 @@ fn progress(label: String, total: usize) -> (Arc<AtomicUsize>, tokio::task::Join
     let c = n.clone();
     let t0 = Instant::now();
     let h = tokio::spawn(async move {
+        let mut last = usize::MAX;
         loop {
             tokio::time::sleep(Duration::from_secs(10)).await;
             let k = c.load(Ordering::Relaxed);
+            // once the main pass is done the repair pass reports for itself
+            if k == total && last == total {
+                continue;
+            }
+            last = k;
             let s = t0.elapsed().as_secs_f64();
             eprintln!("  {label}: {k} of {total} ({:.0} a second)", k as f64 / s.max(0.001));
         }
     });
     (n, h)
+}
+
+const REPAIR_EVERY_ROWS: usize = 10;
+const REPAIR_EVERY: Duration = Duration::from_secs(30);
+
+/// what the repair pass says after a tick, if anything - its start, every 10 rows, its end, and any tick 30 s after
+/// the last line
+pub(crate) fn repair_line(set: &str, t: &RepairTick, since_last: Duration) -> Option<String> {
+    let who = if t.stage.is_empty() { set.to_string() } else { format!("{set} ({})", t.stage) };
+    if t.abandoned > 0 {
+        return Some(format!(
+            "  {who}: repair stopped at {} of {} ({} recovered) - the subject stopped answering, {} left unanswered",
+            t.done, t.pending, t.recovered, t.abandoned
+        ));
+    }
+    if t.done == 0 {
+        return Some(format!(
+            "  {who}: repair: {} rows unanswered after the main pass, sending them again one at a time",
+            t.pending
+        ));
+    }
+    let due = t.done.is_multiple_of(REPAIR_EVERY_ROWS) || t.done == t.pending || since_last >= REPAIR_EVERY;
+    due.then(|| format!("  {who}: repair: {} of {} ({} recovered)", t.done, t.pending, t.recovered))
+}
+
+fn repair_watch(set: String) -> RepairWatch {
+    let last = std::sync::Mutex::new(Instant::now());
+    RepairWatch::new(move |t| {
+        let mut last = last.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(line) = repair_line(&set, &t, last.elapsed()) {
+            eprintln!("{line}");
+            *last = Instant::now();
+        }
+    })
+}
+
+/// a set's unanswered rows by kind once it is done - the share that decides whether it is degraded
+pub(crate) fn unanswered_line(set: &str, rows: usize, unanswered: &[(u32, Unanswered)]) -> String {
+    if unanswered.is_empty() {
+        return format!("{set}: every row answered");
+    }
+    let mut by: BTreeMap<Unanswered, usize> = BTreeMap::new();
+    for (_, k) in unanswered {
+        *by.entry(*k).or_default() += 1;
+    }
+    let kinds: Vec<String> = by.iter().map(|(k, n)| format!("{k} {n}")).collect();
+    format!(
+        "{set}: {} of {rows} unanswered ({:.3}%) - {}",
+        unanswered.len(),
+        100.0 * unanswered.len() as f64 / rows.max(1) as f64,
+        kinds.join(", ")
+    )
 }
 
 /// a stage's declared answers read as the blocks they are before the stages combine - so titan's 414 is a block
@@ -627,6 +685,7 @@ pub fn run(repo: &Path, a: &RunArgs) -> Result<ExitCode> {
             let (counter, ticker) = progress(entry.name.clone(), rows.len());
             let opts = RunOptions {
                 progress: Some(counter),
+                repair: Some(repair_watch(entry.name.clone())),
                 breaker_probe: breaker.clone(),
                 breaker_any_answer: stages.is_none() && s.role == Role::Flagger,
                 declared: match &stages {
@@ -672,6 +731,7 @@ pub fn run(repo: &Path, a: &RunArgs) -> Result<ExitCode> {
             };
             let secs = t0.elapsed().as_secs_f64();
             println!("{}: done in {secs:.1} s", entry.name);
+            println!("{}", unanswered_line(&entry.name, table.rows(), &decisions.unanswered));
             let kept = if entry.class.needs_look() {
                 if ours {
                     write_tdec(&decisions, &budgeted_bits(repo, &entry.name, &s.name, &s.version))?;
@@ -1146,6 +1206,30 @@ mod tests {
         assert_eq!(got.len(), 2);
         assert_eq!(got[&30], ["placed-eval", "gate"]);
         assert_eq!(got[&120], ["wcp-diag"]);
+    }
+
+    #[test]
+    fn the_repair_pass_says_where_it_stands() {
+        let t = |done, recovered| RepairTick { done, pending: 25, recovered, ..RepairTick::default() };
+        let quick = Duration::from_secs(1);
+        let start = repair_line("wcp-diag", &t(0, 0), quick).unwrap();
+        assert!(start.contains("25 rows unanswered after the main pass"), "{start}");
+        assert_eq!(repair_line("wcp-diag", &t(10, 4), quick).unwrap(), "  wcp-diag: repair: 10 of 25 (4 recovered)");
+        assert_eq!(repair_line("wcp-diag", &t(11, 4), quick), None);
+        assert!(repair_line("wcp-diag", &t(11, 4), Duration::from_secs(31)).is_some(), "a slow row still gets a line");
+        assert!(repair_line("wcp-diag", &t(25, 9), quick).unwrap().contains("25 of 25 (9 recovered)"));
+        let gone = RepairTick { stage: "decider", done: 51, pending: 120, recovered: 0, abandoned: 69 };
+        let line = repair_line("gate", &gone, quick).unwrap();
+        assert!(line.contains("gate (decider): repair stopped at 51 of 120") && line.contains("69 left"), "{line}");
+    }
+
+    #[test]
+    fn a_set_ends_with_its_unanswered_rows_by_kind() {
+        assert_eq!(unanswered_line("gate", 100, &[]), "gate: every row answered");
+        let rows = [(3, Unanswered::Timeout), (9, Unanswered::Reset), (12, Unanswered::Timeout)];
+        let line = unanswered_line("wcp-diag", 2000, &rows);
+        assert!(line.starts_with("wcp-diag: 3 of 2000 unanswered (0.150%) - "), "{line}");
+        assert!(line.contains("timeout 2") && line.contains("reset 1"), "{line}");
     }
 
     #[test]

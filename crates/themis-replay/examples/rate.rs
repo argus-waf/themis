@@ -68,6 +68,7 @@ fn main() {
                 breaker_probe: Some(probe.clone()),
                 breaker_any_answer: false,
                 declared: Default::default(),
+                repair: None,
             },
         ));
         let secs = started.elapsed().as_secs_f64();

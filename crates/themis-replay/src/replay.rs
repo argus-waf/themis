@@ -111,11 +111,46 @@ pub struct Replay {
     pub stats: ReplayStats,
 }
 
+/// where the repair pass stands - told once as it starts and again after every row it sends
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct RepairTick {
+    /// the pipeline stage it belongs to - empty for one subject
+    pub stage: &'static str,
+    pub done: usize,
+    pub pending: usize,
+    pub recovered: usize,
+    /// set on the last tick when the pass gave up because the subject stopped answering
+    pub abandoned: usize,
+}
+
+/// called with each RepairTick - a repair pass sends one row at a time and can run long, so a caller wants to hear it
+#[derive(Clone)]
+pub struct RepairWatch(pub Arc<dyn Fn(RepairTick) + Send + Sync>);
+
+impl std::fmt::Debug for RepairWatch {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("RepairWatch")
+    }
+}
+
+impl RepairWatch {
+    pub fn new(f: impl Fn(RepairTick) + Send + Sync + 'static) -> Self {
+        RepairWatch(Arc::new(f))
+    }
+
+    /// the same watch with every tick marked as this stage's
+    pub fn stage(&self, stage: &'static str) -> Self {
+        let inner = self.0.clone();
+        RepairWatch(Arc::new(move |t| inner(RepairTick { stage, ..t })))
+    }
+}
+
 /// what a run takes besides its rows
 #[derive(Clone, Debug, Default)]
 pub struct RunOptions {
     /// bumped once per row as the main pass finishes it - so it ends at the number of rows
     pub progress: Option<Arc<AtomicUsize>>,
+    pub repair: Option<RepairWatch>,
     /// the benign request the circuit breaker re-sends before it lets a run go on - without one the breaker is off
     pub breaker_probe: Option<Request>,
     /// a flag on the breaker's probe shows the subject is up as well as a pass - for a flagger, which may flag a
@@ -302,6 +337,12 @@ impl Client {
                 })
                 .collect();
             if !pending.is_empty() {
+                let tell = |t: RepairTick| {
+                    if let Some(w) = &opts.repair {
+                        (w.0)(t)
+                    }
+                };
+                tell(RepairTick { pending: pending.len(), ..RepairTick::default() });
                 tokio::time::sleep(Duration::from_millis(self.config.repair_pause_ms)).await;
                 let mut link = self.link();
                 // after a run of failed repairs as long as the breaker's limit the probe decides - a subject that is gone
@@ -311,6 +352,13 @@ impl Client {
                     if failing > self.config.breaker_limit() {
                         if !shared.breaker.alive(&mut link, &self.classifier).await {
                             stats.repair_abandoned = pending.len() - k;
+                            tell(RepairTick {
+                                done: k,
+                                pending: pending.len(),
+                                recovered: stats.repair_recovered,
+                                abandoned: stats.repair_abandoned,
+                                ..RepairTick::default()
+                            });
                             break;
                         }
                         failing = 0;
@@ -322,6 +370,12 @@ impl Client {
                     stats.repair_recovered += again.is_answered() as usize;
                     failing = if again.is_answered() { 0 } else { failing + 1 };
                     outcomes[job] = again.with_attempts(before.saturating_add(again.attempts));
+                    tell(RepairTick {
+                        done: k + 1,
+                        pending: pending.len(),
+                        recovered: stats.repair_recovered,
+                        ..RepairTick::default()
+                    });
                 }
                 link.close();
                 stats.take(&link.counters);

@@ -6,7 +6,8 @@ use themis_core::{Outcome, Request, Requests, SeededRng, Unanswered, Verdict};
 use themis_replay::fault::{Action, FaultServer, Seen, standard};
 use themis_replay::origin;
 use themis_replay::{
-    BlockProfile, Client, Endpoint, Mode, Order, ProbeError, Probes, Replay, ReplayConfig, RunOptions, StopReason,
+    BlockProfile, Client, Endpoint, Mode, Order, ProbeError, Probes, RepairTick, RepairWatch, Replay, ReplayConfig,
+    RunOptions, StopReason,
 };
 
 fn quick() -> ReplayConfig {
@@ -217,6 +218,60 @@ async fn the_repair_pass_recovers_what_failed_once() {
     assert_eq!((r.stats.writes, r.stats.resends), (5, 0));
 }
 
+fn watched() -> (RepairWatch, Arc<Mutex<Vec<RepairTick>>>) {
+    let ticks = Arc::new(Mutex::new(Vec::new()));
+    let t = ticks.clone();
+    (RepairWatch::new(move |x| t.lock().unwrap().push(x)), ticks)
+}
+
+#[test]
+fn a_stage_watch_marks_its_ticks() {
+    let (watch, ticks) = watched();
+    (watch.stage("decider").0)(RepairTick { done: 1, pending: 2, ..RepairTick::default() });
+    assert_eq!(ticks.lock().unwrap()[0], RepairTick { stage: "decider", done: 1, pending: 2, ..RepairTick::default() });
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_repair_pass_tells_its_start_and_every_row() {
+    let first: Mutex<HashMap<Vec<u8>, usize>> = Mutex::new(HashMap::new());
+    let server = FaultServer::start(move |s: &Seen| {
+        let mut m = first.lock().unwrap();
+        let n = m.entry(s.target.clone()).or_default();
+        *n += 1;
+        if *n == 1 && s.target_has("flaky") { Action::Reset } else { standard(s) }
+    })
+    .await
+    .unwrap();
+    let client = Client::new(server.endpoint(), quick(), None).unwrap();
+    let (watch, ticks) = watched();
+    let paths = ["/allow?flaky=1", "/block?flaky=2", "/allow"];
+    let opts = RunOptions { repair: Some(watch), ..RunOptions::default() };
+    let r = client.replay(gets(&paths), (0..3).collect(), opts).await;
+    assert_eq!(r.stats.repair_recovered, 2);
+    let got: Vec<(usize, usize, usize)> =
+        ticks.lock().unwrap().iter().map(|t| (t.done, t.pending, t.recovered)).collect();
+    assert_eq!(got, vec![(0, 2, 0), (1, 2, 1), (2, 2, 2)]);
+
+    let (watch, ticks) = watched();
+    let opts = RunOptions { repair: Some(watch), ..RunOptions::default() };
+    client.replay(gets(&["/allow", "/block"]), vec![0, 1], opts).await;
+    assert!(ticks.lock().unwrap().is_empty(), "no repair pass, no ticks");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_repair_pass_that_gives_up_says_how_many_it_left() {
+    let paths = vec!["/close"; 120];
+    let server = FaultServer::paths().await.unwrap();
+    let client = Client::new(server.endpoint(), quick(), None).unwrap();
+    let (watch, ticks) = watched();
+    let opts = RunOptions { repair: Some(watch), ..RunOptions::default() };
+    let r = client.replay(gets(&paths), (0..120).collect(), opts).await;
+    let ticks = ticks.lock().unwrap();
+    let last = ticks.last().unwrap();
+    assert_eq!((last.done, last.pending, last.abandoned), (51, 120, r.stats.repair_abandoned));
+    assert_eq!(ticks.first().unwrap().pending, 120);
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn the_breaker_stops_a_dead_subject_and_leaves_rows_unsent() {
     let served = AtomicUsize::new(0);
@@ -238,6 +293,7 @@ async fn the_breaker_stops_a_dead_subject_and_leaves_rows_unsent() {
         breaker_probe: Some(Request::new("GET", "/allow")),
         breaker_any_answer: false,
         declared: Default::default(),
+        repair: None,
     };
     let r = client.replay(Arc::new(requests), (0..3000).collect(), opts).await;
     assert_eq!(r.outcomes.len(), 3000);
@@ -262,6 +318,7 @@ async fn the_breaker_goes_on_when_the_probe_passes() {
         breaker_probe: Some(Request::new("GET", "/allow")),
         breaker_any_answer: false,
         declared: Default::default(),
+        repair: None,
     };
     let r = client.replay(gets(&paths), (0..260).collect(), opts).await;
     assert_eq!(r.stats.breaker_trips, 1);
@@ -282,6 +339,7 @@ async fn a_declared_reset_is_an_answer_never_repaired_or_tripping_the_breaker() 
         breaker_probe: Some(Request::new("GET", "/allow")),
         breaker_any_answer: false,
         declared: themis_core::Declared { statuses: vec![], reset: true },
+        repair: None,
     };
     let r = client.replay(gets(&paths), (0..260).collect(), opts).await;
     assert_eq!(r.stats.breaker_trips, 0);
@@ -328,6 +386,7 @@ async fn every_row_gets_its_own_outcome_under_concurrency() {
         breaker_probe: Some(Request::new("GET", "/allow")),
         breaker_any_answer: false,
         declared: Default::default(),
+        repair: None,
     };
     let r = client.replay(requests, rows.clone(), opts).await;
     assert_eq!(r.outcomes.len(), rows.len());

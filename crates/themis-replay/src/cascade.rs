@@ -103,12 +103,20 @@ pub async fn pipeline(
         .replay(
             requests.clone(),
             rows.clone(),
-            RunOptions { breaker_any_answer: true, declared: Default::default(), ..opts.clone() },
+            RunOptions {
+                breaker_any_answer: true,
+                declared: Default::default(),
+                repair: opts.repair.as_ref().map(|w| w.stage("flagger")),
+                ..opts.clone()
+            },
         )
         .await;
     let forwarded: Vec<usize> = (0..rows.len()).filter(|&j| forwards(&f.outcomes[j], combine)).collect();
     let d_rows = forwarded.iter().map(|&j| rows[j]).collect();
-    let d = decider.replay(requests, d_rows, RunOptions { progress: None, breaker_any_answer: false, ..opts }).await;
+    let repair = opts.repair.as_ref().map(|w| w.stage("decider"));
+    let d = decider
+        .replay(requests, d_rows, RunOptions { progress: None, breaker_any_answer: false, repair, ..opts })
+        .await;
     let mut decided: Vec<Option<Outcome>> = vec![None; rows.len()];
     for (k, &j) in forwarded.iter().enumerate() {
         decided[j] = Some(d.outcomes[k]);
