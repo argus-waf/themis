@@ -38,8 +38,8 @@ const REJECTED_BY: usize = 6;
 const T_F: usize = 7;
 const T_D: usize = 8;
 
-/// one complete answer kept small - the status - the headers Themis reads - the body's length, digest and first bytes.
-/// reused from answer to answer so a connection reads without allocating
+/// one complete answer kept small - the status - the headers Themis reads - the body's length, digest and first
+/// bytes. reused from answer to answer so a connection reads without allocating
 #[derive(Clone, Debug, Default)]
 pub struct Answer {
     pub status: u16,
@@ -435,8 +435,8 @@ fn content_length(value: &[u8]) -> Option<u64> {
     out
 }
 
-/// reads answers off one connection over any byte source - a blocking socket - an async one - a slice in a test.
-/// it holds the connection's read buffer - make one per connection and `clear` it when the connection is replaced
+/// reads answers off one connection over any byte source (a blocking socket, an async one, a slice in a test)
+/// and holds the connection's read buffer - make one per connection and `clear` it when the connection is replaced
 #[derive(Clone, Debug)]
 pub struct AnswerReader {
     buf: Vec<u8>,

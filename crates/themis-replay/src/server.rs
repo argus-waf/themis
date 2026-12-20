@@ -218,7 +218,7 @@ fn chunked_len(data: &[u8]) -> Result<Option<usize>, ()> {
     }
 }
 
-/// the body of a chunked request, decoded - for servers that look inside it
+/// the decoded body of a chunked request - for servers that look inside it
 pub(crate) fn dechunk(data: &[u8]) -> Vec<u8> {
     let mut out = Vec::new();
     let mut at = 0;

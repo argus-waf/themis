@@ -226,7 +226,7 @@ impl Client {
 
     /// sends the given rows and returns one outcome per row in the order given. N workers keep one connection each -
     /// a row that fails to connect or finds its kept-alive connection stale is re-sent once - and after the pass and a
-    /// pause every row still unanswered is sent once more, one at a time, each on a fresh connection. panics when a
+    /// pause every row still unanswered is sent once more - one at a time and each on a fresh connection. panics when a
     /// row number is past the end of `requests`
     pub async fn replay(&self, requests: Arc<Requests>, rows: Vec<u32>, opts: RunOptions) -> Replay {
         let started = Instant::now();
@@ -250,7 +250,7 @@ impl Client {
             client: self.clone(),
         });
 
-        // a JoinSet aborts the workers if this future is dropped, so a cancelled run stops sending
+        // a JoinSet aborts the workers if this future is dropped - so a cancelled run stops sending
         let mut tasks = tokio::task::JoinSet::new();
         for _ in 0..workers {
             tasks.spawn(work(shared.clone()));

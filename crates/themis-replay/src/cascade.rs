@@ -173,9 +173,10 @@ pub const T_F: &str = "X-Themis-T-F-ns";
 pub const T_D: &str = "X-Themis-T-D-ns";
 
 /// themis-cascade - forwards each request's exact bytes to the flagger and on its block to the decider over kept-alive
-/// pools - and answers 403 when both block - 200 when the flagger allows - 200 with `X-Themis-Stage: d` when the decider
-/// allows - 502 with `X-Themis-Stage-Error: first|second` when a stage fails - and any other stage answer's status with
-/// `X-Themis-Rejected-By: f|d`. every answer carries the stages' times in `X-Themis-T-F-ns` and `X-Themis-T-D-ns`
+/// pools - and answers 403 when both block - 200 when the flagger allows - 200 with `X-Themis-Stage: d` when the
+/// decider allows - 502 with `X-Themis-Stage-Error: first|second` when a stage fails - and any other stage answer's
+/// status with `X-Themis-Rejected-By: f|d`. every answer carries the stages' times in `X-Themis-T-F-ns` and
+/// `X-Themis-T-D-ns`
 pub async fn serve(listener: TcpListener, flagger: Stage, decider: Stage) {
     let pools = Arc::new([
         Pool { stage: flagger, idle: Mutex::new(Vec::new()) },

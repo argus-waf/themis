@@ -1,5 +1,6 @@
 //! a server that misbehaves on request - for tests here and in the crates that drive the replayer. it records every
-//! request's bytes exactly as they arrived - counts connections - and answers by a handler ([`standard`] answers by path)
+//! request's bytes exactly as they arrived - counts connections - and answers by a handler ([`standard`] answers by
+//! path)
 
 use std::collections::HashSet;
 use std::io;
@@ -237,7 +238,8 @@ pub struct FaultOptions {
 /// - `/status/<code>` that status - no body on 204 and 304
 /// - `/slow/<ms>` answers 200 after that long
 /// - `/reset` resets - `/close` hangs up without an answer - `/drop-reused` does that only on a reused connection
-/// - `/partial` cuts the head - `/partial-body` cuts the body - `/garbage` is not HTTP - `/extra` sends bytes past its end
+/// - `/partial` cuts the head - `/partial-body` cuts the body - `/garbage` is not HTTP
+/// - `/extra` sends bytes past its end
 /// - `/chunked` - `/eof` (close-delimited) - `/continue` (a 100 first) - `/conn-close` - `/http10` - `/big` (100 KB)
 /// - `/stage-error/<first|second>` a cascade front's 502
 /// - anything else 404
