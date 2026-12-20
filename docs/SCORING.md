@@ -113,7 +113,9 @@ Seeds:
 
 crawl3-check is a budgeted set. A subject reads it only through a logged look, and after the look the run keeps only aggregates: every number above, the decision vector's sha256, the policy and the declared statuses. Nothing per row or per site is kept, not even bootstrap draws, since draws over sites could give back each site's counts.
 
-Two intervals need crawl3-check's draws next to another set's: TS-1's, and the overall FPR and BA. They are drawn at the look and kept with what they were drawn from: the formula id and version, and placed-eval's sha256 and decisions sha256. A later score of the run reuses them while those still match, and the interval's method reads "kept from the look". When they do not match, the number is printed without an interval and a note says it needs the look's decisions. Aggregates kept under another policy or other declared statuses are refused.
+Some intervals need crawl3-check's draws next to another set's: TS-1's, and every overall interval (TPR, FPR, TNR and BA come from one set of draws over both sets' clusters, so even the overall TPR moves without crawl3-check's). They are drawn at the look and kept with what they were drawn from: the formula id and version, and placed-eval's sha256 and decisions sha256. A later score of the run never re-draws them. It reuses them while those still match, and the interval's method reads "kept from the look". When one was not kept, its method reads "needs the look" and it has no bounds. Aggregates kept under another policy or other declared statuses are refused.
+
+A re-score of a run folder (`themis verify`, `themis score --run`, `run --into`) then takes each of those figures whole from the run's own score.json, written while the look was open, after checking that its point values agree. `themis verify` names the figures it took this way; it re-computes and compares every point value and every open set's intervals.
 
 ## Comparing two runs
 

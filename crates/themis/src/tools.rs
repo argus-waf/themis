@@ -164,11 +164,23 @@ pub fn verify(repo: &Path, data_only: bool) -> Result<ExitCode> {
     if !data_only {
         for p in themis_results::runs(repo)? {
             let rel = repo::rel(repo, &p);
-            let old: Score = serde_json::from_slice(&std::fs::read(p.join("score.json"))?)?;
             match run::rescore_run(repo, &p) {
-                Ok((_, _, new)) if new == old => println!("{rel}: re-scored, same"),
-                Ok(_) => {
+                Ok(r) if r.score == r.old => {
+                    println!("{rel}: re-scored, same");
+                    if !r.carried.is_empty() {
+                        println!(
+                            "  intervals kept from the look (points checked, bounds not re-drawn): {}",
+                            r.carried.join(", ")
+                        );
+                    }
+                }
+                Ok(r) => {
                     println!("{rel}: re-scored, DIFFERENT from score.json");
+                    let mut at = Vec::new();
+                    differences(&serde_json::to_value(&r.old)?, &serde_json::to_value(&r.score)?, "", &mut at);
+                    for (path, was, now) in at.iter().take(12) {
+                        println!("  {path}: {was} in score.json, {now} re-scored");
+                    }
                     bad += 1;
                 }
                 Err(e) => {
@@ -180,6 +192,35 @@ pub fn verify(repo: &Path, data_only: bool) -> Result<ExitCode> {
     }
     println!("{}", if bad == 0 { "verify: ok" } else { "verify: FAILED" });
     Ok(if bad == 0 { ExitCode::SUCCESS } else { ExitCode::from(1) })
+}
+
+fn differences(a: &serde_json::Value, b: &serde_json::Value, path: &str, out: &mut Vec<(String, String, String)>) {
+    use serde_json::Value;
+    let short = |v: Option<&Value>| match v {
+        None => "absent".to_string(),
+        Some(v) => {
+            let t = v.to_string();
+            if t.len() > 80 { format!("{}...", &t[..t.floor_char_boundary(77)]) } else { t }
+        }
+    };
+    match (a, b) {
+        (Value::Object(x), Value::Object(y)) => {
+            for k in x.keys().chain(y.keys().filter(|k| !x.contains_key(*k))) {
+                let p = format!("{path}.{k}");
+                match (x.get(k), y.get(k)) {
+                    (Some(u), Some(v)) => differences(u, v, &p, out),
+                    (u, v) => out.push((p, short(u), short(v))),
+                }
+            }
+        }
+        (Value::Array(x), Value::Array(y)) if x.len() == y.len() => {
+            for (i, (u, v)) in x.iter().zip(y).enumerate() {
+                differences(u, v, &format!("{path}[{i}]"), out);
+            }
+        }
+        _ if a != b => out.push((path.to_string(), short(Some(a)), short(Some(b)))),
+        _ => {}
+    }
 }
 
 pub fn origin(listen: &str) -> Result<ExitCode> {

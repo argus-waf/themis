@@ -697,11 +697,22 @@ pub fn run(repo: &Path, a: &RunArgs) -> Result<ExitCode> {
         let empty = Prior::default_parts();
         let pp = prior.as_ref().map_or(&empty, |p| &p.parts);
         done.extend(pp.done.iter().map(Done::clone_of));
-        let score = score_done(&l, &m, &done, stage_refs.clone(), false, &pp.stored, pp.breakdown.as_ref())?;
-        let stage1 = match &stages {
+        let mut score = score_done(&l, &m, &done, stage_refs.clone(), false, &pp.stored, pp.breakdown.as_ref())?;
+        let mut stage1 = match &stages {
             Some((f, _)) => Some(score_done(f, &m, &done, None, true, &pp.stage1_stored, None)?),
             None => None,
         };
+        if let Some(old) = &pp.score {
+            let carry =
+                |old: &Score, new: &mut Score| themis_score::carry_kept(old, new).map_err(|e| anyhow::anyhow!(e));
+            let mut carried = carry(old, &mut score)?;
+            if let (Some(old), Some(new)) = (&pp.stage1_score, stage1.as_mut()) {
+                carried.extend(carry(old, new)?.into_iter().map(|c| format!("stage 1 {c}")));
+            }
+            if !carried.is_empty() {
+                println!("kept from the look, not re-drawn: {}", carried.join(", "));
+            }
+        }
         record.finished = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
         record.status = match (&subject_down, score.status) {
             (Some(_), _) => "subject_down".into(),
@@ -745,6 +756,8 @@ struct PriorParts {
     stored: Vec<themis_score::BudgetedAggregates>,
     stage1_stored: Vec<themis_score::BudgetedAggregates>,
     breakdown: Option<CascadeBreakdown>,
+    score: Option<Score>,
+    stage1_score: Option<Score>,
 }
 
 struct Prior {
@@ -755,7 +768,14 @@ struct Prior {
 
 impl Prior {
     fn default_parts() -> PriorParts {
-        PriorParts { done: vec![], stored: vec![], stage1_stored: vec![], breakdown: None }
+        PriorParts {
+            done: vec![],
+            stored: vec![],
+            stage1_stored: vec![],
+            breakdown: None,
+            score: None,
+            stage1_score: None,
+        }
     }
 
     fn open(
@@ -802,15 +822,17 @@ impl Prior {
             };
             done.push(Done { entry, table, decisions, stage1, breakdown: None });
         }
-        let stage1_stored = match flagger {
-            Some(f) => read_score(&path.join(format!("stages/{}/score.json", f.subject.name)))?.stored,
-            None => vec![],
+        let stage1_score = match flagger {
+            Some(f) => Some(read_score(&path.join(format!("stages/{}/score.json", f.subject.name)))?),
+            None => None,
         };
         let parts = PriorParts {
             done,
             stored: score.stored.clone(),
-            stage1_stored,
+            stage1_stored: stage1_score.as_ref().map(|s| s.stored.clone()).unwrap_or_default(),
             breakdown: score.pipeline.as_ref().and_then(|p| p.breakdown.clone()),
+            score: Some(score),
+            stage1_score,
         };
         Ok(Prior { dir, record, parts })
     }
@@ -930,7 +952,17 @@ pub(crate) fn write_outputs(
 }
 
 /// re-scores a run from its stored decisions - budgeted sets from the aggregates kept at their look
-pub fn rescore_run(repo: &Path, path: &Path) -> Result<(RunRecord, Loaded, Score)> {
+/// a run scored again from its stored decisions - figures that need a budgeted set's per-row decisions are taken
+/// from the score written at the look, and `carried` names them
+pub struct Rescored {
+    pub record: RunRecord,
+    pub loaded: Loaded,
+    pub old: Score,
+    pub score: Score,
+    pub carried: Vec<String>,
+}
+
+pub fn rescore_run(repo: &Path, path: &Path) -> Result<Rescored> {
     let dir = RunDir::open(path)?;
     let record = dir.read_record()?;
     let m = repo::manifest(repo)?;
@@ -968,12 +1000,16 @@ pub fn rescore_run(repo: &Path, path: &Path) -> Result<(RunRecord, Loaded, Score
         pipeline: old.pipeline.as_ref().and_then(|p| p.breakdown.clone()),
         components: old.pipeline.as_ref().and_then(|p| p.components.clone()),
     };
-    let score = themis_score::score(&input)?;
-    Ok((record, l, score))
+    let mut score = themis_score::score(&input)?;
+    let carried = themis_score::carry_kept(&old, &mut score).map_err(|e| anyhow::anyhow!(e))?;
+    Ok(Rescored { record, loaded: l, old, score, carried })
 }
 
 pub fn rescore(repo: &Path, path: &Path) -> Result<ExitCode> {
-    let (record, l, score) = rescore_run(repo, path)?;
+    let Rescored { record, loaded: l, score, carried, .. } = rescore_run(repo, path)?;
+    if !carried.is_empty() {
+        println!("kept from the look, not re-drawn: {}", carried.join(", "));
+    }
     let dir = RunDir::open(path)?;
     write_outputs(repo, &dir, &record, &l, &score, None)?;
     println!("{}: {}", repo::rel(repo, path), score.status.as_str());

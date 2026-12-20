@@ -5,6 +5,7 @@
 //! from a [`themis_core::SeededRng`] named in its `method`, each bootstrap runs on one thread with its own seed (so
 //! bootstraps can run side by side without changing a digit), and nothing follows a hash map's order
 
+mod carry;
 mod compare;
 mod model;
 mod numbers;
@@ -19,6 +20,7 @@ use themis_core::{Declared, Policy, Role, SetClass, SetTable};
 use themis_decisions::{CascadeBreakdown, SetDecisions};
 use themis_metrics::{Counts, Rate};
 
+pub use carry::{KEPT, NEEDS_THE_LOOK, carry_kept};
 pub use compare::{ComparableRun, Comparison, Delta, Flips, LocationDelta, RunRef, SetDelta, compare};
 pub use model::*;
 pub use ts1::ts1;
@@ -200,9 +202,14 @@ pub fn score(input: &RunInput<'_>) -> Result<Score, ScoreError> {
                     Some([lo, hi]) => {
                         h.ts.lo = Some(lo);
                         h.ts.hi = Some(hi);
-                        h.ts.method = "kept from the look".into();
+                        h.ts.method = KEPT.into();
                     }
-                    None => h.note = Some(NEEDS_LOOK.into()),
+                    None => {
+                        h.ts.lo = None;
+                        h.ts.hi = None;
+                        h.ts.method = NEEDS_THE_LOOK.into();
+                        h.note = Some(NEEDS_LOOK.into());
+                    }
                 }
             }
             Some(h)
@@ -247,6 +254,7 @@ pub fn score(input: &RunInput<'_>) -> Result<Score, ScoreError> {
             ts: headline.as_ref().and_then(|h| h.ts.lo.zip(h.ts.hi)).map(|(a, b)| [a, b]),
             overall_fpr: overall.as_ref().and_then(|o| o.fpr.lo.zip(o.fpr.hi)).map(|(a, b)| [a, b]),
             overall_ba: overall.as_ref().and_then(|o| o.ba.lo.zip(o.ba.hi)).map(|(a, b)| [a, b]),
+            overall_tpr: overall.as_ref().and_then(|o| o.tpr.lo.zip(o.tpr.hi)).map(|(a, b)| [a, b]),
         });
         stored.push(BudgetedAggregates {
             set: p.name().to_string(),
@@ -390,8 +398,13 @@ fn overall(
     let crawl_sha = crawl.map(|p| p.input.sha256.to_string()).or_else(|| stored.map(|s| s.sha256.clone()));
     let seed = format!("overall/{}/{}", sha(placed), crawl_sha.unwrap_or_else(|| "-".into()));
     let (attack, benign): (Vec<&prep::Sample>, Vec<&prep::Sample>) = (attack.iter().collect(), benign.iter().collect());
-    let (tpr, mut fpr, mut tnr, mut ba) = pooled_three(&attack, &benign, seed.clone());
+    let (mut tpr, mut fpr, mut tnr, mut ba) = pooled_three(&attack, &benign, seed.clone());
+    // every overall interval came from draws over the budgeted set's clusters too - re-drawn without them it moves
     if let Some(s) = stored.filter(|_| crawl.is_none()) {
+        let kept_tpr = joint.and_then(|j| j.overall_tpr);
+        tpr.lo = kept_tpr.map(|i| i[0]);
+        tpr.hi = kept_tpr.map(|i| i[1]);
+        tpr.method = if kept_tpr.is_some() { KEPT } else { NEEDS_THE_LOOK }.into();
         let kept = Counts::new(s.numbers.fpr.hits, s.numbers.fpr.n);
         let mut c = Counts::new(fpr.hits, fpr.n);
         c.merge(kept);
@@ -402,7 +415,7 @@ fn overall(
             value: c.rate(),
             lo: interval.map(|i| i[0]),
             hi: interval.map(|i| i[1]),
-            method: if interval.is_some() { "kept from the look".into() } else { "none".into() },
+            method: if interval.is_some() { KEPT } else { NEEDS_THE_LOOK }.into(),
             spread: None,
         };
         tnr = complement(&fpr);
@@ -411,11 +424,12 @@ fn overall(
             Some([lo, hi]) => {
                 ba.lo = Some(lo);
                 ba.hi = Some(hi);
-                ba.method = "kept from the look".into();
+                ba.method = KEPT.into();
             }
             None => {
                 ba.lo = None;
                 ba.hi = None;
+                ba.method = NEEDS_THE_LOOK.into();
                 notes.push(format!("overall FPR and BA: {NEEDS_LOOK}"));
             }
         }

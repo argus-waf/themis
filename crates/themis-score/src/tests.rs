@@ -343,6 +343,28 @@ fn a_budgeted_set_keeps_aggregates_and_its_joint_interval() {
     assert_eq!(again.false_alarms, at_look.false_alarms);
     assert_eq!(again.overall.as_ref().unwrap().fpr.lo, at_look.overall.as_ref().unwrap().fpr.lo);
     assert_eq!(again.stored, at_look.stored);
+    let (o0, o1) = (at_look.overall.as_ref().unwrap(), again.overall.as_ref().unwrap());
+    assert_eq!((o1.tpr.lo, o1.tpr.hi, o1.tpr.method.as_str()), (o0.tpr.lo, o0.tpr.hi, KEPT));
+    assert_eq!((o1.tnr.lo, o1.tnr.hi), (o0.tnr.lo, o0.tnr.hi));
+
+    let mut carried = again.clone();
+    let paths = carry_kept(&at_look, &mut carried).unwrap();
+    assert_eq!(paths, ["headline.ts", "overall.ba", "overall.fpr", "overall.tnr", "overall.tpr"]);
+    assert_eq!((carried.headline, carried.overall), (at_look.headline.clone(), at_look.overall.clone()));
+
+    let mut before_tpr_kept = later.clone();
+    before_tpr_kept.stored[0].joint.as_mut().unwrap().overall_tpr = None;
+    let mut old_run = score(&before_tpr_kept).unwrap();
+    let tpr = &old_run.overall.as_ref().unwrap().tpr;
+    assert_eq!((tpr.lo, tpr.method.as_str()), (None, NEEDS_THE_LOOK));
+    let mut at_look_then = at_look.clone();
+    at_look_then.stored[0].joint.as_mut().unwrap().overall_tpr = None;
+    carry_kept(&at_look_then, &mut old_run).unwrap();
+    assert_eq!(old_run.overall, at_look.overall);
+
+    let mut moved = again.clone();
+    moved.overall.as_mut().unwrap().tpr.hits += 1;
+    assert!(carry_kept(&at_look, &mut moved).unwrap_err().contains("overall.tpr.hits"));
 
     let other = decide(&fx.placed, oracle);
     let mut changed = run(Role::Decider, vec![input(&fx.placed, &other, SetClass::Open)]);

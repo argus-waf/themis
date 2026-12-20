@@ -275,6 +275,9 @@ pub struct Joint {
     pub ts: Option<[f64; 2]>,
     pub overall_fpr: Option<[f64; 2]>,
     pub overall_ba: Option<[f64; 2]>,
+    /// drawn with the budgeted set's clusters in the same draws, so it moves without them too
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub overall_tpr: Option<[f64; 2]>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
