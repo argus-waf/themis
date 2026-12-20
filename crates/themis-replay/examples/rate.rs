@@ -63,7 +63,7 @@ fn main() {
         let replay = client_rt.block_on(client.replay(
             requests.clone(),
             (0..n as u32).collect(),
-            RunOptions { progress: None, breaker_probe: Some(probe.clone()) },
+            RunOptions { progress: None, breaker_probe: Some(probe.clone()), breaker_any_answer: false },
         ));
         let secs = started.elapsed().as_secs_f64();
         let mut lat: Vec<u64> = replay.outcomes.iter().filter_map(|o| o.latency_ns).collect();

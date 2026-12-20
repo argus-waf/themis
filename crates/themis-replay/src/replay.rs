@@ -116,6 +116,8 @@ pub struct RunOptions {
     pub progress: Option<Arc<AtomicUsize>>,
     /// the benign request the circuit breaker re-sends before it lets a run go on - without one the breaker is off
     pub breaker_probe: Option<Request>,
+    /// any answer to the breaker's probe shows the subject is up - for a flagger, which may flag a benign request
+    pub breaker_any_answer: bool,
 }
 
 /// the two requests every run starts with - picked by id from a set file so no payload lives in code
@@ -245,7 +247,7 @@ impl Client {
             perm,
             cursor: AtomicUsize::new(0),
             in_flight: AtomicUsize::new(0),
-            breaker: Breaker::new(&self.config, probe),
+            breaker: Breaker::new(&self.config, probe, opts.breaker_any_answer),
             progress: opts.progress.clone(),
             client: self.clone(),
         });
@@ -380,6 +382,7 @@ const STOPPED: u8 = 2;
 /// probe after a pause - and the run either goes on with a clean window or stops with the subject down
 struct Breaker {
     probe: Option<Prebuilt>,
+    any_answer: bool,
     window: Mutex<Window>,
     state: AtomicU8,
     tx: watch::Sender<u8>,
@@ -396,10 +399,11 @@ struct Window {
 }
 
 impl Breaker {
-    fn new(config: &ReplayConfig, probe: Option<Prebuilt>) -> Breaker {
+    fn new(config: &ReplayConfig, probe: Option<Prebuilt>, any_answer: bool) -> Breaker {
         let (tx, _) = watch::channel(RUNNING);
         Breaker {
             probe,
+            any_answer,
             window: Mutex::new(Window {
                 ring: VecDeque::with_capacity(config.breaker_window),
                 size: config.breaker_window,
@@ -465,7 +469,8 @@ impl Breaker {
         }
         let (bytes, framing) = self.probe.as_ref().and_then(|p| p.get(0)).expect("the breaker runs only with a probe");
         link.close();
-        let alive = link.send(bytes, framing, &shared.client.classifier).await.verdict == Verdict::Allowed;
+        let o = link.send(bytes, framing, &shared.client.classifier).await;
+        let alive = o.verdict == Verdict::Allowed || (self.any_answer && o.is_answered());
         if alive {
             let mut w = self.window.lock().expect("breaker window poisoned");
             w.ring.clear();

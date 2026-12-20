@@ -233,7 +233,11 @@ async fn the_breaker_stops_a_dead_subject_and_leaves_rows_unsent() {
     let progress = Arc::new(AtomicUsize::new(0));
     let cfg = ReplayConfig { concurrency: Some(4), order: Order::Shuffled, ..quick() };
     let client = Client::new(server.endpoint(), cfg, None).unwrap();
-    let opts = RunOptions { progress: Some(progress.clone()), breaker_probe: Some(Request::new("GET", "/allow")) };
+    let opts = RunOptions {
+        progress: Some(progress.clone()),
+        breaker_probe: Some(Request::new("GET", "/allow")),
+        breaker_any_answer: false,
+    };
     let r = client.replay(Arc::new(requests), (0..3000).collect(), opts).await;
     assert_eq!(r.outcomes.len(), 3000);
     assert_eq!(r.stats.stop, Some(StopReason::SubjectDown));
@@ -252,7 +256,8 @@ async fn the_breaker_goes_on_when_the_probe_passes() {
     paths.extend(["/allow"; 200]);
     let server = FaultServer::paths().await.unwrap();
     let client = Client::new(server.endpoint(), quick(), None).unwrap();
-    let opts = RunOptions { progress: None, breaker_probe: Some(Request::new("GET", "/allow")) };
+    let opts =
+        RunOptions { progress: None, breaker_probe: Some(Request::new("GET", "/allow")), breaker_any_answer: false };
     let r = client.replay(gets(&paths), (0..260).collect(), opts).await;
     assert_eq!(r.stats.breaker_trips, 1);
     assert_eq!(r.stats.stop, None);
@@ -271,7 +276,11 @@ async fn every_row_gets_its_own_outcome_under_concurrency() {
     let progress = Arc::new(AtomicUsize::new(0));
     let cfg = ReplayConfig { concurrency: Some(16), order: Order::Shuffled, seed: "order-check".into(), ..quick() };
     let client = Client::new(server.endpoint(), cfg, None).unwrap();
-    let opts = RunOptions { progress: Some(progress.clone()), breaker_probe: Some(Request::new("GET", "/allow")) };
+    let opts = RunOptions {
+        progress: Some(progress.clone()),
+        breaker_probe: Some(Request::new("GET", "/allow")),
+        breaker_any_answer: false,
+    };
     let r = client.replay(requests, rows.clone(), opts).await;
     assert_eq!(r.outcomes.len(), rows.len());
     for (o, &row) in r.outcomes.iter().zip(&rows) {
