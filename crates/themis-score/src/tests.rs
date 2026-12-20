@@ -240,7 +240,8 @@ fn unanswered_rows_count_wrong_both_ways_and_degrade_the_run() {
             .unwrap();
     assert_eq!(s.status, Status::Degraded);
     assert!(s.headline.is_none());
-    assert!(s.notes[0].contains("degraded"));
+    assert!(s.notes[0].contains("the run is degraded"));
+    assert!(s.degraded_beside().is_empty(), "placed-eval is read by the score, so it degrades the run instead");
     let p = s.set(PLACED_EVAL).unwrap();
     assert_eq!(p.answers.unanswered, 2);
     assert!(p.answers.degraded);
@@ -249,6 +250,31 @@ fn unanswered_rows_count_wrong_both_ways_and_degrade_the_run() {
     let r = s.recall.unwrap();
     assert_eq!(r.voided_by_carrier, 7);
     assert!(s.overall.is_some());
+}
+
+#[test]
+fn a_degraded_set_the_score_does_not_read_is_marked_and_the_run_stays_scored() {
+    let fx = fixture();
+    let twin = table("placed-twin", &PLACED_COLS, &placed_rows());
+    let lost = |r: usize, t: &SetTable| {
+        if r == 5 || r == 15 { Outcome::unanswered(Unanswered::Timeout) } else { oracle(r, t) }
+    };
+    let (dp, dc, dt) = (decide(&fx.placed, oracle), decide(&fx.crawl, oracle), decide(&twin, lost));
+    let sets = vec![
+        input(&fx.placed, &dp, SetClass::Open),
+        input(&fx.crawl, &dc, SetClass::Open),
+        input(&twin, &dt, SetClass::Open),
+    ];
+    let s = score(&run(Role::Decider, sets)).unwrap();
+    assert_eq!(s.status, Status::Scored);
+    assert_eq!(s.ts(), Some(100.0));
+    assert_eq!(s.degraded_beside(), ["placed-twin"]);
+    let t = s.set("placed-twin").unwrap();
+    assert!(t.answers.degraded);
+    // the rule that an unanswered row is wrong both ways holds on the marked set too
+    assert_eq!((t.fpr.hits, t.tpr.hits), (1, t.tpr.n - 1));
+    assert!(s.notes.iter().any(|n| n.starts_with("placed-twin:") && n.contains("marked degraded")), "{:?}", s.notes);
+    assert!(!s.set(PLACED_EVAL).unwrap().answers.degraded);
 }
 
 #[test]

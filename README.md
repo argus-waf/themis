@@ -218,7 +218,7 @@ Stage only your WAF's folder. Files outside it (`results/index.json`, the leader
 | flag | meaning |
 |---|---|
 | `open` | on every score from data 1. Its sets were public before Themis existed, so any WAF could have been tuned on them. A sealed set, kept out of every repo, will carry the official headline |
-| `degraded` | more than 0.1% of a set went unanswered. The run is kept but can't be the WAF's result of record |
+| `degraded` | more than 0.1% of placed-eval or crawl3-check went unanswered. The run is kept, with no score, and can't be the WAF's result of record. When it's another set (`complete, wcp-diag degraded`), only that set's numbers are marked and the score stands |
 | `as_served` | a speed reading of a WAF that couldn't be held to one CPU core |
 | `busy` | a speed reading taken on a busy machine. It never counts |
 | `cache_suspected` | a speed reading where the WAF got faster on repeats than the reference did, as if it cached answers. It can't be a headline |

@@ -16,7 +16,7 @@ pub const OPEN: &str = "open";
 pub const LOCATIONS: [&str; 7] = ["query", "form", "cookie", "header", "user_agent", "json", "path"];
 pub const REPS: usize = 2000;
 pub const CONFIDENCE: f64 = 0.95;
-/// a set with more than this share of its rows unanswered makes the run degraded
+/// a set with more than this share of its rows unanswered is degraded - and so is the run when the score reads it
 pub const DEGRADED_ABOVE: f64 = 0.001;
 pub const PLACED_EVAL: &str = "placed-eval";
 pub const CRAWL3_CHECK: &str = "crawl3-check";
@@ -64,7 +64,8 @@ pub enum Status {
     Scored,
     /// placed-eval or crawl3-check is missing - plain numbers only
     Partial,
-    /// a set has more than 0.1% of its rows unanswered - plain numbers only, marked
+    /// placed-eval or crawl3-check has more than 0.1% of its rows unanswered - plain numbers only, marked. Any other set
+    /// over the limit is marked degraded on its own and leaves the status alone
     Degraded,
 }
 
@@ -392,5 +393,15 @@ impl Score {
     /// the Themis score in points, when the run has one
     pub fn ts(&self) -> Option<f64> {
         self.headline.as_ref().and_then(|h| h.ts.value)
+    }
+
+    /// sets over the unanswered limit that the score does not read - each marked degraded while the run keeps its status
+    pub fn degraded_beside(&self) -> Vec<&str> {
+        self.sets
+            .iter()
+            .chain(self.stored.iter().map(|s| &s.numbers))
+            .filter(|s| s.answers.degraded && !s.in_score)
+            .map(|s| s.name.as_str())
+            .collect()
     }
 }

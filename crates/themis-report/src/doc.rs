@@ -69,12 +69,27 @@ fn spread(r: &Rate) -> String {
 }
 
 pub fn status_line(s: &Score) -> Option<String> {
-    match (s.status, s.subject.role) {
+    let main: Option<String> = match (s.status, s.subject.role) {
         (_, Role::Flagger) => Some("A flagger gets no Themis score. Its rates are flag rates.".into()),
-        (Status::Degraded, _) => Some("Degraded run: a set has more than 0.1% of its rows unanswered, so there is no Themis score. The plain numbers below are marked degraded.".into()),
+        (Status::Degraded, _) => Some("Degraded run: placed-eval or crawl3-check has more than 0.1% of its rows unanswered, so there is no Themis score. The plain numbers below are marked degraded.".into()),
         (Status::Partial, _) => Some("Partial run: placed-eval or crawl3-check is missing, so there is no Themis score.".into()),
         (Status::Scored, _) if s.headline.is_none() => Some("No Themis score: R or F has no rows.".into()),
         _ => None,
+    };
+    let beside = s.degraded_beside();
+    let marked = match beside.as_slice() {
+        [] => None,
+        [one] => Some(format!(
+            "{one} has more than 0.1% of its rows unanswered, so its numbers are marked degraded. The Themis score does not read it."
+        )),
+        many => Some(format!(
+            "{} each have more than 0.1% of their rows unanswered, so their numbers are marked degraded. The Themis score reads none of them.",
+            many.join(", ")
+        )),
+    };
+    match (main, marked) {
+        (Some(a), Some(b)) => Some(format!("{a} {b}")),
+        (a, b) => a.or(b),
     }
 }
 
@@ -185,6 +200,14 @@ pub fn wcp(s: &Score) -> Vec<Block> {
         out.push(Block::Para("WCP: not run (--no-wcp).".into()));
         return out;
     };
+    if let Some(d) = s.set("wcp-diag").filter(|d| d.answers.degraded) {
+        out.push(Block::Callout(format!(
+            "Degraded: {} of {} wcp-diag rows unanswered ({}), over the 0.1% limit. The Themis view counts each wrong both ways.",
+            count(d.answers.unanswered),
+            count(d.rows),
+            pct(d.answers.unanswered_share)
+        )));
+    }
     let opt = |x: Option<f64>| x.map(pct).unwrap_or_else(|| "-".into());
     let (tp, fp) =
         if s.subject.role == Role::Flagger { ("flag rate on attacks", "flag rate on benign") } else { ("TPR", "FPR") };
@@ -242,7 +265,7 @@ pub fn answers(s: &Score) -> Vec<Block> {
         Block::Table {
             head: ["set", "rows", "unanswered", "by kind", "unresolved rejections", "declared blocks"].map(String::from).to_vec(),
             rows,
-            note: Some("Unanswered rows and unresolved rejections count wrong both ways. Over 0.1% unanswered in a set makes the run degraded.".into()),
+            note: Some("Unanswered rows and unresolved rejections count wrong both ways. Over 0.1% unanswered marks a set degraded. Only placed-eval or crawl3-check over it withholds the Themis score.".into()),
         },
     ]
 }

@@ -68,9 +68,11 @@ Each row ends as allowed, blocked, rejected with an HTTP status, or unanswered.
 
 ## Run status
 
-- **Scored**: placed-eval and crawl3-check are both read and no set is degraded. TS-1 is printed.
+- **Scored**: placed-eval and crawl3-check are both read and neither is degraded. TS-1 is printed.
 - **Partial**: placed-eval or crawl3-check is missing. The plain numbers are printed and TS-1 is not.
-- **Degraded**: some set has more than 0.1% of its rows unanswered. The plain numbers are printed, marked, and TS-1 is not.
+- **Degraded**: placed-eval or crawl3-check has more than 0.1% of its rows unanswered. The plain numbers are printed, marked, and TS-1 is not.
+
+A set is degraded when more than 0.1% of its rows are unanswered after the repair pass. Only the two sets TS-1 reads can withhold it. Any other degraded set (wcp-diag, gate, placed-twin) is marked on its own row, in its own block and in the comparison's flags, and the status and TS-1 stand. Its unanswered rows still count wrong both ways. The run's status then reads `complete, wcp-diag degraded`.
 
 A run that reads no set is refused. So is a decision vector that does not fit its set's ids, a set given twice, or a set without a column its numbers need.
 

@@ -161,15 +161,21 @@ pub fn score(input: &RunInput<'_>) -> Result<Score, ScoreError> {
     let mut notes = Vec::new();
     let all_sets: Vec<&SetScore> = sets.iter().chain(input.stored.iter().map(|s| &s.numbers)).collect();
     for s in all_sets.iter().filter(|s| s.answers.degraded) {
+        let what = if s.in_score {
+            "so the run is degraded and has no Themis score"
+        } else {
+            "so its own numbers are marked degraded - the Themis score does not read it"
+        };
         notes.push(format!(
-            "{}: {} of {} rows unanswered ({:.3}%) - over 0.1%, so the run is degraded and has no Themis score",
+            "{}: {} of {} rows unanswered ({:.3}%) - over 0.1%, {what}",
             s.name,
             s.answers.unanswered,
             s.rows,
             100.0 * s.answers.unanswered_share
         ));
     }
-    let status = if all_sets.iter().any(|s| s.answers.degraded) {
+    // only the sets the score reads can withhold it - a degraded wcp-diag or gate is marked on its own row
+    let status = if all_sets.iter().any(|s| s.answers.degraded && s.in_score) {
         Status::Degraded
     } else if r.is_none() || false_alarms.is_none() {
         for (missing, set) in [(r.is_none(), PLACED_EVAL), (false_alarms.is_none(), CRAWL3_CHECK)] {

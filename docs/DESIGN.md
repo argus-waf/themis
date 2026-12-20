@@ -36,7 +36,9 @@ A WAF's answer to each request is allowed, blocked, rejected (any other status) 
   ever stops one with a reset. Those count as blocks. Everything else that isn't a pass counts **wrong both ways**: a
   missed attack and a false alarm. A strict parser's 400 can never buy recall.
 - **Unanswered counts as wrong both ways too**, so denominators never shrink. A set with more than 0.1% of its rows
-  unanswered after the repair pass makes the run degraded, with no Themis score.
+  unanswered after the repair pass is degraded. When it is placed-eval or crawl3-check the run is degraded, with no
+  Themis score. Any other degraded set is marked on its own row and block, and the run stays `complete, <set> degraded`
+  with its score: a slow WAF on the WCP's large bodies says nothing about the sets TS-1 reads.
 - **The replay never hides a failure.** A request is re-sent in the pass only when the WAF provably never saw it (a
   failed connect, a stale kept-alive connection), then once more in a repair pass after a pause. A declared reset is the
   WAF's answer and is never re-sent. A circuit breaker stops a run whose subject went down instead of filling it with

@@ -39,7 +39,7 @@ fn stage_run(repo: &Path, m: &themis_data::Manifest, given: Option<&Path>, who: 
         who.subject.name,
         who.subject.version
     );
-    ensure!(record.status == "complete", "{rel} ended {} - only a complete run composes", record.status);
+    ensure!(record.status.starts_with("complete"), "{rel} ended {} - only a complete run composes", record.status);
     ensure!(record.data_manifest_sha256 == m.sha256, "{rel} read another data manifest");
     let score: Score = serde_json::from_slice(&std::fs::read(path.join("score.json"))?)?;
     ensure!(score.status != Status::Degraded, "{rel} is degraded - only a run with every set answered composes");
@@ -177,7 +177,7 @@ pub fn composed(repo: &Path, a: &RunArgs, mut l: Loaded) -> Result<ExitCode> {
             transport: "composed".into(),
             started: now.clone(),
             finished: now,
-            status: "complete".into(),
+            status: crate::run::run_status(false, score.status, &score.degraded_beside()),
             themis_version: themis_core::THEMIS_VERSION.into(),
             themis_commit: crate::COMMIT.into(),
             subject: record_of(repo, &l, None),
@@ -196,7 +196,7 @@ pub fn composed(repo: &Path, a: &RunArgs, mut l: Loaded) -> Result<ExitCode> {
         };
         write_outputs(repo, &dir, &record, &l, &score, Some((f.clone(), &stage1)))?;
         println!("{}", repo::rel(repo, &dir.path));
-        println!("status: complete (composed)");
+        println!("status: {} (composed)", record.status);
         if let Some(ts) = score.ts() {
             println!("Themis score: {ts:.1}");
         }

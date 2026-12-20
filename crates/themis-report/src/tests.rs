@@ -148,6 +148,29 @@ fn a_timeout_other_than_the_default_is_shown_and_flagged() {
 }
 
 #[test]
+fn a_degraded_set_beside_the_score_is_marked_and_the_score_stands() {
+    let mut runs = runs();
+    let gate = runs[0].score.sets.iter_mut().find(|s| s.name == "gate").unwrap();
+    gate.answers.degraded = true;
+    assert!(runs[0].score.ts().is_some());
+    let line = doc::status_line(&runs[0].score).unwrap();
+    assert!(line.starts_with("gate has more than 0.1%") && line.contains("does not read it"), "{line}");
+    let md = detailed_md(&runs[0]);
+    assert!(md.contains("| gate (degraded) |"), "the plain row is marked");
+    assert!(md.contains("Themis score TS-1"), "the score still prints");
+    let c = lineup(&runs);
+    let flags = |waf: &str| c.entries.iter().find(|e| e.waf == waf).unwrap().flags.join("; ");
+    assert!(flags("titan").contains("gate degraded - over 0.1% of its rows unanswered"), "{}", flags("titan"));
+    assert!(!flags("titan").starts_with("degraded"), "{}", flags("titan"));
+    assert!(!flags("crs-pl1").contains("degraded"));
+    let html = c.html();
+    assert!(
+        html.contains("* degraded - over 0.1% of the set&#39;s rows unanswered")
+            || html.contains("* degraded - over 0.1% of the set's rows unanswered")
+    );
+}
+
+#[test]
 fn a_wide_comparison_cuts_its_matrices_and_keeps_group_colors() {
     let runs = runs();
     let mut c = lineup(&runs);

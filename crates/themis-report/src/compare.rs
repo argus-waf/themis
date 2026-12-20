@@ -131,9 +131,9 @@ pub fn flag(entries: &mut [Entry]) {
         let s = &r.score;
         let mut f = Vec::new();
         match s.status {
-            Status::Degraded => {
-                f.push("degraded - a set has over 0.1% of its rows unanswered, so no score".to_string())
-            }
+            Status::Degraded => f.push(
+                "degraded - placed-eval or crawl3-check has over 0.1% of its rows unanswered, so no score".to_string(),
+            ),
             Status::Partial => f.push("partial - placed-eval or crawl3-check is missing, so no score".to_string()),
             _ => {}
         }
@@ -149,6 +149,13 @@ pub fn flag(entries: &mut [Entry]) {
             || formula.as_deref().is_some_and(|v| v != s.formula.id)
         {
             f.push(format!("scored by Themis {} with {}", s.themis_version, s.formula.id));
+        }
+        let beside = s.degraded_beside();
+        if !beside.is_empty() {
+            f.push(format!(
+                "{} degraded - over 0.1% of its rows unanswered, marked on its rows, the score stands",
+                beside.join(" and ")
+            ));
         }
         let missing: Vec<&str> = OPEN_SETS.iter().copied().filter(|n| !has_set(r, n)).collect();
         if !missing.is_empty() {
@@ -459,6 +466,13 @@ impl Comparison {
         note: &str,
     ) -> Vec<Block> {
         let cols: Vec<(&Entry, &RunSummary)> = self.deciders();
+        let marked = |r: &RunSummary, key: &str| set_of(r, key).is_some_and(|s| s.answers.degraded);
+        let any_marked = cols.iter().any(|(_, r)| rows.iter().any(|k| value(r, k).is_some() && marked(r, k)));
+        let note = if any_marked {
+            format!("{note} * degraded - over 0.1% of the set's rows unanswered, each counted wrong both ways.")
+        } else {
+            note.to_string()
+        };
         if cols.is_empty() || rows.is_empty() {
             return Vec::new();
         }
@@ -486,10 +500,11 @@ impl Comparison {
                     };
                     let cells = values[start..start + chunk.len()]
                         .iter()
-                        .map(|v| match v {
+                        .zip(chunk)
+                        .map(|(v, (_, r))| match v {
                             None => Shaded { text: "-".into(), ..Shaded::default() },
                             Some(v) => Shaded {
-                                text: pct(*v),
+                                text: if marked(r, key) { format!("{}*", pct(*v)) } else { pct(*v) },
                                 fill: Some(fill(if up { shade_up(*v) } else { shade_down(*v) }, up)),
                                 best: best.is_some_and(|b| (b - (v * 1e4).round() / 1e4).abs() < 1e-12),
                             },
@@ -502,7 +517,7 @@ impl Comparison {
                 return Vec::new();
             }
             let last = i + 1 == chunks.len();
-            out.push(Block::Matrix { head, rows: body, note: last.then(|| note.to_string()) });
+            out.push(Block::Matrix { head, rows: body, note: last.then(|| note.clone()) });
         }
         out
     }
@@ -573,6 +588,13 @@ impl Comparison {
         let mut out = vec![Block::Heading(2, "The WCP".into())];
         let ran: Vec<(&Entry, &RunSummary)> =
             self.deciders().into_iter().filter(|(_, r)| r.score.wcp.themis.is_some()).collect();
+        let named = |e: &Entry, r: &RunSummary| {
+            if set_of(r, WCP_SET).is_some_and(|s| s.answers.degraded) {
+                format!("{} (degraded)", e.label)
+            } else {
+                e.label.clone()
+            }
+        };
         if ran.is_empty() {
             out.push(Block::Para(
                 "No WAF in the lineup has a stored WCP reading yet (run without --no-wcp to add one).".into(),
@@ -583,7 +605,7 @@ impl Comparison {
                 .filter_map(|(e, r)| {
                     let t = r.score.wcp.themis.as_ref()?;
                     Some(Bar {
-                        label: e.label.clone(),
+                        label: named(e, r),
                         value: t.ba.value?,
                         tip: pct(t.ba.value?),
                         interval: t.ba.lo.zip(t.ba.hi),
@@ -603,7 +625,7 @@ impl Comparison {
                         let t = r.score.wcp.themis.as_ref().expect("filtered above");
                         let v = r.score.wcp.wcp.as_ref();
                         vec![
-                            e.label.clone(),
+                            named(e, r),
                             figure_pct(&t.ba),
                             t.tpr.value.map(pct).unwrap_or_else(|| "-".into()),
                             t.tnr.value.map(pct).unwrap_or_else(|| "-".into()),
@@ -612,7 +634,7 @@ impl Comparison {
                         ]
                     })
                     .collect(),
-                note: Some("Themis view: every row counts, an unanswered row or a rejection is wrong both ways. The WCP view leaves unanswered rows out and counts a rejection as a pass, as the WCP's own harness does. Not part of the Themis score.".into()),
+                note: Some("Themis view: every row counts, an unanswered row or a rejection is wrong both ways. The WCP view leaves unanswered rows out and counts a rejection as a pass, as the WCP's own harness does. Not part of the Themis score. Degraded: over 0.1% of wcp-diag's rows unanswered.".into()),
             });
         }
         if let Some(p) = &self.published {

@@ -302,6 +302,16 @@ fn progress(label: String, total: usize) -> (Arc<AtomicUsize>, tokio::task::Join
     (n, h)
 }
 
+/// subject_down, degraded when a set the score reads is over the limit, else complete - naming any other set that is
+pub(crate) fn run_status(down: bool, status: themis_score::Status, degraded_beside: &[&str]) -> String {
+    match (down, status) {
+        (true, _) => "subject_down".into(),
+        (false, themis_score::Status::Degraded) => "degraded".into(),
+        _ if degraded_beside.is_empty() => "complete".into(),
+        _ => format!("complete, {} degraded", degraded_beside.join(", ")),
+    }
+}
+
 const REPAIR_EVERY_ROWS: usize = 10;
 const REPAIR_EVERY: Duration = Duration::from_secs(30);
 
@@ -798,11 +808,7 @@ pub fn run(repo: &Path, a: &RunArgs) -> Result<ExitCode> {
             }
         }
         record.finished = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
-        record.status = match (&subject_down, score.status) {
-            (Some(_), _) => "subject_down".into(),
-            (None, themis_score::Status::Degraded) => "degraded".into(),
-            _ => "complete".into(),
-        };
+        record.status = run_status(subject_down.is_some(), score.status, &score.degraded_beside());
         if let Some(why) = &subject_down {
             record.notes.push(format!("the subject stopped answering - {why}"));
         }
@@ -822,7 +828,7 @@ pub fn run(repo: &Path, a: &RunArgs) -> Result<ExitCode> {
         if let Some(ts) = score.headline.as_ref().and_then(|h| h.ts.value) {
             println!("Themis score: {ts:.1}");
         }
-        Ok(if record.status == "complete" { ExitCode::SUCCESS } else { ExitCode::from(1) })
+        Ok(if record.status.starts_with("complete") { ExitCode::SUCCESS } else { ExitCode::from(1) })
     })();
     if out.is_err() {
         if prior.is_some() {
@@ -1206,6 +1212,16 @@ mod tests {
         assert_eq!(got.len(), 2);
         assert_eq!(got[&30], ["placed-eval", "gate"]);
         assert_eq!(got[&120], ["wcp-diag"]);
+    }
+
+    #[test]
+    fn only_a_set_the_score_reads_degrades_the_run() {
+        use themis_score::Status;
+        assert_eq!(run_status(false, Status::Scored, &[]), "complete");
+        assert_eq!(run_status(false, Status::Scored, &["wcp-diag"]), "complete, wcp-diag degraded");
+        assert_eq!(run_status(false, Status::Partial, &["gate", "wcp-diag"]), "complete, gate, wcp-diag degraded");
+        assert_eq!(run_status(false, Status::Degraded, &["wcp-diag"]), "degraded");
+        assert_eq!(run_status(true, Status::Scored, &["wcp-diag"]), "subject_down");
     }
 
     #[test]
