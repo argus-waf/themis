@@ -6,6 +6,7 @@ pub mod ids;
 pub mod outcome;
 pub mod policy;
 pub mod request;
+pub mod rng;
 pub mod role;
 
 pub use bits::Bits;
@@ -13,6 +14,7 @@ pub use ids::{IdError, Ids, ids_digest};
 pub use outcome::{Outcome, Unanswered, Verdict};
 pub use policy::Policy;
 pub use request::{HeaderIter, Request, RequestRef, Requests, request_digest};
+pub use rng::SeededRng;
 pub use role::Role;
 
 /// a row's label - benign or attack, or none for a set that carries no labels
