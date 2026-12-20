@@ -101,6 +101,7 @@ This creates `results/open-appsec/WAF.toml` from the matching template in `templ
 - **version and settings**: the product version, the protection mode and profile (for example open-appsec's mode and minimum confidence), whether it learns from traffic and its learning state, and when its rules or models were last updated.
 - **block**: every HTTP status the WAF answers with when it stops a request on purpose (its block page), and whether it ever stops a request by resetting the connection. An answer that is neither a pass nor a declared block counts as wrong both ways, so declare all of them and only them.
 - **features off for the run**: anything that reacts to volume or source rather than content, such as rate limiting, bot or DDoS protection and IP reputation. Themis sends everything from one address, quickly, so leave those off and record that you did.
+- **host**: the name the WAF's asset or site expects, such as `shop.example`, never an IP. Left empty, a URL with an IP sends `localhost` with its port.
 
 **Check:** `themis check --waf open-appsec` reports the file as valid.
 

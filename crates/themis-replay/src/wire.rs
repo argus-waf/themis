@@ -25,11 +25,11 @@ pub enum EndpointError {
 
 impl Endpoint {
     pub fn new(addr: SocketAddr) -> Self {
-        Endpoint { addr, authority: authority(&addr.ip().to_string(), addr.port()) }
+        Endpoint { addr, authority: sent_host(&addr.ip().to_string(), addr.port()) }
     }
 
-    /// `http://host[:port][/]` resolved now - the authority keeps the host as written (lower-cased) and drops port 80
-    /// the way requests does
+    /// `http://host[:port][/]` resolved now - the authority keeps a named host as written (lower-cased), sends an IP
+    /// literal as localhost and drops port 80 the way requests does
     pub fn parse(url: &str) -> Result<Self, EndpointError> {
         let rest = match url.split_once("://") {
             Some((scheme, rest)) if scheme.eq_ignore_ascii_case("http") => rest,
@@ -46,7 +46,7 @@ impl Endpoint {
             .map_err(|e| EndpointError::Resolve { url: url.to_string(), reason: e.to_string() })?
             .next()
             .ok_or_else(|| EndpointError::Resolve { url: url.to_string(), reason: "no address".to_string() })?;
-        Ok(Endpoint { addr, authority: authority(&host, port) })
+        Ok(Endpoint { addr, authority: sent_host(&host, port) })
     }
 
     /// the authority replaced by a manifest's `host` when one is set
@@ -76,6 +76,13 @@ fn split_host_port(hostport: &str) -> Option<(&str, u16)> {
         None => 80,
     };
     (!host.is_empty()).then_some((host, port))
+}
+
+/// the Host a row without its own is sent with when the manifest names none. an IP literal goes as localhost with its
+/// port - a WAF must not be scored on the harness's own address, and some score a numeric Host on every request
+pub fn sent_host(host: &str, port: u16) -> String {
+    let literal = host.trim_start_matches('[').trim_end_matches(']').parse::<std::net::IpAddr>().is_ok();
+    authority(if literal { "localhost" } else { host }, port)
 }
 
 /// `host:port` with the port left out when it is 80 - an IPv6 literal goes in brackets
@@ -274,15 +281,25 @@ mod tests {
     }
 
     #[test]
+    fn an_ip_literal_is_sent_as_localhost_with_its_port() {
+        assert_eq!(sent_host("127.0.0.1", 9001), "localhost:9001");
+        assert_eq!(sent_host("10.0.0.7", 80), "localhost");
+        assert_eq!(sent_host("::1", 9000), "localhost:9000");
+        assert_eq!(sent_host("[::1]", 9000), "localhost:9000");
+        assert_eq!(sent_host("waf.internal", 8080), "waf.internal:8080");
+        assert_eq!(sent_host("shop.test", 80), "shop.test");
+    }
+
+    #[test]
     fn urls_parse_into_endpoints() {
         let e = Endpoint::parse("http://127.0.0.1:8081/").unwrap();
         assert_eq!(e.addr, "127.0.0.1:8081".parse().unwrap());
-        assert_eq!(e.authority, "127.0.0.1:8081");
+        assert_eq!(e.authority, "localhost:8081");
         let e = Endpoint::parse("HTTP://LocalHost:80").unwrap();
         assert_eq!(e.authority, "localhost");
         assert_eq!(e.addr.port(), 80);
         let e = Endpoint::parse("http://[::1]:9000").unwrap();
-        assert_eq!(e.authority, "[::1]:9000");
+        assert_eq!(e.authority, "localhost:9000");
         assert!(matches!(Endpoint::parse("https://x"), Err(EndpointError::Scheme(_))));
         assert!(matches!(Endpoint::parse("http://x/y"), Err(EndpointError::Shape(_))));
         assert!(matches!(Endpoint::parse("http://u@x"), Err(EndpointError::Shape(_))));

@@ -232,6 +232,7 @@ pub(crate) fn record_of(repo: &Path, l: &Loaded, url: Option<&str>) -> SubjectRe
         manifest_sha256: l.sha256.clone(),
         manifest_path: repo::rel(repo, &l.path),
         url: url.map(str::to_string).or_else(|| l.subject.http.as_ref().map(|h| h.url.clone())).unwrap_or_default(),
+        host: String::new(),
     }
 }
 
@@ -618,6 +619,10 @@ pub fn run(repo: &Path, a: &RunArgs) -> Result<ExitCode> {
                 (None, Some(Live { client: fc, loaded: f.clone() }), Some(Live { client: dc, loaded: d.clone() }))
             }
         };
+        let added: Vec<&str> = entries.iter().map(|e| e.name.as_str()).collect();
+        for live in [&single, &flagger, &decider].into_iter().flatten() {
+            set_host(&mut record, &live.loaded.subject.name, &live.client.endpoint().authority, &added);
+        }
         for live in [&single, &flagger, &decider].into_iter().flatten() {
             if !live.loaded.subject.facts.contains_key("live_record") {
                 continue;
@@ -1074,8 +1079,33 @@ pub fn summary(record: &RunRecord, l: &Loaded, score: &Score) -> themis_report::
             decider_release: release,
             timeouts: timeouts_of(record),
             allow_dirty: record.allow_dirty,
+            hosts: hosts_of(record),
         },
     }
+}
+
+/// keeps the Host a stage was sent - a later pass into the same folder that sent another says so in the notes
+pub(crate) fn set_host(record: &mut RunRecord, name: &str, host: &str, added: &[&str]) {
+    let rec = if record.subject.name == name {
+        Some(&mut record.subject)
+    } else {
+        record.components.iter_mut().find(|c| c.name == name)
+    };
+    let Some(rec) = rec else { return };
+    let before = std::mem::replace(&mut rec.host, host.to_string());
+    if !before.is_empty() && before != host {
+        record
+            .notes
+            .push(format!("{}: {name} was sent Host {host}, the run's earlier sets {before}", added.join(", ")));
+    }
+}
+
+fn hosts_of(record: &RunRecord) -> Vec<(String, String)> {
+    std::iter::once(&record.subject)
+        .chain(&record.components)
+        .filter(|s| !s.host.is_empty())
+        .map(|s| (s.name.clone(), s.host.clone()))
+        .collect()
 }
 
 fn timeouts_of(record: &RunRecord) -> BTreeMap<u64, Vec<String>> {
@@ -1229,6 +1259,26 @@ mod tests {
         assert_eq!(got.len(), 2);
         assert_eq!(got[&30], ["placed-eval", "gate"]);
         assert_eq!(got[&120], ["wcp-diag"]);
+    }
+
+    #[test]
+    fn each_stage_keeps_the_host_it_was_sent() {
+        let rec = |name: &str| SubjectRecord { name: name.into(), ..SubjectRecord::default() };
+        let mut record =
+            RunRecord { subject: rec("argus"), components: vec![rec("hermes"), rec("titan")], ..RunRecord::default() };
+        set_host(&mut record, "hermes", "localhost:8081", &["placed-eval"]);
+        set_host(&mut record, "titan", "localhost:8082", &["placed-eval"]);
+        assert_eq!(
+            hosts_of(&record),
+            [("hermes".into(), "localhost:8081".into()), ("titan".into(), "localhost:8082".into())]
+        );
+        assert!(record.notes.is_empty());
+        set_host(&mut record, "titan", "localhost:8082", &["wcp-diag"]);
+        assert!(record.notes.is_empty(), "the same host again says nothing");
+        set_host(&mut record, "titan", "titan.test", &["wcp-diag"]);
+        assert_eq!(record.notes, ["wcp-diag: titan was sent Host titan.test, the run's earlier sets localhost:8082"]);
+        let text = serde_json::to_string(&rec("x")).unwrap();
+        assert!(!text.contains("host"), "a stage nothing was sent to writes no host - {text}");
     }
 
     #[test]

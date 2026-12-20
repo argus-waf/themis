@@ -28,4 +28,4 @@ pub use speed::{
     Moment, Pass, PassReading, SideReading, SpeedConfig, SpeedError, SpeedReading, SpeedSide, cache_suspected,
     decisions_digest, session,
 };
-pub use wire::{EncodeError, Endpoint, EndpointError, Framing, Prebuilt, encode, value_sendable};
+pub use wire::{EncodeError, Endpoint, EndpointError, Framing, Prebuilt, encode, sent_host, value_sendable};

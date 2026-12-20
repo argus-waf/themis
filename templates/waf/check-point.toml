@@ -18,6 +18,7 @@ description = "Check Point CloudGuard WAF as a reverse proxy in front of Themis'
 url = "http://127.0.0.1:8080"
 mode = "proxy"
 # FILL IN the host the asset is defined for in the portal, else leave it empty
+# a name such as shop.example, never an IP - left empty an IP url sends localhost with its port
 host = ""
 health = "/"
 

@@ -18,6 +18,9 @@ pub struct SubjectRecord {
     /// where the manifest was read from, relative to the repo
     pub manifest_path: String,
     pub url: String,
+    /// the Host sent with every row that carries none of its own - empty for a stage nothing was sent to
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub host: String,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]

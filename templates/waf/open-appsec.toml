@@ -19,6 +19,7 @@ url = "http://127.0.0.1:8080"
 # proxy - an allowed request reaches themis origin and comes back with its nonce
 mode = "proxy"
 # FILL IN the host the asset is defined for when the policy matches by host, else leave it empty
+# a name such as shop.example, never an IP - left empty an IP url sends localhost with its port
 host = ""
 health = "/"
 

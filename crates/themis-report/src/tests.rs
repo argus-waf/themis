@@ -184,6 +184,17 @@ fn the_runs_table_is_short_and_the_reference_names_itself() {
 }
 
 #[test]
+fn the_run_group_names_the_host_each_stage_was_sent() {
+    let mut runs = runs();
+    runs[0].run.runner = "tester".into();
+    runs[0].run.hosts = vec![("titan".into(), "localhost:8082".into())];
+    assert!(detailed_md(&runs[0]).contains("- Host sent: localhost:8082 - on rows without their own\n"));
+    runs[1].run.runner = "tester".into();
+    runs[1].run.hosts = vec![("hermes".into(), "localhost:8081".into()), ("titan".into(), "localhost:8082".into())];
+    assert!(detailed_md(&runs[1]).contains("- Host sent: hermes localhost:8081, titan localhost:8082 - on rows"));
+}
+
+#[test]
 fn a_dirty_build_is_shown_and_flagged() {
     let mut runs = runs();
     runs[0].run.runner = "tester".into();

@@ -734,6 +734,17 @@ pub fn environment(run: &RunSummary) -> Vec<Block> {
         if !r.timeouts.is_empty() {
             rows.push(("timeout".into(), crate::fmt::timeouts(&r.timeouts)));
         }
+        match r.hosts.as_slice() {
+            [] => {}
+            [(_, h)] => rows.push(("Host sent".into(), format!("{h} - on rows without their own"))),
+            many => rows.push((
+                "Host sent".into(),
+                format!(
+                    "{} - on rows without their own",
+                    many.iter().map(|(n, h)| format!("{n} {h}")).collect::<Vec<_>>().join(", ")
+                ),
+            )),
+        }
         if r.allow_dirty {
             rows.push(("build".into(), "uncommitted changes, run under --allow-dirty - not an official run".into()));
         }

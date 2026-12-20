@@ -116,9 +116,9 @@ fn unsendable_rows_are_refused() {
 #[test]
 fn the_default_port_leaves_the_host() {
     let e = Endpoint::new("127.0.0.1:80".parse().unwrap());
-    assert_eq!(e.authority, "127.0.0.1");
+    assert_eq!(e.authority, "localhost");
     let e = Endpoint::new("127.0.0.1:8080".parse().unwrap());
-    assert_eq!(e.authority, "127.0.0.1:8080");
+    assert_eq!(e.authority, "localhost:8080");
 }
 
 fn quick() -> ReplayConfig {
@@ -161,6 +161,20 @@ async fn the_server_receives_exactly_the_encoded_bytes() {
         assert_eq!(s.raw, wire(&rows[i], &authority), "row {i}");
         assert_eq!(s.header_values("host").len(), 1, "row {i} must carry exactly one Host");
     }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_row_without_a_host_reaches_an_ip_url_as_localhost() {
+    let server = FaultServer::paths().await.unwrap();
+    let port = server.endpoint().addr.port();
+    let url = format!("http://127.0.0.1:{port}");
+    let requests: Requests = [Request::new("GET", "/allow")].into_iter().collect();
+    let cfg = ReplayConfig { order: Order::Stored, concurrency: Some(1), ..quick() };
+    let client = Client::new(Endpoint::parse(&url).unwrap(), cfg, None).unwrap();
+    client.replay(Arc::new(requests), vec![0], RunOptions::default()).await;
+    let seen = server.seen();
+    assert_eq!(seen[0].header_values("host"), vec![format!("localhost:{port}").as_bytes()]);
+    assert!(!String::from_utf8_lossy(&seen[0].raw).contains("127.0.0.1"));
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

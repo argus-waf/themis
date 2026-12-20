@@ -43,6 +43,11 @@ A WAF's answer to each request is allowed, blocked, rejected (any other status) 
   failed connect, a stale kept-alive connection), then once more in a repair pass after a pause. A declared reset is the
   WAF's answer and is never re-sent. A circuit breaker stops a run whose subject went down instead of filling it with
   failures.
+- **No WAF is scored on the harness's own address.** Almost no row carries its own Host, so a row without one is sent
+  the manifest's `host`. When the manifest names none and the subject's URL is an IP literal, it goes as `localhost`
+  with the port kept. A numeric Host is a request no real site receives, and some WAFs score it on every request (CRS
+  rule 920350 adds 3 of the 5 points that block at PL1), which would bend every false alarm and every recall. run.json
+  records the Host each stage was sent.
 
 ## Roles
 

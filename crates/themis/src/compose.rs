@@ -6,7 +6,7 @@ use themis_core::{Outcome, Verdict};
 use themis_data::read_table_entry;
 use themis_decisions::SetDecisions;
 use themis_replay::Combine;
-use themis_results::{RunDir, RunRecord, RunSet};
+use themis_results::{RunDir, RunRecord, RunSet, SubjectRecord};
 use themis_score::{Score, Status};
 use themis_subjects::{Kind, Loaded};
 
@@ -182,8 +182,14 @@ pub fn composed(repo: &Path, a: &RunArgs, mut l: Loaded) -> Result<ExitCode> {
             themis_commit: crate::COMMIT.into(),
             subject: record_of(repo, &l, None),
             components: vec![
-                record_of(repo, &f, Some(&fr.record.subject.url)),
-                record_of(repo, &d, Some(&dr.record.subject.url)),
+                SubjectRecord {
+                    host: fr.record.subject.host.clone(),
+                    ..record_of(repo, &f, Some(&fr.record.subject.url))
+                },
+                SubjectRecord {
+                    host: dr.record.subject.host.clone(),
+                    ..record_of(repo, &d, Some(&dr.record.subject.url))
+                },
             ],
             composed_from: vec![repo::rel(repo, &fr.path), repo::rel(repo, &dr.path)],
             data_version: m.version.clone(),
