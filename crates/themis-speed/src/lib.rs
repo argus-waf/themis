@@ -16,6 +16,6 @@ pub use place::{
     pin_current_thread, pin_process, process_cpu_ns, raise_priority, raise_process_priority, raise_thread_priority,
 };
 pub use stats::{
-    Kind, KindReading, OrderStat, Roles, RoundRatio, ScheduledPass, SideFacts, SpeedInfo, SpeedReport, StatsError,
-    StatsOptions, order_statistic, summarize,
+    Kind, KindReading, OrderStat, Roles, RoundRatio, ScheduledPass, ServerRecord, SideFacts, SpeedInfo, SpeedReport,
+    StatsError, StatsOptions, order_statistic, summarize,
 };

@@ -139,10 +139,13 @@ themis run --waf open-appsec --url http://127.0.0.1:8080 --origin 0.0.0.0:9000 -
 Skip this step for a WAF reached over a network: its time would mostly be the network's.
 
 ```
+python tools/standard/build.py
 themis speed --waf open-appsec --url http://127.0.0.1:8080 --origin 127.0.0.1:9000
 ```
 
-It times 3,000 requests against the WAF and against CRS PL1, interleaved, on one connection, in the same session. Close everything else on the machine first. A busy machine is refused, and that refusal is the right outcome: a busy reading never counts.
+The first command builds the CRS PL1 reference into `bin/`, once. The second times 3,000 requests against the WAF and against CRS PL1, interleaved, on one connection, in the same session. Close everything else on the machine first. A busy machine is refused, and that refusal is the right outcome: a busy reading never counts.
+
+Themis starts the servers it knows itself: the reference, and Titan, Hermes or the CRS levels when one of them is the subject. Each gets a copy with its manifest's speed settings on a free port, stopped when the reading ends, so servers you started by hand for step 5 keep running untouched and are for accuracy runs only. Your own WAF, which Themis can't start, is timed as it runs at `--url`. `--use-running` times servers you started yourself instead, and is refused when one's settings contradict its manifest's speed settings.
 
 **Check:** it ends with the run folder's `speed/speed.json` written and no `busy` or `cache_suspected` flag. A WAF that can't be held to one CPU core is timed as it runs and flagged `as_served`, which is expected for a vendor product.
 

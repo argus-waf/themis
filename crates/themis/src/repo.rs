@@ -28,8 +28,10 @@ pub fn manifest(repo: &Path) -> Result<Manifest> {
 }
 
 pub fn rel(repo: &Path, p: &Path) -> String {
-    p.strip_prefix(repo)
-        .unwrap_or(p)
+    let Ok(inside) = p.strip_prefix(repo) else {
+        return p.display().to_string();
+    };
+    inside
         .components()
         .map(|c| c.as_os_str().to_string_lossy().into_owned())
         .collect::<Vec<_>>()

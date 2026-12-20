@@ -252,7 +252,7 @@ fn progress(label: String, total: usize) -> (Arc<AtomicUsize>, tokio::task::Join
 /// a stage's declared answers read as the blocks they are before the stages combine - so titan's 414 is a block
 /// inside argus even though argus declares nothing
 /// the server's own record - GET /info with the admin header - for a subject whose manifest says it keeps one
-async fn live_info(client: &Client) -> Option<serde_json::Value> {
+pub(crate) async fn live_info(client: &Client) -> Option<serde_json::Value> {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     let e = client.endpoint();
     let ask = async {

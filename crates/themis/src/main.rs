@@ -3,6 +3,7 @@
 mod compose;
 mod repo;
 mod run;
+mod serve;
 mod speed;
 mod tools;
 

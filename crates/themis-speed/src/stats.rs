@@ -87,6 +87,24 @@ pub struct SpeedInfo {
     /// the gate's readings around the passes - a busy one marks the reading busy too
     pub gate: Vec<GateReading>,
     pub notes: Vec<String>,
+    pub servers: Vec<ServerRecord>,
+}
+
+/// one server a reading timed - how it was started and what it was asked for
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct ServerRecord {
+    /// the subjects it served - one coraza process serves every CRS level and libinjection
+    pub subjects: Vec<String>,
+    /// "started by themis speed" from the manifest, or "started by hand" for --use-running
+    pub started: String,
+    /// "speed" or "start" - the manifest block its arguments came from - empty when started by hand
+    pub settings: String,
+    pub url: String,
+    pub argv: Vec<String>,
+    pub env: std::collections::BTreeMap<String, String>,
+    pub cwd: String,
+    /// what /info confirmed - "checked", "unchecked (no /info)" or the confirmed fields
+    pub info: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -197,6 +215,8 @@ pub struct SpeedReport {
     pub gate: Vec<GateReading>,
     /// why no kind can be a headline - then the session's own notes
     pub notes: Vec<String>,
+    #[serde(default)]
+    pub servers: Vec<ServerRecord>,
 }
 
 impl SpeedReport {
@@ -341,6 +361,7 @@ pub fn summarize(
         kinds,
         gate: info.gate.clone(),
         notes,
+        servers: info.servers.clone(),
     })
 }
 
