@@ -1,15 +1,17 @@
 //! The types every Themis crate shares: requests as they go on the wire, a set's ids and their digest, how a request
-//! ended for a subject, and the role a subject is scored in.
+//! ended for a subject, the role a subject is scored in, and the scoring policies still open.
 
 pub mod bits;
 pub mod ids;
 pub mod outcome;
+pub mod policy;
 pub mod request;
 pub mod role;
 
 pub use bits::Bits;
 pub use ids::{IdError, Ids, ids_digest};
 pub use outcome::{Outcome, Unanswered, Verdict};
+pub use policy::Policy;
 pub use request::{HeaderIter, Request, RequestRef, Requests, request_digest};
 pub use role::Role;
 

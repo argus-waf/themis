@@ -99,6 +99,12 @@ impl<'a> RequestRef<'a> {
     pub fn digest(&self) -> [u8; 32] {
         request_digest(self)
     }
+
+    /// whether the request carries its own Host header - a Host-field row, whose Host is the value under test, so the
+    /// writer must not add one
+    pub fn host_field(&self) -> bool {
+        self.headers().any(|(n, _)| n.eq_ignore_ascii_case(b"host"))
+    }
 }
 
 impl PartialEq for RequestRef<'_> {

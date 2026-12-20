@@ -502,6 +502,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7f24254aa9a54b5c858eaee2f5bccdb46aaf0e486a595ed5fd8f86ba55232a70"
 
 [[package]]
+name = "httparse"
+version = "1.10.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6dbf3de79e51f3d586ab4cb9d5c3e2c14aa28ed23d180cf89b4df0454a69cc87"
+
+[[package]]
 name = "hybrid-array"
 version = "0.4.16"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -944,6 +950,7 @@ dependencies = [
  "serde",
  "sha2",
  "thiserror",
+ "toml",
 ]
 
 [[package]]
@@ -1000,8 +1007,13 @@ dependencies = [
 name = "themis-replay"
 version = "0.1.0"
 dependencies = [
+ "hex",
+ "httparse",
+ "libc",
  "memchr",
  "serde",
+ "serde_json",
+ "sha2",
  "socket2",
  "themis-core",
  "thiserror",
