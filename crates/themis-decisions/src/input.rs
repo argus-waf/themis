@@ -208,16 +208,13 @@ fn parse_blocked(c: &Cell<'_>) -> Result<Option<bool>, String> {
         Cell::Bool(b) => Ok(Some(*b)),
         Cell::Int(0) => Ok(Some(false)),
         Cell::Int(1) => Ok(Some(true)),
-        Cell::Float(x) if x.is_nan() => Ok(None),
-        Cell::Float(x) if *x == 0.0 => Ok(Some(false)),
-        Cell::Float(x) if *x == 1.0 => Ok(Some(true)),
         Cell::Str(s) => {
             let t = s.trim();
             if t.is_empty() {
                 Ok(None)
-            } else if t.eq_ignore_ascii_case("true") || t == "1" || t == "1.0" {
+            } else if t.eq_ignore_ascii_case("true") || t == "1" {
                 Ok(Some(true))
-            } else if t.eq_ignore_ascii_case("false") || t == "0" || t == "0.0" {
+            } else if t.eq_ignore_ascii_case("false") || t == "0" {
                 Ok(Some(false))
             } else {
                 bad()
@@ -595,7 +592,7 @@ mod tests {
              gate:2,1,,,,,\n\
              gate:3,0,,,,,\n\
              gate:4, True ,,,,,\n\
-             gate:5,1.0,,,,,\n\
+             gate:5,1,,,,,\n\
              gate:6,,,,,,\n\
              gate:7,,,2,timeout,,\n",
         );
@@ -668,7 +665,7 @@ mod tests {
              {\"id\":\"b\",\"blocked\":null}\n\
              {\"id\":\"c\",\"blocked\":null,\"reason\":\"connect\"}\n\
              {\"id\":7,\"blocked\":\"False\",\"status\":200,\"extra\":[1,2]}\n\
-             {\"id\":\"d\",\"blocked\":1.0,\"score\":-2.5}\n",
+             {\"id\":\"d\",\"blocked\":1,\"score\":-2.5}\n",
         );
         let rows = read_decisions(&p).unwrap();
         assert_eq!(blocked(&rows), vec![Some(true), None, None, Some(false), Some(true)]);
@@ -746,7 +743,15 @@ mod tests {
                 ("flagged", Arc::new(Float64Array::from(vec![1.0, 0.0, f64::NAN]))),
             ],
         );
-        assert_eq!(blocked(&read_decisions(&floats).unwrap()), vec![Some(true), Some(false), None]);
+        assert!(read_decisions(&floats).unwrap_err().to_string().contains("not true, false, 1 or 0"));
+        for (name, text) in [
+            ("half.csv", "id,blocked\na,0.5\n"),
+            ("one.csv", "id,blocked\na,1.0\n"),
+            ("yes.csv", "id,blocked\na,yes\n"),
+        ] {
+            let e = read_decisions(&write(name, text)).unwrap_err();
+            assert!(e.to_string().contains("not true, false, 1 or 0"), "{name}: {e}");
+        }
     }
 
     #[test]
