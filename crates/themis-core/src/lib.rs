@@ -2,6 +2,7 @@
 //! ended for a subject, the role a subject is scored in, and the scoring policies still open.
 
 pub mod bits;
+pub mod env;
 pub mod ids;
 pub mod outcome;
 pub mod policy;
@@ -12,6 +13,7 @@ pub mod speed;
 pub mod table;
 
 pub use bits::Bits;
+pub use env::{Environment, Gpu, Machine, SubjectEnv};
 pub use ids::{IdError, Ids, ids_digest};
 pub use outcome::{Outcome, Unanswered, Verdict};
 pub use policy::{Declared, Policy};
