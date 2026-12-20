@@ -67,6 +67,9 @@ pub struct RunArgs {
     /// connections per subject - the logical CPUs by default
     #[arg(long)]
     pub concurrency: Option<usize>,
+    /// add the sets to this existing run folder of the same subject and version, then re-score the whole folder
+    #[arg(long)]
+    pub into: Option<std::path::PathBuf>,
 }
 
 struct Live {
@@ -209,6 +212,18 @@ struct Done {
     breakdown: Option<CascadeBreakdown>,
 }
 
+impl Done {
+    fn clone_of(d: &Done) -> Done {
+        Done {
+            entry: d.entry.clone(),
+            table: d.table.clone(),
+            decisions: d.decisions.clone(),
+            stage1: d.stage1.clone(),
+            breakdown: d.breakdown.clone(),
+        }
+    }
+}
+
 fn progress(label: String, total: usize) -> (Arc<AtomicUsize>, tokio::task::JoinHandle<()>) {
     let n = Arc::new(AtomicUsize::new(0));
     let c = n.clone();
@@ -328,8 +343,14 @@ pub fn run(repo: &Path, a: &RunArgs) -> Result<ExitCode> {
         bail!("--look was given but no budgeted set is in the run - leave --look out");
     }
     let runner = repo::runner(a.runner.as_deref());
-    let date = chrono::Local::now().format("%Y-%m-%d").to_string();
-    let dir = RunDir::create(repo, &s.name, &date, &a.label)?;
+    let prior = match &a.into {
+        Some(p) => Some(Prior::open(repo, &m, p, s, stages.as_ref().map(|(f, _)| f), &entries)?),
+        None => None,
+    };
+    let dir = match &prior {
+        Some(p) => p.dir.clone(),
+        None => RunDir::create(repo, &s.name, &chrono::Local::now().format("%Y-%m-%d").to_string(), &a.label)?,
+    };
     let started = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
     println!("run folder: {}", repo::rel(repo, &dir.path));
     let out = (|| -> Result<ExitCode> {
@@ -339,7 +360,7 @@ pub fn run(repo: &Path, a: &RunArgs) -> Result<ExitCode> {
         };
         let env = environment(&loaded_all);
         let (probe_set, probe_ids) = probes(repo, &m)?;
-        let mut record = RunRecord {
+        let fresh = RunRecord {
             schema: themis_results::RUN_SCHEMA,
             run_id: dir.id.clone(),
             waf: s.name.clone(),
@@ -362,6 +383,27 @@ pub fn run(repo: &Path, a: &RunArgs) -> Result<ExitCode> {
             environment: env.clone(),
             ..Default::default()
         };
+        let mut record = match &prior {
+            None => fresh,
+            Some(p) => {
+                let mut r = p.record.clone();
+                let added: Vec<&str> = entries.iter().map(|e| e.name.as_str()).collect();
+                r.notes.push(format!(
+                    "{} added on {} by {} with themis {} - their environment and probes are in their sets' replay \
+                     records",
+                    added.join(", "),
+                    fresh.started,
+                    fresh.runner,
+                    fresh.themis_commit
+                ));
+                if added.contains(&"wcp-diag") {
+                    r.wcp = "run".into();
+                    r.notes.retain(|n| !n.starts_with("WCP: not run"));
+                }
+                r
+            }
+        };
+        let added_env = prior.as_ref().map(|_| serde_json::to_value(&env)).transpose()?;
         let rt = rt()?;
         let mut ledger = ledger;
         let mut done: Vec<Done> = Vec::new();
@@ -405,7 +447,10 @@ pub fn run(repo: &Path, a: &RunArgs) -> Result<ExitCode> {
                 bail!("{}: the known-attack probe came back {} - is the WAF in blocking mode?", live.loaded.subject.name, describe(&k));
             }
         }
-        record.probes = serde_json::Value::Object(probe_rec);
+        let probe_json = serde_json::Value::Object(probe_rec);
+        if prior.is_none() {
+            record.probes = probe_json.clone();
+        }
         let breaker = Some(probe_set.benign.clone());
         for entry in &entries {
             let t0 = Instant::now();
@@ -473,6 +518,10 @@ pub fn run(repo: &Path, a: &RunArgs) -> Result<ExitCode> {
             };
             ticker.abort();
             drop(requests);
+            let replay_json = match &added_env {
+                Some(env) => serde_json::json!({"stats": replay_json, "environment": env, "probes": probe_json}),
+                None => replay_json,
+            };
             let secs = t0.elapsed().as_secs_f64();
             println!("{}: done in {secs:.1} s", entry.name);
             let kept = if entry.class.needs_look() {
@@ -513,9 +562,12 @@ pub fn run(repo: &Path, a: &RunArgs) -> Result<ExitCode> {
         anyhow::Ok(())
     })?;
         let stage_refs = stages.as_ref().map(|(f, d)| (subject_ref(f), subject_ref(d)));
-        let score = score_done(&l, &m, &done, stage_refs.clone(), false)?;
+        let empty = Prior::default_parts();
+        let pp = prior.as_ref().map_or(&empty, |p| &p.parts);
+        done.extend(pp.done.iter().map(Done::clone_of));
+        let score = score_done(&l, &m, &done, stage_refs.clone(), false, &pp.stored, pp.breakdown.as_ref())?;
         let stage1 = match &stages {
-            Some((f, _)) => Some(score_done(f, &m, &done, None, true)?),
+            Some((f, _)) => Some(score_done(f, &m, &done, None, true, &pp.stage1_stored, None)?),
             None => None,
         };
         record.finished = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
@@ -527,7 +579,7 @@ pub fn run(repo: &Path, a: &RunArgs) -> Result<ExitCode> {
         if let Some(why) = &subject_down {
             record.notes.push(format!("the subject stopped answering - {why}"));
         }
-        if record.wcp == "not_run" {
+        if record.wcp == "not_run" && !record.notes.iter().any(|n| n.starts_with("WCP: not run")) {
             record.notes.push("WCP: not run (--no-wcp)".into());
         }
         write_outputs(
@@ -546,9 +598,90 @@ pub fn run(repo: &Path, a: &RunArgs) -> Result<ExitCode> {
         Ok(if record.status == "complete" { ExitCode::SUCCESS } else { ExitCode::from(1) })
     })();
     if out.is_err() {
-        abandon(repo, &dir);
+        if prior.is_some() {
+            eprintln!("{} was left as it was before - check it with `themis check`", repo::rel(repo, &dir.path));
+        } else {
+            abandon(repo, &dir);
+        }
     }
     out
+}
+
+/// what an existing run folder brings to a run that adds sets to it
+struct PriorParts {
+    done: Vec<Done>,
+    stored: Vec<themis_score::BudgetedAggregates>,
+    stage1_stored: Vec<themis_score::BudgetedAggregates>,
+    breakdown: Option<CascadeBreakdown>,
+}
+
+struct Prior {
+    dir: RunDir,
+    record: RunRecord,
+    parts: PriorParts,
+}
+
+impl Prior {
+    fn default_parts() -> PriorParts {
+        PriorParts { done: vec![], stored: vec![], stage1_stored: vec![], breakdown: None }
+    }
+
+    fn open(
+        repo: &Path,
+        m: &Manifest,
+        path: &Path,
+        s: &themis_subjects::Subject,
+        flagger: Option<&Loaded>,
+        adding: &[SetEntry],
+    ) -> Result<Prior> {
+        let path = if path.is_absolute() { path.to_path_buf() } else { std::env::current_dir()?.join(path) };
+        let dir = RunDir::open(&path)?;
+        dir.check_sealed().context("the run folder to add to was changed since it was written")?;
+        let record = dir.read_record()?;
+        ensure!(
+            record.waf == s.name && record.subject.version == s.version,
+            "{} is a run of {} {}, not {} {}",
+            repo::rel(repo, &path),
+            record.waf,
+            record.subject.version,
+            s.name,
+            s.version
+        );
+        ensure!(record.data_manifest_sha256 == m.sha256, "that run read another data manifest");
+        for e in adding {
+            ensure!(!record.sets.iter().any(|x| x.name == e.name), "that run already holds {}", e.name);
+        }
+        let read_score = |p: &Path| -> Result<Score> {
+            serde_json::from_slice(&std::fs::read(p)?).with_context(|| format!("reading {}", p.display()))
+        };
+        let score = read_score(&path.join("score.json"))?;
+        let mut done = Vec::new();
+        for x in record.sets.iter().filter(|x| x.kept == "decisions") {
+            let entry = m.set(&x.name).with_context(|| format!("data-1 has no {}", x.name))?.clone();
+            ensure!(entry.sha256 == x.sha256, "{}: the run read a different file than this checkout holds", x.name);
+            let table = read_table_entry(repo, &entry, None)?;
+            let decisions = SetDecisions::read(&path.join(format!("decisions/{}.tdec", x.name)))?;
+            ensure!(decisions.digest() == x.decisions_sha256, "{}: the stored decisions don't match run.json", x.name);
+            let stage1 = match flagger {
+                Some(f) => Some(SetDecisions::read(
+                    &path.join(format!("stages/{}/decisions/{}.tdec", f.subject.name, x.name)),
+                )?),
+                None => None,
+            };
+            done.push(Done { entry, table, decisions, stage1, breakdown: None });
+        }
+        let stage1_stored = match flagger {
+            Some(f) => read_score(&path.join(format!("stages/{}/score.json", f.subject.name)))?.stored,
+            None => vec![],
+        };
+        let parts = PriorParts {
+            done,
+            stored: score.stored.clone(),
+            stage1_stored,
+            breakdown: score.pipeline.as_ref().and_then(|p| p.breakdown.clone()),
+        };
+        Ok(Prior { dir, record, parts })
+    }
 }
 
 /// a run that failed before it finished leaves no folder - unless it spent a look, whose folder stays as the ledger's
@@ -573,6 +706,8 @@ fn score_done(
     done: &[Done],
     components: Option<(SubjectRef, SubjectRef)>,
     stage1: bool,
+    stored: &[themis_score::BudgetedAggregates],
+    prior_breakdown: Option<&CascadeBreakdown>,
 ) -> Result<Score> {
     let sets: Vec<SetInput<'_>> = done
         .iter()
@@ -586,7 +721,7 @@ fn score_done(
         .collect();
     let mut breakdown: Option<CascadeBreakdown> = None;
     if !stage1 {
-        for b in done.iter().filter_map(|d| d.breakdown.as_ref()) {
+        for b in done.iter().filter_map(|d| d.breakdown.as_ref()).chain(prior_breakdown) {
             breakdown = Some(match breakdown {
                 None => b.clone(),
                 Some(mut acc) => {
@@ -615,7 +750,7 @@ fn score_done(
         policy: Policy::default(),
         declared: l.subject.declared.clone(),
         sets,
-        stored: vec![],
+        stored: stored.to_vec(),
         pipeline: breakdown,
         components: components.map(|(flagger, decider)| Components { flagger, decider }),
     };
