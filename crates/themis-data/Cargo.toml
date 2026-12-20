@@ -1,6 +1,6 @@
 [package]
 name = "themis-data"
-description = "evaluation sets - parquet loading, the set manifest, verification and the WCP loader"
+description = "evaluation sets - the wire-1 set files, their manifest and checks, and the conversion from v10"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -23,3 +23,4 @@ arrow-array.workspace = true
 arrow-schema.workspace = true
 arrow-buffer.workspace = true
 chrono.workspace = true
+bytes = "1.12.2"

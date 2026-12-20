@@ -1,0 +1,581 @@
+# a Themis set manifest - written by themis-data, never by hand. its sha256 is pinned in the crate (PINNED)
+#
+# every set file is wire-1 - parquet compressed with zstd, its columns exactly these and in this order
+#   id            utf8, not null - the row's stable id
+#   method        utf8 - an upper-case RFC 9110 token
+#   target        binary - origin form, exactly one leading / or *, bytes 0x21-0x7e only, no #
+#   headers       list<struct<name: binary, value: binary>> - the header block in send order, case kept
+#   body          binary - empty when there is none
+#   host_field    bool - the row carries its own Host, the value under test, so the sender adds none
+#   label         int8 - 0 benign, 1 attack
+#   body_encoded  bool - a Content-Encoding header is stored
+#   long_target   bool - the target is over 8,190 bytes
+#   then the set's grouping columns, utf8 or int32 - never sent
+# with footer key-value metadata themis.format = wire-1, themis.set = <name>, themis.data_version = <version>
+#
+# the header block never holds Content-Length or Transfer-Encoding - the sender writes Content-Length from the body,
+# and Host unless host_field is set. a row with a control byte in a header value cannot be sent and is not stored
+#
+# per set - file is relative to the Themis checkout, labels = [benign, attack], columns are the grouping columns
+# (method there is read from the wire column), class is open, budgeted (only through a logged look, aggregates only,
+# at most max_looks) or sealed (not built), in_score says whether the one score reads the set
+
+version = "data-1"
+format = "wire-1"
+about = "Themis's first data version - the v10 export converted by themis-data. Framing headers are dropped and the sender owns Host and Content-Length, gate rows and placed-twin natives are sent inside one fixed browser header set, a leading double slash is collapsed, placed rows keep their carrier's header order and name spelling and a JSON carrier's own bytes where the placement allows (docs/data1-integrity.md), and crawl3-check's repeats are keyed per site"
+
+[source]
+name = "v10"
+manifest_sha256 = "776659f440675422d8e0416c3bf31e71a7eccae233f0adf96d3d246b2dcefe6c"
+about = "the v10 benchmark export (waf-ml-engine scripts/bench_release.py export, 2026-11-29) - every file checked against its manifest.json"
+
+[wrap]
+applies_to = ["gate", "placed-twin native"]
+about = "the desktop Chrome most placed-twin carriers come from - its User-Agent, Accept-Language and Accept-Encoding as those carriers send them, and its navigation Accept - added where a row lacks the name, case ignored, before the row's own headers, the same bytes for every row and both labels"
+headers = [["User-Agent", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/154.0.0.0 Safari/537.36"], ["Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7"], ["Accept-Language", "en-US"], ["Accept-Encoding", "gzip, deflate, br, zstd"]]
+
+[[sets]]
+name = "crawl3-check"
+about = "benign requests from 446 sites no model was calibrated on - the held-back quarter of the third crawl, frozen 2026-11-29 before any model read it. distinct keys each (site, identical request), so F counts a repeat once per site. third_party and host_hash (salted) come from the frozen source"
+file = "data/data-1/crawl3-check.parquet"
+sha256 = "d52fb138ed6781d2fe2349693b76b755f9453ffd3130ac0f92b3d3a0fc34156c"
+rows = 124984
+labels = [124984, 0]
+class = "budgeted"
+max_looks = 16
+in_score = true
+external = false
+built = true
+built_by = "themis-data convert"
+columns = ["site", "distinct", "third_party", "host_hash"]
+ids_sha256 = "637a73e234aca05dc07927d69f66ff8861a261b08a2a028a6073a90a5ec0e370"
+requests_sha256 = "8dfdbe8120fa1d2d29bee09487d55cc99d94b4c0813d3125acd34fb99ca2e3c0"
+
+[sets.conversion]
+source_file = "crawl3-check.parquet"
+source_sha256 = "3460b3de3fcb4b8aa208519e66975cfa36c95df2580be8bbcdfe72d3daebb3c9"
+rows_in = 124984
+framing_rows = 17460
+content_length_dropped = 17460
+transfer_encoding_dropped = 0
+host_field = 0
+double_slash = 0
+wrapped = 0
+wrap_headers_added = 0
+unsendable = 0
+body_encoded = 15
+long_target = 29
+distinct = 119652
+third_party = 76515
+frozen_sha256 = "39816e3af509b52f41a3662b63e9de48a8b92bcf98b824c52db56e5dc9b7cb4c"
+host_salt = "themis/data-1/crawl3-check/host"
+
+[[sets]]
+name = "gate"
+about = "the gate pack - benign and attack fields, each the request a client sends carrying that one value - every row sent inside the wrap header set. a field-level diagnostic beside the score"
+file = "data/data-1/gate.parquet"
+sha256 = "11cfdf066c01a3241976b933dbcf198ad5ce9f314789c765311c480e22f73c0f"
+rows = 10538
+labels = [8760, 1778]
+class = "open"
+in_score = false
+external = false
+built = true
+built_by = "themis-data convert"
+columns = ["pack", "group", "location", "mode"]
+ids_sha256 = "c9eea61b5a07387cad10540b65e6d7283f26d2b7c717124092bfabbda794bb00"
+requests_sha256 = "32ae126c1551a0ce21575612c521773d1193a8ce9713a856b8ad7f583fa95892"
+
+[sets.conversion]
+source_file = "gate.parquet"
+source_sha256 = "5d168c73c519cd13e20e480d7ef55069770956ceaa4462c92d5a900adfb353c9"
+rows_in = 10538
+framing_rows = 0
+content_length_dropped = 0
+transfer_encoding_dropped = 0
+host_field = 12
+double_slash = 0
+wrapped = 10538
+wrap_headers_added = 41949
+unsendable = 0
+body_encoded = 0
+long_target = 0
+
+[[sets.conversion.source_shortcuts]]
+feature = "header-name"
+key = "referer"
+attack_rows = 0
+benign_rows = 200
+why = "factor"
+
+[[sets.conversion.source_shortcuts]]
+feature = "header-name"
+key = "user-agent"
+attack_rows = 0
+benign_rows = 160
+why = "factor"
+
+[[sets.excluded]]
+label = "attack"
+family = "crlf_injection"
+location = "header"
+mode = "append"
+rows = 7
+reason = "a header value holds a control byte, so no client can send the request - absent from v10's file, counted in its manifest"
+
+[[sets.excluded]]
+label = "attack"
+family = "crlf_injection"
+location = "header"
+mode = "replace"
+rows = 2
+reason = "a header value holds a control byte, so no client can send the request - absent from v10's file, counted in its manifest"
+
+[[sets.excluded]]
+label = "attack"
+family = "ssrf"
+location = "header"
+mode = "append"
+rows = 7
+reason = "a header value holds a control byte, so no client can send the request - absent from v10's file, counted in its manifest"
+
+[[sets.shortcuts]]
+feature = "header-name"
+key = "referer"
+attack_rows = 0
+benign_rows = 200
+why = "factor"
+
+[[sets]]
+name = "placed-eval"
+about = "WCP diagnosis-half attack payloads placed into diagnosis-half WCP browsing requests at seven locations, with each payload's own WCP request (native) and each carrier alone"
+file = "data/data-1/placed-eval.parquet"
+sha256 = "066bf39f533dc49dadaed21ae21a5696c47c26204bcd8e45e99cce052e8e2b40"
+rows = 23894
+labels = [1000, 22894]
+class = "open"
+in_score = true
+external = false
+built = true
+built_by = "themis-data convert"
+columns = ["role", "attack_class", "payload_id", "location", "carrier_id"]
+ids_sha256 = "98c23e38681847aae3d8ad0d2617bf614f805674d1cf41f5e81fdfcb3eb74fef"
+requests_sha256 = "e7339c17fbb101303cd7a032caa573405fdfde7e5288282c03f5fadfef2d40b6"
+
+[sets.conversion]
+source_file = "placed-eval.parquet"
+source_sha256 = "e67ddb39e26e17d71b7a3987eaff197717e31e18900d4606471ae74f1f41e65a"
+rows_in = 23894
+framing_rows = 10151
+content_length_dropped = 10151
+transfer_encoding_dropped = 0
+host_field = 0
+double_slash = 0
+wrapped = 0
+wrap_headers_added = 0
+unsendable = 0
+body_encoded = 30
+long_target = 0
+rebuilt = 4297
+
+[[sets.conversion.source_shortcuts]]
+feature = "header-name"
+key = "x-probe-data"
+attack_rows = 2661
+benign_rows = 0
+why = "factor"
+
+[[sets.conversion.source_shortcuts]]
+feature = "header-absent"
+key = "accept-language"
+attack_rows = 3224
+benign_rows = 15
+why = "factor"
+
+[[sets.conversion.source_shortcuts]]
+feature = "header-absent"
+key = "sec-fetch-dest"
+attack_rows = 3182
+benign_rows = 13
+why = "factor"
+
+[[sets.conversion.source_shortcuts]]
+feature = "header-absent"
+key = "sec-fetch-mode"
+attack_rows = 3182
+benign_rows = 13
+why = "factor"
+
+[[sets.conversion.source_shortcuts]]
+feature = "header-absent"
+key = "sec-fetch-site"
+attack_rows = 3182
+benign_rows = 13
+why = "factor"
+
+[[sets.conversion.source_shortcuts]]
+feature = "header-value"
+key = "accept-encoding=gzip, deflate, zstd"
+attack_rows = 2931
+benign_rows = 0
+why = "factor"
+
+[[sets.conversion.source_shortcuts]]
+feature = "header-value"
+key = "connection=close"
+attack_rows = 2931
+benign_rows = 0
+why = "factor"
+
+[[sets.conversion.source_shortcuts]]
+feature = "header-value"
+key = "content-type=application/x-www-form-urlencoded"
+attack_rows = 3166
+benign_rows = 18
+why = "factor"
+
+[[sets.conversion.source_shortcuts]]
+feature = "user-agent"
+key = "sha256:5f6b97ebbd2d len 80"
+attack_rows = 2931
+benign_rows = 0
+why = "factor"
+
+[[sets.shortcuts]]
+feature = "header-name"
+key = "x-probe-data"
+attack_rows = 2661
+benign_rows = 0
+why = "factor"
+
+[[sets.shortcuts]]
+feature = "header-absent"
+key = "accept-language"
+attack_rows = 3224
+benign_rows = 15
+why = "factor"
+
+[[sets.shortcuts]]
+feature = "header-absent"
+key = "sec-fetch-dest"
+attack_rows = 3182
+benign_rows = 13
+why = "factor"
+
+[[sets.shortcuts]]
+feature = "header-absent"
+key = "sec-fetch-mode"
+attack_rows = 3182
+benign_rows = 13
+why = "factor"
+
+[[sets.shortcuts]]
+feature = "header-absent"
+key = "sec-fetch-site"
+attack_rows = 3182
+benign_rows = 13
+why = "factor"
+
+[[sets.shortcuts]]
+feature = "header-value"
+key = "accept-encoding=gzip, deflate, zstd"
+attack_rows = 2931
+benign_rows = 0
+why = "factor"
+
+[[sets.shortcuts]]
+feature = "header-value"
+key = "connection=close"
+attack_rows = 2931
+benign_rows = 0
+why = "factor"
+
+[[sets.shortcuts]]
+feature = "header-value"
+key = "content-type=application/x-www-form-urlencoded"
+attack_rows = 3166
+benign_rows = 18
+why = "factor"
+
+[[sets.shortcuts]]
+feature = "user-agent"
+key = "sha256:5f6b97ebbd2d len 80"
+attack_rows = 2931
+benign_rows = 0
+why = "factor"
+
+[[sets]]
+name = "placed-twin"
+about = "the same build from our own data - test-split attack fields placed into our own crawl requests, the fitting twin. natives are sent inside the wrap header set"
+file = "data/data-1/placed-twin.parquet"
+sha256 = "5bcde8455344d950bd473d36b6763b37509bd4de7bbda24243d618c6c527f869"
+rows = 28729
+labels = [1000, 27729]
+class = "open"
+in_score = false
+external = false
+built = true
+built_by = "themis-data convert"
+columns = ["role", "attack_class", "payload_id", "location", "carrier_id"]
+ids_sha256 = "a92456f735e4c9d296a0ff21d42fa4dc89b94a57239fd2b841fdc30a2bfdebd8"
+requests_sha256 = "3d1c4bed1ae2acaf778fa5f1f9504a74547edee32c56639d6c62bab784855734"
+
+[sets.conversion]
+source_file = "placed-twin.parquet"
+source_sha256 = "e4482b9026caa0c68745e77168984eaa4f1a5c05bf3b8ed44219141d1ab67ba4"
+rows_in = 28729
+framing_rows = 9382
+content_length_dropped = 9382
+transfer_encoding_dropped = 0
+host_field = 5
+double_slash = 1
+wrapped = 3494
+wrap_headers_added = 13938
+unsendable = 0
+body_encoded = 28
+long_target = 22
+rebuilt = 10476
+
+[[sets.conversion.source_shortcuts]]
+feature = "method"
+key = "DELETE"
+attack_rows = 93
+benign_rows = 0
+why = "factor"
+
+[[sets.conversion.source_shortcuts]]
+feature = "method"
+key = "GET"
+attack_rows = 16564
+benign_rows = 871
+why = "difference"
+
+[[sets.conversion.source_shortcuts]]
+feature = "method"
+key = "PATCH"
+attack_rows = 203
+benign_rows = 0
+why = "factor"
+
+[[sets.conversion.source_shortcuts]]
+feature = "method"
+key = "POST"
+attack_rows = 10507
+benign_rows = 127
+why = "difference"
+
+[[sets.conversion.source_shortcuts]]
+feature = "method"
+key = "PUT"
+attack_rows = 329
+benign_rows = 0
+why = "factor"
+
+[[sets.conversion.source_shortcuts]]
+feature = "has-body"
+key = "false"
+attack_rows = 17478
+benign_rows = 903
+why = "difference"
+
+[[sets.conversion.source_shortcuts]]
+feature = "has-body"
+key = "true"
+attack_rows = 10251
+benign_rows = 97
+why = "difference"
+
+[[sets.conversion.source_shortcuts]]
+feature = "header-name"
+key = "content-length"
+attack_rows = 9255
+benign_rows = 127
+why = "difference"
+
+[[sets.conversion.source_shortcuts]]
+feature = "header-name"
+key = "content-type"
+attack_rows = 10512
+benign_rows = 112
+why = "difference"
+
+[[sets.conversion.source_shortcuts]]
+feature = "header-name"
+key = "x-probe-data"
+attack_rows = 3388
+benign_rows = 0
+why = "factor"
+
+[[sets.conversion.source_shortcuts]]
+feature = "header-absent"
+key = "accept"
+attack_rows = 3490
+benign_rows = 0
+why = "factor"
+
+[[sets.conversion.source_shortcuts]]
+feature = "header-absent"
+key = "accept-encoding"
+attack_rows = 3494
+benign_rows = 0
+why = "factor"
+
+[[sets.conversion.source_shortcuts]]
+feature = "header-absent"
+key = "accept-language"
+attack_rows = 3483
+benign_rows = 0
+why = "factor"
+
+[[sets.conversion.source_shortcuts]]
+feature = "header-absent"
+key = "sec-fetch-dest"
+attack_rows = 3634
+benign_rows = 6
+why = "factor"
+
+[[sets.conversion.source_shortcuts]]
+feature = "header-absent"
+key = "sec-fetch-mode"
+attack_rows = 3634
+benign_rows = 6
+why = "factor"
+
+[[sets.conversion.source_shortcuts]]
+feature = "header-absent"
+key = "sec-fetch-site"
+attack_rows = 3632
+benign_rows = 6
+why = "factor"
+
+[[sets.conversion.source_shortcuts]]
+feature = "header-absent"
+key = "user-agent"
+attack_rows = 3471
+benign_rows = 0
+why = "factor"
+
+[[sets.conversion.source_shortcuts]]
+feature = "header-value"
+key = "content-type=application/x-www-form-urlencoded"
+attack_rows = 5138
+benign_rows = 8
+why = "factor"
+
+[[sets.shortcuts]]
+feature = "method"
+key = "DELETE"
+attack_rows = 93
+benign_rows = 0
+why = "factor"
+
+[[sets.shortcuts]]
+feature = "method"
+key = "GET"
+attack_rows = 16564
+benign_rows = 871
+why = "difference"
+
+[[sets.shortcuts]]
+feature = "method"
+key = "PATCH"
+attack_rows = 203
+benign_rows = 0
+why = "factor"
+
+[[sets.shortcuts]]
+feature = "method"
+key = "POST"
+attack_rows = 10507
+benign_rows = 127
+why = "difference"
+
+[[sets.shortcuts]]
+feature = "method"
+key = "PUT"
+attack_rows = 329
+benign_rows = 0
+why = "factor"
+
+[[sets.shortcuts]]
+feature = "has-body"
+key = "false"
+attack_rows = 17478
+benign_rows = 903
+why = "difference"
+
+[[sets.shortcuts]]
+feature = "has-body"
+key = "true"
+attack_rows = 10251
+benign_rows = 97
+why = "difference"
+
+[[sets.shortcuts]]
+feature = "header-name"
+key = "content-type"
+attack_rows = 10512
+benign_rows = 112
+why = "difference"
+
+[[sets.shortcuts]]
+feature = "header-name"
+key = "x-probe-data"
+attack_rows = 3388
+benign_rows = 0
+why = "factor"
+
+[[sets.shortcuts]]
+feature = "header-absent"
+key = "sec-fetch-dest"
+attack_rows = 3634
+benign_rows = 6
+why = "factor"
+
+[[sets.shortcuts]]
+feature = "header-absent"
+key = "sec-fetch-mode"
+attack_rows = 3634
+benign_rows = 6
+why = "factor"
+
+[[sets.shortcuts]]
+feature = "header-absent"
+key = "sec-fetch-site"
+attack_rows = 3632
+benign_rows = 6
+why = "factor"
+
+[[sets.shortcuts]]
+feature = "header-value"
+key = "content-type=application/x-www-form-urlencoded"
+attack_rows = 5138
+benign_rows = 8
+why = "factor"
+
+[[sets]]
+name = "wcp-diag"
+about = "the WCP's answerable diagnosis-half requests as its own pinned client sends them, keyed wcp:<test_name>:<test_id> - imported by tools/wcp-import from open-appsec's waf-comparison-project and never committed"
+file = "data/wcp/wcp-diag.parquet"
+sha256 = ""
+rows = 541434
+labels = [504470, 36964]
+class = "open"
+in_score = false
+external = true
+built = false
+built_by = "tools/wcp-import"
+columns = ["test_name", "test_id", "kind", "site", "session", "category", "attack_class", "payload_key", "method"]
+
+[[sets]]
+name = "wcp-heldout"
+about = "the WCP's held-out half - sealed, a milestone look only, and not built"
+file = "data/wcp/wcp-heldout.parquet"
+sha256 = ""
+rows = 0
+labels = [0, 0]
+class = "sealed"
+in_score = false
+external = true
+built = false
+columns = ["test_name", "test_id", "kind", "site", "session", "category", "attack_class", "payload_key", "method"]

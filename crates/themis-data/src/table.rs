@@ -8,14 +8,23 @@ use arrow_array::{Array, ArrayRef, RecordBatch};
 use arrow_schema::DataType;
 use parquet::arrow::ProjectionMask;
 use parquet::arrow::arrow_reader::ParquetRecordBatchReaderBuilder;
+use parquet::file::reader::ChunkReader;
 use themis_core::{Column, Ids, Label, SetTable};
 
 /// reads a set's ids, labels and the named grouping columns from any parquet file that has them - a data-1 set file,
 /// or a v10 file for the parity tests. Every grouping column comes back as text, integers in decimal
 pub fn read_table(path: &Path, name: &str, columns: &[&str]) -> Result<SetTable> {
     let file = File::open(path).with_context(|| format!("opening {}", path.display()))?;
-    let builder =
-        ParquetRecordBatchReaderBuilder::try_new(file).with_context(|| format!("reading {}", path.display()))?;
+    read_table_from(file, &path.display().to_string(), name, columns)
+}
+
+pub(crate) fn read_table_from<R: ChunkReader + 'static>(
+    reader: R,
+    origin: &str,
+    name: &str,
+    columns: &[&str],
+) -> Result<SetTable> {
+    let builder = ParquetRecordBatchReaderBuilder::try_new(reader).with_context(|| format!("reading {origin}"))?;
     let schema = builder.parquet_schema().clone();
     let mut wanted: Vec<&str> = vec!["id", "label"];
     wanted.extend(columns.iter().copied());
@@ -24,46 +33,61 @@ pub fn read_table(path: &Path, name: &str, columns: &[&str]) -> Result<SetTable>
         let at = (0..schema.num_columns()).find(|&i| schema.column(i).path().string() == *w);
         match at {
             Some(i) => leaves.push(i),
-            None => bail!("{} has no {w:?} column", path.display()),
+            None => bail!("{origin} has no {w:?} column"),
         }
     }
     let mask = ProjectionMask::leaves(&schema, leaves);
     let reader = builder.with_projection(mask).with_batch_size(65_536).build()?;
-    let mut ids: Vec<String> = Vec::new();
+    let mut ids = Ids::new();
     let mut labels: Vec<Label> = Vec::new();
     let mut cells: Vec<Vec<Option<String>>> = vec![Vec::new(); columns.len()];
     for batch in reader {
         let batch: RecordBatch = batch?;
         let id = column(&batch, "id")?;
-        for v in texts(&id).with_context(|| format!("{}: id", path.display()))? {
+        for v in texts(&id).with_context(|| format!("{origin}: id"))? {
             match v {
-                Some(v) => ids.push(v),
-                None => bail!("{}: row {} has no id", path.display(), ids.len()),
+                Some(v) => ids.push(&v),
+                None => bail!("{origin}: row {} has no id", ids.len()),
             }
         }
         let label = column(&batch, "label")?;
-        for v in texts(&label).with_context(|| format!("{}: label", path.display()))? {
-            let l: Label = match v.as_deref() {
-                Some("0") => themis_core::BENIGN,
-                Some("1") => themis_core::ATTACK,
-                other => bail!("{}: row {} has label {other:?}", path.display(), labels.len()),
-            };
-            labels.push(l);
-        }
+        read_labels(&label, &mut labels).with_context(|| format!("{origin}: label"))?;
         for (k, c) in columns.iter().enumerate() {
             let a = column(&batch, c)?;
-            cells[k].extend(texts(&a).with_context(|| format!("{}: {c}", path.display()))?);
+            cells[k].extend(texts(&a).with_context(|| format!("{origin}: {c}"))?);
         }
     }
     let columns = columns.iter().zip(cells).map(|(c, v)| Column::from_values(*c, v)).collect();
-    Ok(SetTable { name: name.to_string(), ids: ids.iter().map(String::as_str).collect::<Ids>(), labels, columns })
+    Ok(SetTable { name: name.to_string(), ids, labels, columns })
+}
+
+fn read_labels(a: &ArrayRef, out: &mut Vec<Label>) -> Result<()> {
+    if let DataType::Int8 = a.data_type() {
+        for (i, v) in a.as_primitive::<Int8Type>().iter().enumerate() {
+            match v {
+                Some(0) => out.push(themis_core::BENIGN),
+                Some(1) => out.push(themis_core::ATTACK),
+                other => bail!("row {} has label {other:?}", out.len() + i),
+            }
+        }
+        return Ok(());
+    }
+    for v in texts(a)? {
+        let l: Label = match v.as_deref() {
+            Some("0") => themis_core::BENIGN,
+            Some("1") => themis_core::ATTACK,
+            other => bail!("row {} has label {other:?}", out.len()),
+        };
+        out.push(l);
+    }
+    Ok(())
 }
 
 fn column(batch: &RecordBatch, name: &str) -> Result<ArrayRef> {
     batch.column_by_name(name).cloned().with_context(|| format!("no {name:?} column in the batch"))
 }
 
-fn texts(a: &ArrayRef) -> Result<Vec<Option<String>>> {
+pub(crate) fn texts(a: &ArrayRef) -> Result<Vec<Option<String>>> {
     fn ints<T: arrow_array::ArrowPrimitiveType>(a: &ArrayRef) -> Vec<Option<String>>
     where
         T::Native: std::fmt::Display,
@@ -128,6 +152,23 @@ mod tests {
         assert_eq!(t.column("site").unwrap().get(1), None);
         assert_eq!(t.column("payload_id").unwrap().get(2), Some("7"));
         assert!(read_table(&path, "s", &["nope"]).is_err());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn refuses_a_label_outside_zero_and_one() {
+        let dir = std::env::temp_dir().join(format!("themis-table-label-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("t.parquet");
+        let batch = RecordBatch::try_from_iter(vec![
+            ("id", Arc::new(StringArray::from(vec!["s:0", "s:1"])) as ArrayRef),
+            ("label", Arc::new(Int8Array::from(vec![0, 2])) as ArrayRef),
+        ])
+        .unwrap();
+        let mut w = ArrowWriter::try_new(File::create(&path).unwrap(), batch.schema(), None).unwrap();
+        w.write(&batch).unwrap();
+        w.close().unwrap();
+        assert!(read_table(&path, "s", &[]).is_err());
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }
