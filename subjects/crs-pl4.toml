@@ -12,7 +12,9 @@ description = "OWASP CRS 4.29 on Coraza 3.8 at blocking paranoia level 4, inboun
 [http]
 url = "http://127.0.0.1:9004"
 mode = "verdict"
-host = ""
+# almost no row carries its own Host - sent to a loopback address it would be numeric, which CRS rule 920350 scores
+# on every request at PL1 (3 of the 5 points that block) - a real site is reached by name
+host = "localhost"
 health = "/"
 
 [http.block]
