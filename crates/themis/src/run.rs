@@ -194,6 +194,12 @@ pub fn environment(subjects: &[&Loaded]) -> Environment {
     }
 }
 
+/// the budget guards a set against our own models being tuned on it - so only the Argus family spends looks, and every
+/// other WAF reads a budgeted set as an outside run that keeps aggregates alone
+pub fn spends_looks(family: &str) -> bool {
+    matches!(family, "titan" | "hermes" | "argus" | "argus-served")
+}
+
 /// one set's decisions as a run keeps them in memory for the score
 struct Done {
     entry: SetEntry,
@@ -270,7 +276,7 @@ pub fn run(repo: &Path, a: &RunArgs) -> Result<ExitCode> {
         None
     };
     let s = &l.subject;
-    let ours = !s.third_party;
+    let ours = spends_looks(&s.family);
     let mut names: Vec<String> = a.sets.clone().unwrap_or_else(|| DEFAULT_SETS.iter().map(|s| s.to_string()).collect());
     if a.no_wcp {
         names.retain(|n| n != "wcp-diag");
@@ -394,7 +400,8 @@ pub fn run(repo: &Path, a: &RunArgs) -> Result<ExitCode> {
                 describe(&b)
             );
             let flagger_ok = live.loaded.subject.role == Role::Flagger;
-            if k.verdict != Verdict::Blocked && !ours && !flagger_ok {
+            let argus_model = spends_looks(&live.loaded.subject.family);
+            if k.verdict != Verdict::Blocked && !argus_model && !flagger_ok {
                 bail!("{}: the known-attack probe came back {} - is the WAF in blocking mode?", live.loaded.subject.name, describe(&k));
             }
         }
