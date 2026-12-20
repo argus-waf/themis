@@ -1,5 +1,6 @@
 //! themis - the Argus benchmark's command line
 
+mod compose;
 mod repo;
 mod run;
 mod speed;

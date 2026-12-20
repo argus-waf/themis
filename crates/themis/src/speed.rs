@@ -49,7 +49,7 @@ pub struct SpeedArgs {
     pub run: Option<PathBuf>,
 }
 
-fn newest_run(repo: &Path, waf: &str) -> Result<PathBuf> {
+pub(crate) fn newest_run(repo: &Path, waf: &str) -> Result<PathBuf> {
     let base = repo.join("results").join(waf);
     let mut runs: Vec<(String, PathBuf)> = Vec::new();
     for e in std::fs::read_dir(&base)

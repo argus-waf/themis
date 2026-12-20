@@ -70,6 +70,15 @@ pub struct RunArgs {
     /// add the sets to this existing run folder of the same subject and version, then re-score the whole folder
     #[arg(long)]
     pub into: Option<std::path::PathBuf>,
+    /// send nothing - compose the pipeline from its flagger's and decider's finished runs on the same sets
+    #[arg(long)]
+    pub composed: bool,
+    /// with --composed - the flagger's run folder, its newest by default
+    #[arg(long)]
+    pub flagger_run: Option<std::path::PathBuf>,
+    /// with --composed - the decider's run folder, its newest by default
+    #[arg(long)]
+    pub decider_run: Option<std::path::PathBuf>,
 }
 
 struct Live {
@@ -164,7 +173,7 @@ fn env_of(l: &Loaded) -> SubjectEnv {
     }
 }
 
-fn record_of(repo: &Path, l: &Loaded, url: Option<&str>) -> SubjectRecord {
+pub(crate) fn record_of(repo: &Path, l: &Loaded, url: Option<&str>) -> SubjectRecord {
     SubjectRecord {
         name: l.subject.name.clone(),
         version: l.subject.version.clone(),
@@ -175,7 +184,7 @@ fn record_of(repo: &Path, l: &Loaded, url: Option<&str>) -> SubjectRecord {
     }
 }
 
-fn subject_ref(l: &Loaded) -> SubjectRef {
+pub(crate) fn subject_ref(l: &Loaded) -> SubjectRef {
     SubjectRef {
         name: l.subject.name.clone(),
         version: l.subject.version.clone(),
@@ -204,12 +213,12 @@ pub fn spends_looks(family: &str) -> bool {
 }
 
 /// one set's decisions as a run keeps them in memory for the score
-struct Done {
-    entry: SetEntry,
-    table: SetTable,
-    decisions: SetDecisions,
-    stage1: Option<SetDecisions>,
-    breakdown: Option<CascadeBreakdown>,
+pub(crate) struct Done {
+    pub(crate) entry: SetEntry,
+    pub(crate) table: SetTable,
+    pub(crate) decisions: SetDecisions,
+    pub(crate) stage1: Option<SetDecisions>,
+    pub(crate) breakdown: Option<CascadeBreakdown>,
 }
 
 impl Done {
@@ -241,26 +250,24 @@ fn progress(label: String, total: usize) -> (Arc<AtomicUsize>, tokio::task::Join
 
 /// a stage's declared answers read as the blocks they are before the stages combine - so titan's 414 is a block
 /// inside argus even though argus declares nothing
-fn resolve(o: Outcome, d: &Declared) -> Outcome {
+pub(crate) fn resolve(o: Outcome, d: &Declared) -> Outcome {
     if o.verdict != Verdict::Blocked && d.is_block(&o) { Outcome { verdict: Verdict::Blocked, ..o } } else { o }
 }
 
-fn write_tdec(d: &SetDecisions, path: &Path) -> Result<()> {
+pub(crate) fn write_tdec(d: &SetDecisions, path: &Path) -> Result<()> {
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir)?;
     }
     d.write(path).with_context(|| format!("writing {}", path.display()))
 }
 
-fn decisions_of(set: &str, sha: &str, table: &SetTable, outcomes: &[Outcome]) -> SetDecisions {
+pub(crate) fn decisions_of(set: &str, sha: &str, table: &SetTable, outcomes: &[Outcome]) -> SetDecisions {
     SetDecisions::from_outcomes(set, &table.ids.digest(), outcomes, Keep { latency: true, score: false })
         .with_set_sha256(sha)
 }
 
-pub fn run(repo: &Path, a: &RunArgs) -> Result<ExitCode> {
-    let m = repo::manifest(repo)?;
-    let l = themis_subjects::find(repo, &a.target.waf)?;
-    let mut l = l;
+/// a pipeline's two stages, with --flagger and --decider swapped in - a swap renames the pipeline's version
+pub(crate) fn stages_of(repo: &Path, a: &RunArgs, l: &mut Loaded) -> Result<Option<(Loaded, Loaded)>> {
     ensure!(l.subject.kind != Kind::Decisions, "{} is scored from a decisions file, not run", l.subject.name);
     let live_pipeline = l.subject.kind == Kind::Compose;
     ensure!(
@@ -268,7 +275,7 @@ pub fn run(repo: &Path, a: &RunArgs) -> Result<ExitCode> {
         "--flagger and --decider swap a pipeline's stages - {} is not a pipeline",
         l.subject.name
     );
-    let stages = if live_pipeline {
+    Ok(if live_pipeline {
         let c = l.subject.compose.clone().expect("checked");
         ensure!(c.combine.is_empty() || c.combine == "and", "{}: only combine = \"and\" runs live", l.subject.name);
         let f = themis_subjects::find(repo, a.flagger.as_deref().unwrap_or(&c.flagger))?;
@@ -289,7 +296,18 @@ pub fn run(repo: &Path, a: &RunArgs) -> Result<ExitCode> {
         Some((f, d))
     } else {
         None
-    };
+    })
+}
+
+pub fn run(repo: &Path, a: &RunArgs) -> Result<ExitCode> {
+    let m = repo::manifest(repo)?;
+    let l = themis_subjects::find(repo, &a.target.waf)?;
+    let mut l = l;
+    if a.composed {
+        return crate::compose::composed(repo, a, l);
+    }
+    let live_pipeline = l.subject.kind == Kind::Compose;
+    let stages = stages_of(repo, a, &mut l)?;
     let s = &l.subject;
     let ours = spends_looks(&s.family);
     let mut names: Vec<String> = a.sets.clone().unwrap_or_else(|| DEFAULT_SETS.iter().map(|s| s.to_string()).collect());
@@ -422,30 +440,62 @@ pub fn run(repo: &Path, a: &RunArgs) -> Result<ExitCode> {
             }
         };
         let mut probe_rec = serde_json::Map::new();
-        for live in [&single, &flagger, &decider].into_iter().flatten() {
-            let b = live.client.send(&probe_set.benign.as_ref()).await?;
-            let k = live.client.send(&probe_set.blocked.as_ref()).await?;
-            println!(
-                "probes on {}: benign {} - known attack {}",
-                live.loaded.subject.name,
-                describe(&b),
-                describe(&k)
-            );
-            probe_rec.insert(
-                live.loaded.subject.name.clone(),
-                serde_json::json!({"benign_id": probe_ids[0], "benign": describe(&b), "attack_id": probe_ids[1], "attack": describe(&k)}),
-            );
-            ensure!(
-                b.verdict == Verdict::Allowed,
-                "{}: the benign probe came back {} - fix the WAF or its manifest before a run",
-                live.loaded.subject.name,
-                describe(&b)
-            );
-            let flagger_ok = live.loaded.subject.role == Role::Flagger;
-            let argus_model = spends_looks(&live.loaded.subject.family);
-            if k.verdict != Verdict::Blocked && !argus_model && !flagger_ok {
-                bail!("{}: the known-attack probe came back {} - is the WAF in blocking mode?", live.loaded.subject.name, describe(&k));
+        let (benign, attack) = match (&single, &flagger, &decider) {
+            (Some(live), _, _) => {
+                let b = live.client.send(&probe_set.benign.as_ref()).await?;
+                let k = live.client.send(&probe_set.blocked.as_ref()).await?;
+                (b, k)
             }
+            (_, Some(f), Some(d)) => {
+                let mut ends = Vec::new();
+                for (which, req) in [("benign", &probe_set.benign), ("attack", &probe_set.blocked)] {
+                    let fo = resolve(f.client.send(&req.as_ref()).await?, &f.loaded.subject.declared);
+                    let dout = match fo.verdict {
+                        Verdict::Blocked => Some(resolve(d.client.send(&req.as_ref()).await?, &d.loaded.subject.declared)),
+                        _ => None,
+                    };
+                    probe_rec.insert(
+                        format!("{which}_stages"),
+                        serde_json::json!({
+                            f.loaded.subject.name.clone(): describe(&fo),
+                            d.loaded.subject.name.clone(): dout.as_ref().map(describe),
+                        }),
+                    );
+                    ends.push(themis_replay::compose(&fo, dout.as_ref(), Combine::And));
+                }
+                (ends[0], ends[1])
+            }
+            _ => unreachable!(),
+        };
+        println!("probes on {}: benign {} - known attack {}", s.name, describe(&benign), describe(&attack));
+        probe_rec.insert("benign_id".into(), probe_ids[0].clone().into());
+        probe_rec.insert("benign".into(), describe(&benign).into());
+        probe_rec.insert("attack_id".into(), probe_ids[1].clone().into());
+        probe_rec.insert("attack".into(), describe(&attack).into());
+        let flagger_alone = stages.is_none() && s.role == Role::Flagger;
+        let (benign_ok, rule) = if flagger_alone {
+            (benign.is_answered(), "answered - a flagger may flag it")
+        } else {
+            (benign.verdict == Verdict::Allowed, "allowed")
+        };
+        ensure!(
+            benign_ok,
+            "{}: the benign probe came back {} and must come back {rule} - fix the WAF or its manifest before a run",
+            s.name,
+            describe(&benign)
+        );
+        if attack.verdict != Verdict::Blocked {
+            if !ours {
+                bail!("{}: the known-attack probe came back {} - is the WAF in blocking mode?", s.name, describe(&attack));
+            }
+            let note = format!(
+                "the known-attack probe ({}) came back {} - the Argus family is exempt from this check until a fixed \
+                 probe every reference blocks is chosen",
+                probe_ids[1],
+                describe(&attack)
+            );
+            println!("note: {note}");
+            record.notes.push(note);
         }
         let probe_json = serde_json::Value::Object(probe_rec);
         if prior.is_none() {
@@ -485,7 +535,11 @@ pub fn run(repo: &Path, a: &RunArgs) -> Result<ExitCode> {
             let rows: Vec<u32> = (0..table.rows() as u32).collect();
             println!("{}: sending {} requests", entry.name, rows.len());
             let (counter, ticker) = progress(entry.name.clone(), rows.len());
-            let opts = RunOptions { progress: Some(counter), breaker_probe: breaker.clone() };
+            let opts = RunOptions {
+                progress: Some(counter),
+                breaker_probe: breaker.clone(),
+                breaker_any_answer: stages.is_none() && s.role == Role::Flagger,
+            };
             let (decisions, stage1, breakdown, replay_json, stopped) = match (&single, &flagger, &decider) {
                 (Some(live), _, _) => {
                     let r = live.client.replay(requests.clone(), rows, opts).await;
@@ -700,7 +754,7 @@ fn abandon(repo: &Path, dir: &RunDir) {
     }
 }
 
-fn score_done(
+pub(crate) fn score_done(
     l: &Loaded,
     m: &Manifest,
     done: &[Done],
@@ -770,7 +824,7 @@ pub fn summary(record: &RunRecord, l: &Loaded, score: &Score) -> themis_report::
     }
 }
 
-fn write_outputs(
+pub(crate) fn write_outputs(
     repo: &Path,
     dir: &RunDir,
     record: &RunRecord,
@@ -781,7 +835,8 @@ fn write_outputs(
     let _ = repo;
     dir.write_json("run.json", record)?;
     dir.write_json("score.json", score)?;
-    let sum = summary(record, l, score);
+    let mut sum = summary(record, l, score);
+    sum.speed = crate::speed::speed_of(&dir.path);
     dir.write("scorecard.md", themis_report::scorecard_md(&sum).as_bytes())?;
     dir.write("report.md", themis_report::detailed_md(&sum).as_bytes())?;
     dir.write("report.html", themis_report::report_html(&sum).as_bytes())?;
