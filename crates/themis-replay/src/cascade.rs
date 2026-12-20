@@ -103,7 +103,7 @@ pub async fn pipeline(
         .replay(
             requests.clone(),
             rows.clone(),
-            RunOptions { breaker_any_answer: true, declared_reset: false, ..opts.clone() },
+            RunOptions { breaker_any_answer: true, declared: Default::default(), ..opts.clone() },
         )
         .await;
     let forwarded: Vec<usize> = (0..rows.len()).filter(|&j| forwards(&f.outcomes[j], combine)).collect();
@@ -180,7 +180,7 @@ pub const T_D: &str = "X-Themis-T-D-ns";
 
 /// themis-cascade - forwards each request's exact bytes to the flagger and on its block to the decider over kept-alive
 /// pools - and answers 403 when both block - 200 when the flagger allows - 200 with `X-Themis-Stage: d` when the
-/// decider allows - 502 with `X-Themis-Stage-Error: first|second` when a stage fails - and any other stage answer's
+/// decider allows - 502 with `X-Themis-Stage-Error: first|second|front` when a stage or the front's own reader fails - and any other stage answer's
 /// status with `X-Themis-Rejected-By: f|d`. every answer carries the stages' times in `X-Themis-T-F-ns` and
 /// `X-Themis-T-D-ns`
 pub async fn serve(listener: TcpListener, flagger: Stage, decider: Stage) {
@@ -206,8 +206,12 @@ async fn front(mut stream: TcpStream, pools: Arc<[Pool; 2]>) {
         let inc = match reader.next(&mut stream, false).await {
             Ok(Next::Request(inc)) => inc,
             Ok(Next::Bad) => {
+                // the front's own reader refused it, so neither stage judged it - a stage error, never a 400 that a
+                // declared status could read as a block
                 let _ = stream
-                    .write_all(b"HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+                    .write_all(
+                        b"HTTP/1.1 502 Bad Gateway\r\nX-Themis-Stage-Error: front\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+                    )
                     .await;
                 return;
             }

@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
-use themis_core::{Outcome, Request, RequestRef, Requests, SeededRng, Unanswered, Verdict};
+use themis_core::{Declared, Outcome, Request, RequestRef, Requests, SeededRng, Unanswered, Verdict};
 use tokio::sync::watch;
 
 use crate::classify::Classifier;
@@ -44,6 +44,8 @@ pub struct ReplayStats {
     pub resends: usize,
     pub repair_sent: usize,
     pub repair_recovered: usize,
+    /// rows the repair pass gave up on after a run of failures as long as the breaker's limit
+    pub repair_abandoned: usize,
     pub breaker_trips: usize,
     /// allowed rows whose bytes reached themis-origin changed - counted only when `check_origin_digest` is on
     pub origin_changed: usize,
@@ -116,10 +118,12 @@ pub struct RunOptions {
     pub progress: Option<Arc<AtomicUsize>>,
     /// the benign request the circuit breaker re-sends before it lets a run go on - without one the breaker is off
     pub breaker_probe: Option<Request>,
-    /// any answer to the breaker's probe shows the subject is up - for a flagger, which may flag a benign request
+    /// a flag on the breaker's probe shows the subject is up as well as a pass - for a flagger, which may flag a
+    /// benign request
     pub breaker_any_answer: bool,
-    /// the subject's manifest declares a reset a block - so a reset is its answer, never repaired or held against it
-    pub declared_reset: bool,
+    /// the answers the subject's manifest declares blocks - a declared reset is its answer, never repaired or held
+    /// against it, and an undeclared 502, 503 or 504 counts toward the breaker
+    pub declared: Declared,
 }
 
 /// the two requests every run starts with - picked by id from a set file so no payload lives in code
@@ -252,7 +256,7 @@ impl Client {
             breaker: Breaker::new(&self.config, probe, opts.breaker_any_answer),
             progress: opts.progress.clone(),
             client: self.clone(),
-            declared_reset: opts.declared_reset,
+            declared: opts.declared.clone(),
         });
 
         // a JoinSet aborts the workers if this future is dropped - so a cancelled run stops sending
@@ -294,18 +298,29 @@ impl Client {
                 .iter()
                 .map(|&j| j as usize)
                 .filter(|&j| {
-                    outcomes[j].reason.is_some_and(repairable) && !declared_answer(&outcomes[j], opts.declared_reset)
+                    outcomes[j].reason.is_some_and(repairable) && !declared_answer(&outcomes[j], &opts.declared)
                 })
                 .collect();
             if !pending.is_empty() {
                 tokio::time::sleep(Duration::from_millis(self.config.repair_pause_ms)).await;
                 let mut link = self.link();
-                for job in pending {
+                // after a run of failed repairs as long as the breaker's limit the probe decides - a subject that is gone
+                // leaves the rest unanswered rather than costing a timeout each, one at a time
+                let mut failing = 0;
+                for (k, &job) in pending.iter().enumerate() {
+                    if failing > self.config.breaker_limit() {
+                        if !shared.breaker.alive(&mut link, &self.classifier).await {
+                            stats.repair_abandoned = pending.len() - k;
+                            break;
+                        }
+                        failing = 0;
+                    }
                     let (bytes, framing) = shared.prebuilt.get(job).expect("only sent rows are repaired");
                     let again = link.send_fresh_once(bytes, framing, &self.classifier).await;
                     let before = outcomes[job].attempts;
                     stats.repair_sent += 1;
                     stats.repair_recovered += again.is_answered() as usize;
+                    failing = if again.is_answered() { 0 } else { failing + 1 };
                     outcomes[job] = again.with_attempts(before.saturating_add(again.attempts));
                 }
                 link.close();
@@ -341,11 +356,18 @@ struct Shared {
     breaker: Breaker,
     progress: Option<Arc<AtomicUsize>>,
     client: Client,
-    declared_reset: bool,
+    declared: Declared,
 }
 
-fn declared_answer(o: &Outcome, declared_reset: bool) -> bool {
-    declared_reset && o.reason == Some(Unanswered::Reset)
+fn declared_answer(o: &Outcome, declared: &Declared) -> bool {
+    declared.reset && o.reason == Some(Unanswered::Reset)
+}
+
+/// what the breaker holds against a subject - no answer, or a gateway status it does not declare
+fn failed(o: &Outcome, declared: &Declared) -> bool {
+    let gateway = o.verdict == Verdict::Rejected
+        && o.status.is_some_and(|s| (502..=504).contains(&s) && !declared.statuses.contains(&s));
+    (!o.is_answered() && !declared_answer(o, declared)) || gateway
 }
 
 struct Done {
@@ -369,7 +391,7 @@ async fn work(shared: Arc<Shared>) -> Done {
                 shared.in_flight.fetch_add(1, Ordering::AcqRel);
                 let o = link.send(bytes, framing, &client.classifier).await;
                 shared.in_flight.fetch_sub(1, Ordering::AcqRel);
-                if shared.breaker.record(!o.is_answered() && !declared_answer(&o, shared.declared_reset)) {
+                if shared.breaker.record(failed(&o, &shared.declared)) {
                     shared.breaker.trip(&shared, &mut link).await;
                 }
                 o
@@ -470,6 +492,14 @@ impl Breaker {
         w.fails > w.limit && self.state.compare_exchange(RUNNING, PAUSED, Ordering::AcqRel, Ordering::Acquire).is_ok()
     }
 
+    /// the probe on a fresh connection - false without a probe
+    async fn alive(&self, link: &mut Link, classifier: &Classifier) -> bool {
+        let Some((bytes, framing)) = self.probe.as_ref().and_then(|p| p.get(0)) else { return false };
+        link.close();
+        let o = link.send(bytes, framing, classifier).await;
+        o.verdict == Verdict::Allowed || (self.any_answer && o.verdict == Verdict::Blocked)
+    }
+
     async fn trip(&self, shared: &Shared, link: &mut Link) {
         self.trips.fetch_add(1, Ordering::Relaxed);
         tokio::time::sleep(self.pause).await;
@@ -477,11 +507,7 @@ impl Breaker {
         while shared.in_flight.load(Ordering::Acquire) > 0 && Instant::now() < settle_by {
             tokio::time::sleep(Duration::from_millis(5)).await;
         }
-        let (bytes, framing) = self.probe.as_ref().and_then(|p| p.get(0)).expect("the breaker runs only with a probe");
-        link.close();
-        let o = link.send(bytes, framing, &shared.client.classifier).await;
-        let alive = o.verdict == Verdict::Allowed || (self.any_answer && o.is_answered());
-        if alive {
+        if self.alive(link, &shared.client.classifier).await {
             let mut w = self.window.lock().expect("breaker window poisoned");
             w.ring.clear();
             w.fails = 0;

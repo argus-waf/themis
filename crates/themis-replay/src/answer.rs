@@ -12,6 +12,7 @@ pub const BODY_HASH_LIMIT: u64 = 64 * 1024;
 pub const BODY_PREFIX: usize = 256;
 const MAX_HEAD: usize = 256 * 1024;
 const MAX_HEADERS: usize = 128;
+const MAX_INTERIM: u16 = 16;
 const MAX_CHUNK_LINE: usize = 4 * 1024;
 const MAX_TRAILERS: usize = 64 * 1024;
 const START_BUF: usize = 16 * 1024;
@@ -98,7 +99,7 @@ impl Answer {
         self.field(ORIGIN)
     }
 
-    /// `X-Themis-Stage-Error` - a cascade front lost a stage (`first` or `second`)
+    /// `X-Themis-Stage-Error` - a cascade front lost a stage (`first` or `second`) or refused the request (`front`)
     pub fn stage_error(&self) -> Option<&[u8]> {
         self.field(STAGE_ERROR)
     }
@@ -298,6 +299,9 @@ impl Parser {
         let status = resp.code.unwrap_or(0);
         if (100..200).contains(&status) && status != 101 {
             answer.interim += 1;
+            if answer.interim > MAX_INTERIM {
+                return Err(ReadError::Malformed("over 16 interim answers"));
+            }
             return Ok(Some(n));
         }
         answer.status = status;

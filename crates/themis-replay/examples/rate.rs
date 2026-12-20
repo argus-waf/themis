@@ -67,7 +67,7 @@ fn main() {
                 progress: None,
                 breaker_probe: Some(probe.clone()),
                 breaker_any_answer: false,
-                declared_reset: false,
+                declared: Default::default(),
             },
         ));
         let secs = started.elapsed().as_secs_f64();

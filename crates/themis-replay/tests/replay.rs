@@ -237,7 +237,7 @@ async fn the_breaker_stops_a_dead_subject_and_leaves_rows_unsent() {
         progress: Some(progress.clone()),
         breaker_probe: Some(Request::new("GET", "/allow")),
         breaker_any_answer: false,
-        declared_reset: false,
+        declared: Default::default(),
     };
     let r = client.replay(Arc::new(requests), (0..3000).collect(), opts).await;
     assert_eq!(r.outcomes.len(), 3000);
@@ -261,7 +261,7 @@ async fn the_breaker_goes_on_when_the_probe_passes() {
         progress: None,
         breaker_probe: Some(Request::new("GET", "/allow")),
         breaker_any_answer: false,
-        declared_reset: false,
+        declared: Default::default(),
     };
     let r = client.replay(gets(&paths), (0..260).collect(), opts).await;
     assert_eq!(r.stats.breaker_trips, 1);
@@ -281,12 +281,36 @@ async fn a_declared_reset_is_an_answer_never_repaired_or_tripping_the_breaker() 
         progress: None,
         breaker_probe: Some(Request::new("GET", "/allow")),
         breaker_any_answer: false,
-        declared_reset: true,
+        declared: themis_core::Declared { statuses: vec![], reset: true },
     };
     let r = client.replay(gets(&paths), (0..260).collect(), opts).await;
     assert_eq!(r.stats.breaker_trips, 0);
     assert_eq!(r.stats.unanswered[&Unanswered::Reset], 60);
     assert_eq!(r.stats.repair_sent, 0);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_undeclared_gateway_status_mid_run_trips_the_breaker() {
+    let mut paths = vec!["/status/503"; 60];
+    paths.extend(["/allow"; 200]);
+    let server = FaultServer::paths().await.unwrap();
+    let client = Client::new(server.endpoint(), quick(), None).unwrap();
+    let opts = RunOptions { breaker_probe: Some(Request::new("GET", "/allow")), ..RunOptions::default() };
+    let r = client.replay(gets(&paths), (0..260).collect(), opts).await;
+    assert_eq!(r.stats.breaker_trips, 1);
+    assert_eq!(r.stats.stop, None);
+    assert_eq!(r.stats.rejected, 60);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_repair_pass_gives_up_after_a_breaker_limit_of_failures() {
+    let paths = vec!["/close"; 120];
+    let server = FaultServer::paths().await.unwrap();
+    let client = Client::new(server.endpoint(), quick(), None).unwrap();
+    let r = client.replay(gets(&paths), (0..120).collect(), RunOptions::default()).await;
+    assert_eq!(r.stats.repair_sent, 51);
+    assert_eq!(r.stats.repair_abandoned, 69);
+    assert_eq!(r.stats.unanswered[&Unanswered::Reset], 120);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -303,7 +327,7 @@ async fn every_row_gets_its_own_outcome_under_concurrency() {
         progress: Some(progress.clone()),
         breaker_probe: Some(Request::new("GET", "/allow")),
         breaker_any_answer: false,
-        declared_reset: false,
+        declared: Default::default(),
     };
     let r = client.replay(requests, rows.clone(), opts).await;
     assert_eq!(r.outcomes.len(), rows.len());
