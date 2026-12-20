@@ -42,7 +42,7 @@ A request the WAF lets through reaches the origin, which answers 200 with a head
 
 | need | why | check |
 |---|---|---|
-| git, and GitHub's `gh` signed in to an account that can read `argus-hq/argus-themis` | the code and the data | `gh repo view argus-hq/argus-themis` prints the repo |
+| git, and GitHub's `gh` signed in to an account that can read `argus-waf/argus-themis` | the code and the data | `gh repo view argus-waf/argus-themis` prints the repo |
 | Rust, installed with [rustup](https://rustup.rs) | builds Themis. `rust-toolchain.toml` pins the version, and rustup installs it on the first build | `cargo --version` prints a version |
 | a C compiler: the Visual Studio C++ build tools on Windows (rustup's installer offers them), the Xcode command line tools on macOS, `gcc` or `clang` on Linux | some of Themis's libraries compile C code | step 1 builds |
 | the WAF under test, installed, with an upstream you can point at an address you choose | the subject | its own docs |
@@ -56,7 +56,7 @@ A request the WAF lets through reaches the origin, which answers 200 with a head
 ### Step 1. Build Themis
 
 ```
-git clone https://github.com/argus-hq/argus-themis
+git clone https://github.com/argus-waf/argus-themis
 cd argus-themis
 cargo install --path crates/themis --locked
 ```
@@ -225,7 +225,7 @@ Stage only your WAF's folder. Files outside it (`results/index.json`, the leader
 | `cargo install` fails compiling a C library | no C compiler | install the one for your system from step 0, then rerun step 1 |
 | `themis wcp import` refuses the Python | it isn't 3.12, or an extra compression library would change the requests' headers | install Python 3.12 and point at it with `--python <path>`, then rerun |
 | `themis wcp import` reports a digest or sha256 mismatch | a download was cut short, or the WCP's published files changed | rerun it once; if it still differs, stop and report it. A mismatched copy can't be used |
-| `themis fetch` can't reach the release | `gh` isn't signed in, or the account can't read `argus-hq/argus-themis` | `gh auth status`; ask your human for access |
+| `themis fetch` can't reach the release | `gh` isn't signed in, or the account can't read `argus-waf/argus-themis` | `gh auth status`; ask your human for access |
 | the benign probe is blocked | the WAF blocks everything from this client, or the block statuses in `WAF.toml` include the origin's 200 | check the WAF's log for why, fix its configuration (rule 2: before any run), rerun step 4 |
 | the attack probe is allowed | the WAF is in a detect-only or learning-only mode, or isn't in the path | switch it to its blocking mode, record that in `WAF.toml`, rerun step 4 |
 | the nonce doesn't come back | the WAF's upstream isn't Themis's origin, or the WAF serves cached or synthetic answers | fix the upstream address, turn off response caching, rerun step 4 |
