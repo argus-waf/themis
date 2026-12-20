@@ -1,5 +1,6 @@
 //! themis - the Argus benchmark's command line
 
+mod compare;
 mod compose;
 mod repo;
 mod run;
@@ -77,7 +78,7 @@ enum Command {
         #[arg(long)]
         run: PathBuf,
     },
-    /// write a run's reports, or with --all one report of every run
+    /// write a run's reports, or with --all the comparison (the same as `themis compare`)
     Report {
         #[arg(long)]
         run: Option<PathBuf>,
@@ -86,10 +87,12 @@ enum Command {
         /// also print the PDF through Edge or Chrome
         #[arg(long)]
         pdf: bool,
-        /// where --all writes - defaults to results/report.pdf
+        /// the folder --all writes - results/compare by default
         #[arg(long)]
         out: Option<PathBuf>,
     },
+    /// set the stored runs side by side in the lineup's order - reads results/ only and never sends a request
+    Compare(compare::CompareArgs),
     /// rebuild results/index.json and results/LEADERBOARD.md from every run
     Index,
     /// the look ledger
@@ -146,6 +149,7 @@ fn main() -> ExitCode {
             Command::Speed(a) => speed::speed(&repo, &a),
             Command::Score { run } => run::rescore(&repo, &run),
             Command::Report { run, all, pdf, out } => tools::report(&repo, run.as_deref(), all, pdf, out),
+            Command::Compare(a) => compare::compare(&repo, &a),
             Command::Index => tools::index(&repo),
             Command::Ledger { command: LedgerCommand::Verify } => tools::ledger_verify(&repo),
             Command::Ledger { command: LedgerCommand::Seed } => tools::ledger_seed(&repo),

@@ -107,7 +107,10 @@ run also keeps its server's own `/info` record, and refuses a server whose files
   reading and the reports, with `files.sha256` sealing every file. `themis check` refuses a folder edited by hand, and
   `themis verify` scores every run again from its stored answers.
 - `run`, `speed` and `report` write only inside their run's own folder. `results/index.json` and
-  `results/LEADERBOARD.md` are rebuilt by `themis index`.
+  `results/LEADERBOARD.md` are rebuilt by `themis index`, in lineup.toml's order.
+- `themis compare` writes `results/compare/` from the stored runs alone - score.json and speed.json, read as stored -
+  so a comparison never re-sends a request and never re-scores. lineup.toml fixes the order and each group's color;
+  comparability flags name what makes a row unlike the others instead of hiding the row.
 
 ## Why Rust
 

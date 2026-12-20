@@ -31,11 +31,7 @@ pub fn rel(repo: &Path, p: &Path) -> String {
     let Ok(inside) = p.strip_prefix(repo) else {
         return p.display().to_string();
     };
-    inside
-        .components()
-        .map(|c| c.as_os_str().to_string_lossy().into_owned())
-        .collect::<Vec<_>>()
-        .join("/")
+    inside.components().map(|c| c.as_os_str().to_string_lossy().into_owned()).collect::<Vec<_>>().join("/")
 }
 
 /// the runner's name - from the flag, else git's user.name, never an email

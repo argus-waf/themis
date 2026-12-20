@@ -3,7 +3,8 @@ use themis_metrics::Rate;
 use themis_score::{Score, SetScore, Split, Status};
 
 use crate::RunSummary;
-use crate::fmt::{count, figure_pct, hits, ms, pct, points, rate, rate_short};
+use crate::fmt::{count, figure_pct, hits, ms, pct, points, rate};
+use crate::svg::{self, Bar};
 
 /// one piece of a report - the Markdown and the HTML renderers both read these, so the two never disagree
 pub enum Block {
@@ -17,6 +18,32 @@ pub enum Block {
         note: Option<String>,
     },
     Pairs(Vec<(String, String)>),
+    /// a two-column table cut into named groups - the environment's
+    Groups {
+        groups: Vec<(String, Vec<(String, String)>)>,
+        note: Option<String>,
+    },
+    /// a chart for the HTML page - the Markdown shows the table instead, when there is one
+    Chart {
+        svg: String,
+        table: Option<Box<Block>>,
+    },
+    /// where a printed page turns
+    Page,
+    /// a table of rates whose cells are shaded by value, the best of each row in bold
+    Matrix {
+        head: Vec<String>,
+        rows: Vec<(String, Vec<Shaded>)>,
+        note: Option<String>,
+    },
+}
+
+/// one matrix cell - its text, the shade (fill and ink) it is drawn in, and whether it is its row's best
+#[derive(Clone, Debug, Default)]
+pub struct Shaded {
+    pub text: String,
+    pub fill: Option<(String, &'static str)>,
+    pub best: bool,
 }
 
 pub fn role_name(r: Role) -> &'static str {
@@ -254,33 +281,95 @@ pub fn false_alarms(s: &Score) -> Vec<Block> {
             ("sites with a false alarm".into(), format!("{} of {}", count(f.sites_with_false_alarm), count(f.sites))),
             ("sites carrying an error".into(), spread(&f.value)),
         ]),
-        table(
-            &["sites by their own rate", "sites"],
-            f.histogram.iter().map(|b| vec![b.label.clone(), count(b.sites)]).collect(),
-        ),
+        Block::Chart {
+            svg: {
+                let max = f.histogram.iter().map(|b| b.sites).max().unwrap_or(0) as f64;
+                let bars: Vec<Bar> = f
+                    .histogram
+                    .iter()
+                    .map(|b| Bar::new(b.label.clone(), b.sites as f64, counted(b.sites, "site")))
+                    .collect();
+                svg::bars("crawl3-check sites by their own false-alarm rate", &bars, max)
+            },
+            table: Some(Box::new(table(
+                &["sites by their own rate", "sites"],
+                f.histogram.iter().map(|b| vec![b.label.clone(), count(b.sites)]).collect(),
+            ))),
+        },
     ];
-    if !f.by_party.is_empty() {
-        let rows = f
-            .by_party
-            .iter()
-            .map(|c| {
-                vec![
-                    if c.key == "true" { "third-party" } else { "first-party" }.to_string(),
-                    rate(&c.rate),
-                    hits(&c.rate),
-                ]
-            })
-            .collect();
-        out.push(table(&["requests", "F", "distinct"], rows));
+    let privacy = "Counts only: no site is named, and no single site's rate or size is printed.".to_string();
+    if f.by_party.is_empty() {
+        out.push(Block::Para(privacy));
+    } else {
+        let rows = f.by_party.iter().map(|c| vec![party(&c.key), rate(&c.rate), hits(&c.rate)]).collect();
+        out.push(Block::Table {
+            head: ["requests", "F", "distinct requests with a false alarm"].map(String::from).to_vec(),
+            rows,
+            note: Some(privacy),
+        });
     }
-    out.push(Block::Para("Counts only: no site is named, and no single site's rate or size is printed.".into()));
     out
 }
 
+/// crawl3-check's party key - older scores wrote the third-party flag as true or false
+fn party(key: &str) -> String {
+    match key {
+        "true" => "third-party".into(),
+        "false" => "first-party".into(),
+        k => k.to_string(),
+    }
+}
+
+/// a split's title in plain words
+pub fn split_title(label: &str, by: &str) -> String {
+    let what = if label == "attack" { "Attacks" } else { "Benign requests" };
+    match by {
+        "natives-by-class" => "Attacks sent alone, outside a carrier, by class".into(),
+        "third_party" => format!("{what} by party (first or third)"),
+        other => format!("{what} by {}", other.replace(['_', '-'], " ")),
+    }
+}
+
+/// a benign split this long shows only its rows with a false alarm
+const LONG_SPLIT: usize = 12;
+
 fn split_table(split: &Split) -> Block {
-    let rows = split.cells.iter().map(|c| vec![c.key.clone(), rate(&c.rate), hits(&c.rate)]).collect();
-    let what = if split.label == "attack" { "blocked of attacks" } else { "blocked of benign" };
-    table(&[&format!("{} by {}", split.label, split.by.replace('_', " ")), what, "rows"], rows)
+    let key = |k: &str| if split.by == "third_party" { party(k) } else { k.replace('_', " ") };
+    let row = |c: &themis_score::Cell| vec![key(&c.key), rate(&c.rate), hits(&c.rate)];
+    let what = if split.label == "attack" { "blocked" } else { "false alarms" };
+    let title = split_title(&split.label, &split.by);
+    if split.label != "attack" && split.cells.len() > LONG_SPLIT {
+        let (hit, clean): (Vec<_>, Vec<_>) = split.cells.iter().partition(|c| c.rate.hits > 0);
+        return Block::Table {
+            head: vec![title, what.into(), "rows".into()],
+            rows: hit.into_iter().map(row).collect(),
+            note: Some(format!(
+                "{} other {}: no false alarm.",
+                count(clean.len() as u64),
+                plural(clean.len() as u64, &split.by.replace('_', " "))
+            )),
+        };
+    }
+    table(&[&title, what, "rows"], split.cells.iter().map(row).collect())
+}
+
+/// a count's noun in the right number - "1 site", "2 sites", "1 group", "3 groups"
+pub fn plural(n: u64, noun: &str) -> String {
+    if n == 1 {
+        return noun.to_string();
+    }
+    match noun {
+        "class" => "classes".into(),
+        "family" => "families".into(),
+        "party" => "parties".into(),
+        n if n.ends_with('s') || n.ends_with("sh") || n.ends_with("ch") || n.ends_with('x') => format!("{n}es"),
+        n => format!("{n}s"),
+    }
+}
+
+/// "1 WAF", "3 WAFs", "1,204 requests"
+pub fn counted(n: u64, noun: &str) -> String {
+    format!("{} {}", count(n), plural(n, noun))
 }
 
 pub fn set_detail(set: &SetScore) -> Vec<Block> {
@@ -391,70 +480,261 @@ pub fn speed(run: &RunSummary) -> Vec<Block> {
     out
 }
 
+/// a sha256 or commit inside any text, cut to its first 12 hex characters
+pub fn short_hashes(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut run = String::new();
+    let flush = |run: &mut String, out: &mut String| {
+        if run.len() >= 32 {
+            out.push_str(&run[..12]);
+        } else {
+            out.push_str(run);
+        }
+        run.clear();
+    };
+    for c in text.chars() {
+        if c.is_ascii_hexdigit() {
+            run.push(c);
+        } else {
+            flush(&mut run, &mut out);
+            out.push(c);
+        }
+    }
+    flush(&mut run, &mut out);
+    out
+}
+
+/// a JSON value as rows of readable keys - nested objects join their keys with a space
+fn flatten(prefix: &str, v: &serde_json::Value, out: &mut Vec<(String, String)>) {
+    use serde_json::Value;
+    let key =
+        |k: &str| if prefix.is_empty() { k.replace('_', " ") } else { format!("{prefix} {}", k.replace('_', " ")) };
+    match v {
+        Value::Object(m) if !m.is_empty() => {
+            for (k, x) in m {
+                flatten(&key(k), x, out);
+            }
+        }
+        Value::Object(_) => {}
+        Value::Array(a) => {
+            let items: Vec<String> =
+                a.iter().map(|x| x.as_str().map_or_else(|| x.to_string(), str::to_string)).collect();
+            out.push((prefix.to_string(), short_hashes(&items.join(", "))));
+        }
+        Value::String(t) => out.push((prefix.to_string(), short_hashes(t))),
+        Value::Null => out.push((prefix.to_string(), "-".into())),
+        other => out.push((prefix.to_string(), other.to_string())),
+    }
+}
+
+/// what a server said about itself at /info, cut to the rows that tell two servings apart - run.json keeps every key
+fn live_rows(j: &serde_json::Value) -> Vec<(String, String)> {
+    use serde_json::Value;
+    let get = |path: &str| -> Option<String> {
+        let mut v = j;
+        for p in path.split('.') {
+            v = v.get(p)?;
+        }
+        match v {
+            Value::Null => None,
+            Value::String(s) if s.is_empty() => None,
+            Value::String(s) => Some(short_hashes(s)),
+            Value::Bool(b) => Some(b.to_string()),
+            x => Some(x.to_string()),
+        }
+    };
+    let join = |parts: &[(&str, &str)]| -> Option<String> {
+        let v: Vec<String> = parts
+            .iter()
+            .filter_map(|(label, path)| get(path).map(|x| if label.is_empty() { x } else { format!("{label} {x}") }))
+            .collect();
+        (!v.is_empty()).then(|| v.join(", "))
+    };
+    let memo = get("memo").map(|m| if m == "true" { "memo on".to_string() } else { "memo off".to_string() });
+    let device = join(&[("", "device"), ("", "gpu"), ("", "dtype"), ("threads", "threads")])
+        .map(|d| memo.as_ref().map_or(d.clone(), |m| format!("{d}, {m}")));
+    let engine = join(&[("release", "release"), ("engine commit", "engine_commit")]).map(|e| {
+        match get("engine_dirty").as_deref() {
+            Some("true") => format!("{e}, uncommitted changes"),
+            Some("false") => format!("{e}, clean"),
+            _ => e,
+        }
+    });
+    let rows = [
+        ("live device", device),
+        (
+            "live software",
+            join(&[
+                ("python", "python"),
+                ("torch", "torch"),
+                ("CUDA", "cuda"),
+                ("transformers", "transformers"),
+                ("tokenizers", "tokenizers"),
+            ]),
+        ),
+        ("live engine", engine),
+        ("live rule", join(&[("", "rule.name"), ("threshold", "threshold"), ("skip", "skip")])),
+        ("live batching", join(&[("", "batching"), ("batch size", "batch_size"), ("forward", "runtime.forward")])),
+        (
+            "live server",
+            join(&[("", "server"), ("started", "started_at")]).map(|v| {
+                match j.get("ready_s").and_then(|x| x.as_f64()) {
+                    Some(r) => format!("{v}, ready after {r:.0} s"),
+                    None => v,
+                }
+            }),
+        ),
+    ];
+    rows.into_iter().filter_map(|(k, v)| v.map(|v| (k.to_string(), v))).collect()
+}
+
+fn quiet_gate(q: &serde_json::Value) -> String {
+    let num = |k: &str| q.get(k).and_then(|v| v.as_f64());
+    let reasons: Vec<&str> = q
+        .get("reasons")
+        .and_then(|v| v.as_array())
+        .map(|a| a.iter().filter_map(|x| x.as_str()).collect())
+        .unwrap_or_default();
+    let mut parts =
+        vec![if reasons.is_empty() { "quiet".to_string() } else { format!("busy - {}", reasons.join(", ")) }];
+    if let (Some(b), Some(n)) = (num("busy_cores"), num("logical_cpus")) {
+        let over = num("window_ms").map(|w| format!(" over {:.1} s", w / 1000.0)).unwrap_or_default();
+        parts.push(format!("{b:.1} of {n:.0} cores busy{over}"));
+    }
+    if let Some(l) = q.get("load_avg").and_then(|v| v.as_array()).and_then(|a| a.first()).and_then(|v| v.as_f64()) {
+        parts.push(format!("load {l:.2}"));
+    }
+    if let Some(m) = num("memory_load_pct") {
+        parts.push(format!("memory {m:.0}% in use"));
+    }
+    parts.join(", ")
+}
+
+fn minutes(from: &str, to: &str) -> Option<String> {
+    let a = chrono::DateTime::parse_from_rfc3339(from).ok()?;
+    let b = chrono::DateTime::parse_from_rfc3339(to).ok()?;
+    let m = (b - a).num_seconds() as f64 / 60.0;
+    Some(if m < 1.0 { "under a minute".into() } else { format!("{m:.0} min") })
+}
+
+/// the environment as short groups - machine, software, run, then each subject - with every hash cut to 12
+/// characters; run.json keeps the full record
 pub fn environment(run: &RunSummary) -> Vec<Block> {
     let e = &run.environment;
     let m = &e.machine;
-    let mut pairs = vec![
-        ("captured".to_string(), e.captured_at.clone()),
-        ("CPU".into(), {
-            let cores = m.physical_cores.map(|c| format!("{c} cores, ")).unwrap_or_default();
-            format!("{} ({cores}{} threads)", m.cpu, m.logical_cpus)
-        }),
-        ("RAM".into(), m.ram_gb.map(|g| format!("{g:.0} GB")).unwrap_or_else(|| "-".into())),
+    let r = &run.run;
+    let mut machine = vec![
         (
-            "OS".into(),
+            "OS".to_string(),
             format!(
-                "{} {}{} ({})",
-                m.os,
-                m.os_version,
-                m.os_build.as_ref().map(|b| format!(" build {b}")).unwrap_or_default(),
+                "{}{} ({})",
+                if m.os_version.is_empty() { m.os.clone() } else { m.os_version.clone() },
+                m.os_build.as_ref().map(|b| format!(", build {b}")).unwrap_or_default(),
                 m.arch
             ),
         ),
+        ("CPU".into(), {
+            let cores = m.physical_cores.map(|c| format!("{c} cores, ")).unwrap_or_default();
+            format!("{} - {cores}{} threads", m.cpu, m.logical_cpus)
+        }),
+        ("RAM".into(), m.ram_gb.map(|g| format!("{g:.0} GB")).unwrap_or_else(|| "-".into())),
     ];
     for g in &m.gpus {
         let mut v = g.name.clone();
+        if let Some(mb) = g.memory_mb {
+            v.push_str(&format!(", {:.0} GB", mb as f64 / 1024.0));
+        }
         if let Some(d) = &g.driver {
             v.push_str(&format!(", driver {d}"));
         }
         if let Some(c) = &g.cuda {
             v.push_str(&format!(", CUDA {c}"));
         }
-        pairs.push(("GPU".into(), v));
+        machine.push(("GPU".into(), v));
     }
     if let Some(p) = &m.power {
-        pairs.push(("power plan".into(), p.clone()));
-    }
-    if let Some(q) = &e.quiet_gate {
-        let passed = q.get("passed").and_then(|v| v.as_bool()).map(|b| if b { "passed" } else { "failed" });
-        pairs.push(("quiet gate".into(), passed.map(str::to_string).unwrap_or_else(|| q.to_string())));
+        let plan = p.split(" (").next().unwrap_or(p);
+        machine.push(("power plan".into(), plan.to_string()));
     }
     for (k, v) in &m.extra {
-        pairs.push((k.clone(), v.clone()));
+        machine.push((k.replace('_', " "), short_hashes(v)));
     }
+    if let Some(q) = &e.quiet_gate {
+        machine.push(("quiet gate".into(), quiet_gate(q)));
+    }
+    let mut software = vec![(
+        "Themis".to_string(),
+        format!(
+            "{}{}",
+            e.themis_version,
+            e.themis_commit.as_ref().map(|c| format!(" at {}", short_hashes(c))).unwrap_or_default()
+        ),
+    )];
     for (k, v) in &e.tools {
-        pairs.push((k.clone(), v.clone()));
+        software.push((k.clone(), short_hashes(v)));
     }
-    pairs.push((
-        "Themis".into(),
-        format!("{}{}", e.themis_version, e.themis_commit.as_ref().map(|c| format!(" at {c}")).unwrap_or_default()),
-    ));
-    for s in &e.subjects {
-        pairs.push((format!("{} {} manifest", s.name, s.version), s.manifest_sha256.clone()));
-        for (k, v) in &s.facts {
-            pairs.push((format!("{} {k}", s.name), v.clone()));
+    let mut data = run.score.data_version.clone();
+    if !r.data_manifest_sha256.is_empty() {
+        data.push_str(&format!(", manifest {}", short_hashes(&r.data_manifest_sha256)));
+    }
+    software.push(("data".into(), data));
+    let mut groups = vec![("Machine".to_string(), machine), ("Software".to_string(), software)];
+    if !r.runner.is_empty() {
+        let mut rows = vec![
+            ("runner".to_string(), r.runner.clone()),
+            ("folder".into(), r.path.clone()),
+            (
+                "started - finished".into(),
+                format!(
+                    "{} - {}{}",
+                    r.started,
+                    r.finished,
+                    minutes(&r.started, &r.finished).map(|m| format!(" ({m})")).unwrap_or_default()
+                ),
+            ),
+            ("status".into(), r.status.clone()),
+            ("transport".into(), r.transport.clone()),
+            ("sets read".into(), r.sets_read.join(", ")),
+            ("WCP".into(), if r.wcp == "run" { "run".into() } else { "not run (--no-wcp)".into() }),
+        ];
+        if let Some(w) = r.workers {
+            rows.push(("concurrency".into(), format!("{w} workers")));
         }
+        groups.push(("Run".to_string(), rows));
     }
-    vec![Block::Heading(2, "Environment".into()), Block::Pairs(pairs)]
+    for sub in &e.subjects {
+        let mut rows =
+            vec![("version".to_string(), sub.version.clone()), ("manifest".into(), short_hashes(&sub.manifest_sha256))];
+        for (k, v) in &sub.facts {
+            match serde_json::from_str::<serde_json::Value>(v) {
+                Ok(j) if j.is_object() && k == "live_info" => rows.extend(live_rows(&j)),
+                Ok(j) if j.is_object() => flatten(&k.replace('_', " "), &j, &mut rows),
+                _ => rows.push((k.replace('_', " "), short_hashes(v))),
+            }
+        }
+        groups.push((format!("Subject - {}", sub.name), rows));
+    }
+    vec![
+        Block::Heading(2, "Environment".into()),
+        Block::Groups {
+            groups,
+            note: Some(
+                "Hashes show their first 12 hex characters, and a server's live /info is cut to the rows that tell two servings apart. The run folder's run.json keeps the full record.".into(),
+            ),
+        },
+    ]
 }
 
-pub fn notes(s: &Score) -> Vec<Block> {
-    if s.notes.is_empty() {
+/// the score's notes, then run.json's own
+pub fn notes(run: &RunSummary) -> Vec<Block> {
+    let mut all: Vec<String> = run.score.notes.clone();
+    all.extend(run.run.notes.iter().filter(|n| !all.contains(n)).cloned().collect::<Vec<_>>());
+    if all.is_empty() {
         return Vec::new();
     }
     vec![
         Block::Heading(2, "Notes".into()),
-        Block::Table { head: vec!["note".into()], rows: s.notes.iter().map(|n| vec![n.clone()]).collect(), note: None },
+        Block::Table { head: vec!["note".into()], rows: all.into_iter().map(|n| vec![n]).collect(), note: None },
     ]
 }
 
@@ -496,7 +776,7 @@ pub fn card(run: &RunSummary) -> Vec<Block> {
     if let Some(t) = speed_text(run) {
         out.push(Block::Para(format!("Speed: {t}.")));
     }
-    out.extend(notes(&run.score));
+    out.extend(notes(run));
     out
 }
 
@@ -529,11 +809,7 @@ pub fn detail_body(run: &RunSummary) -> Vec<Block> {
         out.extend(set_detail(set));
     }
     out.extend(kept(s));
-    out.extend(notes(s));
+    out.extend(notes(run));
     out.extend(environment(run));
     out
-}
-
-pub fn rate_or_dash(r: Option<&Rate>) -> String {
-    r.map(rate_short).unwrap_or_else(|| "-".into())
 }

@@ -5,6 +5,18 @@ fn cell(s: &str) -> String {
     s.replace('|', "\\|").replace('\n', " ")
 }
 
+fn table(out: &mut String, head: &[String], rows: &[Vec<String>], note: &Option<String>) {
+    out.push_str(&format!("| {} |\n", head.iter().map(|h| cell(h)).collect::<Vec<_>>().join(" | ")));
+    out.push_str(&format!("|{}\n", "---|".repeat(head.len())));
+    for row in rows {
+        out.push_str(&format!("| {} |\n", row.iter().map(|c| cell(c)).collect::<Vec<_>>().join(" | ")));
+    }
+    out.push('\n');
+    if let Some(n) = note {
+        out.push_str(&format!("{n}\n\n"));
+    }
+}
+
 pub fn render(blocks: &[Block]) -> String {
     let mut out = String::new();
     for b in blocks {
@@ -12,22 +24,39 @@ pub fn render(blocks: &[Block]) -> String {
             Block::Heading(level, text) => out.push_str(&format!("{} {text}\n\n", "#".repeat(*level as usize))),
             Block::Para(text) => out.push_str(&format!("{text}\n\n")),
             Block::Callout(text) => out.push_str(&format!("**{text}**\n\n")),
-            Block::Table { head, rows, note } => {
-                out.push_str(&format!("| {} |\n", head.iter().map(|h| cell(h)).collect::<Vec<_>>().join(" | ")));
-                out.push_str(&format!("|{}\n", "---|".repeat(head.len())));
-                for row in rows {
-                    out.push_str(&format!("| {} |\n", row.iter().map(|c| cell(c)).collect::<Vec<_>>().join(" | ")));
-                }
-                out.push('\n');
-                if let Some(n) = note {
-                    out.push_str(&format!("{n}\n\n"));
-                }
+            Block::Table { head, rows, note } => table(&mut out, head, rows, note),
+            Block::Chart { table: Some(t), .. } => out.push_str(&render(std::slice::from_ref(t))),
+            Block::Chart { table: None, .. } | Block::Page => {}
+            Block::Matrix { head, rows, note } => {
+                let rows: Vec<Vec<String>> = rows
+                    .iter()
+                    .map(|(name, cells)| {
+                        let mut row = vec![name.clone()];
+                        row.extend(
+                            cells.iter().map(|c| if c.best { format!("**{}**", c.text) } else { c.text.clone() }),
+                        );
+                        row
+                    })
+                    .collect();
+                table(&mut out, head, &rows, note);
             }
             Block::Pairs(pairs) => {
                 for (k, v) in pairs {
                     out.push_str(&format!("- {k}: {v}\n"));
                 }
                 out.push('\n');
+            }
+            Block::Groups { groups, note } => {
+                for (name, rows) in groups {
+                    out.push_str(&format!("**{name}**\n\n"));
+                    for (k, v) in rows {
+                        out.push_str(&format!("- {k}: {v}\n"));
+                    }
+                    out.push('\n');
+                }
+                if let Some(n) = note {
+                    out.push_str(&format!("{n}\n\n"));
+                }
             }
         }
     }
@@ -44,18 +73,4 @@ pub fn scorecard(run: &RunSummary) -> String {
 
 pub fn detailed(run: &RunSummary) -> String {
     title(run, "Themis report") + &render(&doc::detail(run))
-}
-
-pub fn comparison(runs: &[RunSummary]) -> String {
-    let mut out = String::from("# Themis comparison\n\n");
-    out.push_str(&render(&[crate::html::ranking(runs)]));
-    for line in crate::html::hermes_cost(runs) {
-        out.push_str(&format!("{line}\n\n"));
-    }
-    for run in runs {
-        if let Some(line) = doc::status_line(&run.score) {
-            out.push_str(&format!("- {}: {line}\n", run.display));
-        }
-    }
-    out
 }

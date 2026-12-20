@@ -235,7 +235,7 @@ pub fn origin(listen: &str) -> Result<ExitCode> {
     Ok(ExitCode::SUCCESS)
 }
 
-fn load_summary(repo: &Path, path: &Path) -> Result<themis_report::RunSummary> {
+pub(crate) fn load_summary(repo: &Path, path: &Path) -> Result<themis_report::RunSummary> {
     let dir = RunDir::open(path)?;
     let record = dir.read_record()?;
     let l = crate::speed::loaded_for(repo, &record)?;
@@ -254,39 +254,14 @@ pub fn write_reports(repo: &Path, path: &Path, pdf: bool) -> Result<()> {
     dir.write("report.md", themis_report::detailed_md(&s).as_bytes())?;
     dir.write("report.html", themis_report::report_html(&s).as_bytes())?;
     if pdf {
-        print_pdf(themis_report::pdf(std::slice::from_ref(&s), &path.join("report.pdf"))?);
+        print_pdf(themis_report::report_pdf(&s, &path.join("report.pdf"))?);
     }
     dir.seal()
 }
 
-/// each WAF's newest run - the one a comparison shows
-fn newest_runs(repo: &Path) -> Result<Vec<PathBuf>> {
-    let mut by_waf: std::collections::BTreeMap<String, (String, PathBuf)> = Default::default();
-    for p in themis_results::runs(repo)? {
-        let r = RunDir::open(&p)?.read_record()?;
-        let e = by_waf.entry(r.waf.clone()).or_insert_with(|| (r.started.clone(), p.clone()));
-        if r.started > e.0 {
-            *e = (r.started, p);
-        }
-    }
-    Ok(by_waf.into_values().map(|v| v.1).collect())
-}
-
 pub fn report(repo: &Path, path: Option<&Path>, all: bool, pdf: bool, out: Option<PathBuf>) -> Result<ExitCode> {
     if all {
-        let mut sums = Vec::new();
-        for p in newest_runs(repo)? {
-            sums.push(load_summary(repo, &p)?);
-        }
-        ensure!(!sums.is_empty(), "results/ holds no runs");
-        let out = out.unwrap_or_else(|| repo.join("results").join("report.pdf"));
-        std::fs::write(out.with_extension("md"), themis_report::comparison_md(&sums))?;
-        std::fs::write(out.with_extension("html"), themis_report::comparison_html(&sums))?;
-        println!("{} runs, each WAF's newest - {}", sums.len(), out.with_extension("html").display());
-        if pdf {
-            print_pdf(themis_report::pdf(&sums, &out)?);
-        }
-        return Ok(ExitCode::SUCCESS);
+        return crate::compare::compare(repo, &crate::compare::CompareArgs { pdf, out, ..Default::default() });
     }
     let path = path.context("pass --run PATH, or --all")?;
     let path = if path.is_absolute() { path.to_path_buf() } else { std::env::current_dir()?.join(path) };
@@ -295,7 +270,7 @@ pub fn report(repo: &Path, path: Option<&Path>, all: bool, pdf: bool, out: Optio
     Ok(ExitCode::SUCCESS)
 }
 
-fn print_pdf(o: themis_report::PdfOutcome) {
+pub(crate) fn print_pdf(o: themis_report::PdfOutcome) {
     match o {
         themis_report::PdfOutcome::Pdf(p) => println!("pdf: {}", p.display()),
         themis_report::PdfOutcome::HtmlOnly(p, why) => println!("no pdf ({why}) - the html is at {}", p.display()),
@@ -306,21 +281,40 @@ pub fn index(repo: &Path) -> Result<ExitCode> {
     let rows = themis_results::build_index(repo)?;
     let root = repo.join("results");
     std::fs::create_dir_all(&root)?;
+    let lineup_path = repo.join(crate::compare::LINEUP);
+    let order = if lineup_path.exists() { crate::compare::read_lineup(&lineup_path)? } else { Vec::new() };
+    let mut rows = rows;
+    rows.sort_by_key(|r| order.iter().position(|s| s.waf == r.waf).unwrap_or(usize::MAX));
     let mut bytes = serde_json::to_vec_pretty(&rows)?;
     bytes.push(b'\n');
     std::fs::write(root.join("index.json"), bytes)?;
-    let mut md = String::from(
-        "# Leaderboard\n\nRebuilt by `themis index` from every run's score.json. Every number is open: the sets are \
-         public, and our own models were developed on the attack sets.\n\n| WAF | run | status | Themis score | 95% \
-         interval |\n|---|---|---|---|---|\n",
-    );
+    let lineup_path = repo.join(crate::compare::LINEUP);
+    let lineup = if lineup_path.exists() { crate::compare::read_lineup(&lineup_path)? } else { Vec::new() };
+    let place = |waf: &str| lineup.iter().position(|s| s.waf == waf).unwrap_or(usize::MAX);
     let mut sorted = rows.clone();
-    sorted.sort_by(|a, b| b.ts.partial_cmp(&a.ts).unwrap_or(std::cmp::Ordering::Equal));
+    sorted.sort_by(|a, b| place(&a.waf).cmp(&place(&b.waf)).then(a.waf.cmp(&b.waf)).then(b.run_id.cmp(&a.run_id)));
+    let mut md = String::from(
+        "# Leaderboard\n\nRebuilt by `themis index` from every run's score.json, in the order and groups of \
+         lineup.toml, each WAF's newest run first. Every number is open: the sets are public, and our own models were \
+         developed on the attack sets. `themis compare` sets the newest runs side by side.\n",
+    );
+    let f = |x: Option<f64>| x.map_or("-".to_string(), |v| format!("{v:.1}"));
+    let mut group = None;
     for r in &sorted {
-        let f = |x: Option<f64>| x.map_or("-".to_string(), |v| format!("{v:.1}"));
+        let g = lineup.iter().find(|s| s.waf == r.waf).map_or("Other", |s| s.group.as_str());
+        if group != Some(g) {
+            md.push_str(&format!(
+                "\n## {g}\n\n| WAF | run | status | Themis score | 95% interval |\n|---|---|---|---|---|\n"
+            ));
+            group = Some(g);
+        }
         md.push_str(&format!(
             "| {} | [{}]({}) | {} | {} | [{}, {}] |\n",
-            r.waf,
+            lineup
+                .iter()
+                .find(|s| s.waf == r.waf)
+                .filter(|s| !s.label.is_empty())
+                .map_or(r.waf.as_str(), |s| s.label.as_str()),
             r.run_id,
             r.path,
             r.status,

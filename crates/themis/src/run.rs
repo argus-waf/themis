@@ -921,6 +921,23 @@ pub fn summary(record: &RunRecord, l: &Loaded, score: &Score) -> themis_report::
         score: score.clone(),
         speed: None,
         environment: record.environment.clone(),
+        run: themis_report::RunMeta {
+            path: format!("results/{}/{}", record.waf, record.run_id),
+            runner: record.runner.clone(),
+            label: record.label.clone(),
+            transport: record.transport.clone(),
+            started: record.started.clone(),
+            finished: record.finished.clone(),
+            status: record.status.clone(),
+            data_manifest_sha256: record.data_manifest_sha256.clone(),
+            wcp: record.wcp.clone(),
+            sets_read: record.sets.iter().map(|s| s.name.clone()).collect(),
+            workers: record.sets.first().and_then(|s| {
+                let r = &s.replay;
+                r.get("workers").or_else(|| r.get("decider").and_then(|d| d.get("workers"))).and_then(|w| w.as_u64())
+            }),
+            notes: record.notes.clone(),
+        },
     }
 }
 

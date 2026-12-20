@@ -140,7 +140,11 @@ impl Servers {
         let argv: Vec<String> = args
             .iter()
             .enumerate()
-            .map(|(i, a)| if i == slot && literal.is_some() { Ok(base.to_string()) } else { resolve(a, repo, Some(base)) })
+            .map(
+                |(i, a)| {
+                    if i == slot && literal.is_some() { Ok(base.to_string()) } else { resolve(a, repo, Some(base)) }
+                },
+            )
             .collect::<Result<_>>()?;
         let prog = program(repo, &start.program)?;
         let cwd = resolve(&start.cwd, repo, Some(base))?;
@@ -233,7 +237,10 @@ pub fn contradictions(speed: &Speed, info: &serde_json::Value) -> Vec<String> {
     if let Some(want) = arg_after(&speed.args, &["--threads", "-threads"]) {
         let got = flag("threads").map(|v| v.to_string().trim_matches('"').to_string());
         if got.as_deref() != Some(want) {
-            out.push(format!("it serves with {} threads and [speed] asks {want}", got.unwrap_or_else(|| "unset".into())));
+            out.push(format!(
+                "it serves with {} threads and [speed] asks {want}",
+                got.unwrap_or_else(|| "unset".into())
+            ));
         }
     }
     if let Some(want) = arg_after(&speed.args, &["--device", "-device"]) {

@@ -10,8 +10,8 @@ use themis_speed::{GateReading, Kind, Roles, SpeedInfo, StatsOptions};
 use themis_subjects::{Kind as SubjectKind, Loaded};
 
 use crate::repo;
-use crate::serve::{self, Servers};
 use crate::run::{Target, client, describe, origin_for, probes, rt};
+use crate::serve::{self, Servers};
 
 pub const SUITE: &str = "themis-speed-1";
 
@@ -110,7 +110,9 @@ pub fn speed(repo: &Path, a: &SpeedArgs) -> Result<ExitCode> {
         _ => None,
     };
     let timed: Vec<(&Loaded, Option<&String>)> = match &stages {
-        Some((f, d)) => vec![(&reference, a.reference_url.as_ref()), (f, a.flagger_url.as_ref()), (d, a.decider_url.as_ref())],
+        Some((f, d)) => {
+            vec![(&reference, a.reference_url.as_ref()), (f, a.flagger_url.as_ref()), (d, a.decider_url.as_ref())]
+        }
         None => vec![(&reference, a.reference_url.as_ref()), (&l, a.target.url.as_ref())],
     };
     let mut urls: Vec<String> = Vec::new();
@@ -127,7 +129,11 @@ pub fn speed(repo: &Path, a: &SpeedArgs) -> Result<ExitCode> {
                 .map(|u| u.to_string())
                 .or_else(|| side.subject.http.as_ref().map(|h| h.url.clone()))
                 .with_context(|| format!("{name}: no url to time"))?;
-            let why = if a.use_running { "started by hand (--use-running)" } else { "started by hand (its manifest has no [start] block)" };
+            let why = if a.use_running {
+                "started by hand (--use-running)"
+            } else {
+                "started by hand (its manifest has no [start] block)"
+            };
             if !own {
                 outside = true;
                 notes.push(format!("{name} has no [start] block - timed as it runs at {url}"));

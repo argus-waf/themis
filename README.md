@@ -159,6 +159,19 @@ themis report --run results/open-appsec/<date>-critical --pdf
 
 Show your human the scorecard's first block exactly as printed.
 
+#### Compare without rerunning
+
+```
+themis compare --pdf
+themis compare --waf open-appsec,crs-pl1,argus@2026-12-20-first-read --pdf --out results/compare/mine
+```
+
+`themis compare` sets the stored runs side by side and never sends a request, so it takes seconds. With no `--waf` it reads `lineup.toml`, the default lineup: Argus, Titan, Hermes, CRS PL1 to PL4, libinjection, then the partner WAFs, each WAF showing its newest run. `--waf` picks the WAFs and their order instead, and `waf@run` pins one run folder. A WAF with no run yet is listed as not run, never an error. It writes `compare.json`, `COMPARE.md`, `compare.html` and, with `--pdf`, `compare.pdf` into `results/compare/`, or `--out`.
+
+The pages hold the TS-1 ranking with its intervals, R against F as a chart, a table of what makes a row unlike the others (another data version or scorer, a set not read, an approximate interval, a degraded run, a flagged speed reading), shaded tables of TPR and FPR per set and R per attack class and location, the WCP as Themis ran it beside the WCP authors' own published table, and speed against CRS PL1. A flagger such as Hermes gets its own table and is never ranked.
+
+**Check:** `results/compare/compare.html` exists and lists your WAF. `themis report --all` does the same thing.
+
 ### Step 8. Submit the run
 
 ```
@@ -241,6 +254,6 @@ Stage only your WAF's folder. Files outside it (`results/index.json`, the leader
 ## Reference
 
 - **Commands:** `themis --help`, and `themis <command> --help` for each command's flags.
-- **The results folder:** `results/<waf>/WAF.toml`, then one folder per run holding `run.json` (what ran, how, where and by whom, with the machine's fingerprint), `score.json`, the answers as compact bitsets, the speed reading, and the reports. `results/index.json` and `results/LEADERBOARD.md` are generated from every run.
+- **The results folder:** `results/<waf>/WAF.toml`, then one folder per run holding `run.json` (what ran, how, where and by whom, with the machine's fingerprint), `score.json`, the answers as compact bitsets, the speed reading, and the reports. `results/index.json` and `results/LEADERBOARD.md` are generated from every run, in `lineup.toml`'s order, and `results/compare/` by `themis compare`.
 - **Why everything is the way it is:** [docs/DESIGN.md](docs/DESIGN.md).
 - **Argus's own models, the CRS references and the look budget:** [docs/RUNBOOK.md](docs/RUNBOOK.md).

@@ -11,7 +11,7 @@ use themis_core::{
 use themis_decisions::{Keep, SetDecisions};
 use themis_score::{Components, RunInput, SetInput, SubjectRef, score};
 
-use crate::RunSummary;
+use crate::{RunMeta, RunSummary};
 
 const LOCATIONS: [&str; 7] = ["query", "form", "cookie", "header", "user_agent", "json", "path"];
 const CLASSES: [(&str, usize); 4] = [("class-a", 30), ("class-b", 20), ("class-c", 12), ("class-d", 6)];
@@ -241,6 +241,13 @@ pub fn summary(sets: &Sets, st: &Stand, third_party: bool, with_crawl: bool) -> 
         score,
         speed: (st.role != Role::Flagger).then(|| speed(st.name, 5.4 * (1.0 + st.attack * 4.0))),
         environment: environment(if third_party { "a vendor box" } else { "a test desktop CPU" }, !third_party),
+        run: RunMeta {
+            path: format!("results/{}/2026-12-20-sample", st.name.to_lowercase().replace(' ', "-")),
+            runner: "tester".into(),
+            data_manifest_sha256: "ab".repeat(32),
+            wcp: "not_run".into(),
+            ..RunMeta::default()
+        },
     }
 }
 

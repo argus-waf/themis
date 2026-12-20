@@ -47,13 +47,53 @@ fn runs_without_a_score_say_why() {
     assert!(scorecard_md(&runs[4]).contains("Internal"));
 }
 
+fn entry(run: &RunSummary, waf: &str, group: &str) -> Entry {
+    Entry {
+        waf: waf.into(),
+        group: group.into(),
+        label: run.display.clone(),
+        note: String::new(),
+        pinned: None,
+        run: Some(run.clone()),
+        flags: Vec::new(),
+    }
+}
+
+fn lineup(runs: &[RunSummary]) -> Comparison {
+    let groups = ["Argus", "Titan", "Hermes", "OWASP CRS", "Partner runs"].map(String::from).to_vec();
+    let mut entries = vec![
+        entry(&runs[1], "argus", "Argus"),
+        entry(&runs[0], "titan", "Titan"),
+        entry(&runs[3], "hermes", "Hermes"),
+        entry(&runs[2], "crs-pl1", "OWASP CRS"),
+        entry(&runs[4], "vendor-x", "Partner runs"),
+        entry(&runs[5], "partial", "Partner runs"),
+    ];
+    entries.push(Entry {
+        run: None,
+        label: "CRS PL4".into(),
+        note: "later".into(),
+        ..entry(&runs[2], "crs-pl4", "OWASP CRS")
+    });
+    let published = Published {
+        source: "the authors' table".into(),
+        edition: "2025-2026".into(),
+        wafs: vec![PublishedWaf { name: "A product - default".into(), tpr: 90.0, tnr: 95.0, ba: 92.5 }],
+        ..Published::default()
+    };
+    Comparison::new(groups, entries, Some(published), "2026-12-20".into())
+}
+
 #[test]
 fn the_comparison_ranks_by_score_and_prices_the_flagger() {
     let runs = runs();
-    let md = comparison_md(&runs);
+    let c = lineup(&runs);
+    let md = c.markdown();
     clean(&md);
-    let order: Vec<usize> =
-        ["| Titan", "| Argus", "| CRS PL1", "| Vendor X"].iter().map(|n| md.find(n).unwrap()).collect();
+    let order: Vec<usize> = ["| Titan |", "| Argus |", "| CRS PL1 |", "| Vendor X |"]
+        .iter()
+        .map(|n| md.find(n).unwrap_or_else(|| panic!("{n} in {md}")))
+        .collect();
     let mut by_score: Vec<(f64, usize)> =
         [0, 1, 2, 4].iter().zip(&order).map(|(&i, &at)| (runs[i].score.ts().unwrap(), at)).collect();
     by_score.sort_by(|a, b| b.0.total_cmp(&a.0));
@@ -61,6 +101,44 @@ fn the_comparison_ranks_by_score_and_prices_the_flagger() {
     let (argus, titan) = (runs[1].score.ts().unwrap(), runs[0].score.ts().unwrap());
     let (verb, gap) = if titan >= argus { ("costs", titan - argus) } else { ("adds", argus - titan) };
     assert!(md.contains(&format!("Hermes {verb} {gap:.1} points against Titan alone")), "{md}");
+    assert!(md.contains("## Flaggers") && md.contains("| Hermes |"), "a flagger gets its own table");
+    assert!(md.contains("## Not run yet") && md.contains("| CRS PL4 | results/crs-pl4 |"));
+    assert!(md.contains("not run by Themis"));
+}
+
+#[test]
+fn the_comparison_flags_what_makes_a_row_unlike_the_others() {
+    let mut runs = runs();
+    runs[2].score.data_version = "data-0".into();
+    runs[0].score.themis_version = "0.0.9".into();
+    let c = lineup(&runs);
+    let flags = |waf: &str| c.entries.iter().find(|e| e.waf == waf).unwrap().flags.join("; ");
+    assert!(flags("crs-pl1").contains("other data version - data-0"), "{}", flags("crs-pl1"));
+    assert!(flags("titan").contains("scored by Themis 0.0.9"), "{}", flags("titan"));
+    assert!(flags("partial").contains("partial"), "{}", flags("partial"));
+    assert!(flags("partial").contains("crawl3-check"), "{}", flags("partial"));
+    assert!(flags("argus").contains("WCP not run"));
+    assert!(!flags("argus").contains("data"), "{}", flags("argus"));
+    assert!(c.entries.iter().find(|e| e.waf == "crs-pl4").unwrap().flags.is_empty());
+}
+
+#[test]
+fn a_wide_comparison_cuts_its_matrices_and_keeps_group_colors() {
+    let runs = runs();
+    let mut c = lineup(&runs);
+    let extra: Vec<Entry> = (0..6)
+        .map(|i| Entry { label: format!("Copy {i}"), ..entry(&runs[0], &format!("copy-{i}"), "Titan") })
+        .collect();
+    c.entries.extend(extra);
+    let html = c.html();
+    clean(&html);
+    let matrices = html.matches(r#"<table class="matrix""#).count();
+    assert!(matrices >= 8 && matrices.is_multiple_of(2), "every matrix of ten deciders is cut in two - {matrices}");
+    let titan = c.color(&c.entries[1]);
+    assert!(c.entries.iter().filter(|e| e.group == "Titan").all(|e| c.color(e) == titan));
+    assert_eq!(c.color(&c.entries[0]), compare::PALETTE[0]);
+    assert_ne!(c.color(&c.entries[0]), titan);
+    assert_eq!(c.json()["slots"].as_array().unwrap().len(), c.entries.len());
 }
 
 #[test]
@@ -72,11 +150,13 @@ fn the_html_stands_alone() {
     assert!(one.contains("data:font/woff2;base64,"));
     assert!(!one.contains("src=\"http") && !one.contains("href=\"http"));
     assert_eq!(one.matches("<svg").count(), 2);
-    let all = comparison_html(&runs);
+    assert!(one.contains(r#"<section class="page"><div class="keep"><h1>Methods</h1>"#));
+    assert!(report_html(&runs[4]).contains("Internal - not for publication"));
+    let all = lineup(&runs).html();
     clean(&all);
-    assert_eq!(all.matches(r#"<section class="page">"#).count(), runs.len() + 2);
-    assert!(all.contains("Attacks stopped against false alarms"));
-    assert!(all.contains("Internal - not for publication"));
+    assert!(all.starts_with("<!DOCTYPE html>"));
+    assert!(all.contains("Attacks stopped (R) against false alarms (F)"));
+    assert!(all.matches("<svg").count() >= 4, "TS-1 bars, the scatter, the published WCP and speed");
 }
 
 #[test]
