@@ -1,0 +1,23 @@
+//! The types every Themis crate shares: requests as they go on the wire, a set's ids and their digest, how a request
+//! ended for a subject, and the role a subject is scored in.
+
+pub mod bits;
+pub mod ids;
+pub mod outcome;
+pub mod request;
+pub mod role;
+
+pub use bits::Bits;
+pub use ids::{IdError, Ids, ids_digest};
+pub use outcome::{Outcome, Unanswered, Verdict};
+pub use request::{HeaderIter, Request, RequestRef, Requests, request_digest};
+pub use role::Role;
+
+/// a row's label - benign or attack, or none for a set that carries no labels
+pub type Label = u8;
+pub const BENIGN: Label = 0;
+pub const ATTACK: Label = 1;
+pub const UNLABELED: Label = u8::MAX;
+
+/// the version of Themis itself, which is not the version of any set or subject it reads
+pub const THEMIS_VERSION: &str = env!("CARGO_PKG_VERSION");

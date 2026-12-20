@@ -1,0 +1,22 @@
+[package]
+name = "themis-decisions"
+description = "decisions - reading them from parquet, CSV or JSON lines and their compact canonical form"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+themis-core.workspace = true
+anyhow.workspace = true
+thiserror.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+csv.workspace = true
+zstd.workspace = true
+sha2.workspace = true
+hex.workspace = true
+parquet.workspace = true
+arrow-array.workspace = true
+arrow-schema.workspace = true

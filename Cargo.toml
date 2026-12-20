@@ -1,0 +1,49 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+license = "UNLICENSED"
+publish = false
+
+[workspace.dependencies]
+themis-core = { path = "crates/themis-core" }
+themis-data = { path = "crates/themis-data" }
+themis-decisions = { path = "crates/themis-decisions" }
+themis-metrics = { path = "crates/themis-metrics" }
+themis-replay = { path = "crates/themis-replay" }
+themis-subjects = { path = "crates/themis-subjects" }
+themis-results = { path = "crates/themis-results" }
+
+anyhow = "1.0.105"
+thiserror = "2.0.21"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+toml = "1.2.3"
+sha2 = "0.11.3"
+hex = "0.4.3"
+rayon = "1.12.0"
+memchr = "2.8.4"
+csv = "1.4.0"
+chrono = { version = "0.4.46", default-features = false, features = ["clock", "std", "serde"] }
+clap = { version = "4.6.10", features = ["derive"] }
+tokio = { version = "1.54.2", features = ["rt-multi-thread", "net", "io-util", "time", "sync", "macros"] }
+parquet = { version = "60.2.0", default-features = false, features = ["arrow", "zstd", "snap", "lz4", "flate2-zlib-rs", "simdutf8"] }
+arrow-array = "60.2.0"
+arrow-schema = "60.2.0"
+arrow-buffer = "60.2.0"
+zstd = "0.14.5"
+
+[profile.release]
+codegen-units = 1
+lto = "thin"
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.test.package."*"]
+opt-level = 2
