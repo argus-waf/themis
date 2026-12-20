@@ -58,6 +58,12 @@ pub struct RunArgs {
     /// for a pipeline - the decider's url instead of its manifest's
     #[arg(long)]
     pub decider_url: Option<String>,
+    /// for a pipeline - serve this subject as the flagger instead of the one its manifest composes
+    #[arg(long)]
+    pub flagger: Option<String>,
+    /// for a pipeline - serve this subject as the decider instead, such as titan-cuda on the desktop
+    #[arg(long)]
+    pub decider: Option<String>,
     /// connections per subject - the logical CPUs by default
     #[arg(long)]
     pub concurrency: Option<usize>,
@@ -233,23 +239,37 @@ fn decisions_of(set: &str, sha: &str, table: &SetTable, outcomes: &[Outcome]) ->
 pub fn run(repo: &Path, a: &RunArgs) -> Result<ExitCode> {
     let m = repo::manifest(repo)?;
     let l = themis_subjects::find(repo, &a.target.waf)?;
-    let s = &l.subject;
-    ensure!(s.kind != Kind::Decisions, "{} is scored from a decisions file, not run", s.name);
-    let live_pipeline = s.kind == Kind::Compose;
+    let mut l = l;
+    ensure!(l.subject.kind != Kind::Decisions, "{} is scored from a decisions file, not run", l.subject.name);
+    let live_pipeline = l.subject.kind == Kind::Compose;
+    ensure!(
+        live_pipeline || (a.flagger.is_none() && a.decider.is_none()),
+        "--flagger and --decider swap a pipeline's stages - {} is not a pipeline",
+        l.subject.name
+    );
     let stages = if live_pipeline {
-        let c = s.compose.as_ref().expect("checked");
-        ensure!(c.combine.is_empty() || c.combine == "and", "{}: only combine = \"and\" runs live", s.name);
-        let f = themis_subjects::find(repo, &c.flagger)?;
+        let c = l.subject.compose.clone().expect("checked");
+        ensure!(c.combine.is_empty() || c.combine == "and", "{}: only combine = \"and\" runs live", l.subject.name);
+        let f = themis_subjects::find(repo, a.flagger.as_deref().unwrap_or(&c.flagger))?;
+        let d = themis_subjects::find(repo, a.decider.as_deref().unwrap_or(&c.decider))?;
+        ensure!(f.subject.role == Role::Flagger, "{} is not a flagger", f.subject.name);
+        ensure!(d.subject.role == Role::Decider, "{} is not a decider", d.subject.name);
         ensure!(
             f.subject.declared == Declared::default(),
             "{}: a live cascade forwards on the flagger's block profile alone - {} declares more",
-            s.name,
+            l.subject.name,
             f.subject.name
         );
-        Some((f, themis_subjects::find(repo, &c.decider)?))
+        if f.subject.name != c.flagger || d.subject.name != c.decider {
+            let (fs, ds) = (&f.subject, &d.subject);
+            l.subject.version = format!("{}-{}+{}-{}", fs.family, fs.version, ds.family, ds.version);
+            l.subject.facts.insert("stages".into(), format!("{} then {}, swapped in for this run", fs.name, ds.name));
+        }
+        Some((f, d))
     } else {
         None
     };
+    let s = &l.subject;
     let ours = !s.third_party;
     let mut names: Vec<String> = a.sets.clone().unwrap_or_else(|| DEFAULT_SETS.iter().map(|s| s.to_string()).collect());
     if a.no_wcp {
@@ -277,6 +297,8 @@ pub fn run(repo: &Path, a: &RunArgs) -> Result<ExitCode> {
         entries.push(e);
     }
     ensure!(!entries.is_empty(), "no sets to send");
+    // a budgeted set goes last so a run that breaks on an open set never spends a look
+    entries.sort_by_key(|e| e.class.needs_look());
     let ledger = Ledger::load(&repo.join("results").join("ledger.jsonl"))?;
     for e in entries.iter().filter(|e| e.class.needs_look() && ours) {
         ensure!(
