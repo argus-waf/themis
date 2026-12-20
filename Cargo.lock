@@ -1093,7 +1093,9 @@ name = "themis-subjects"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "hex",
  "serde",
+ "sha2",
  "themis-core",
  "themis-decisions",
  "themis-replay",
