@@ -186,6 +186,7 @@ fn speed(name: &str, p50: f64) -> SpeedSummary {
         translated: false,
         headline: true,
         notes: Vec::new(),
+        allow_dirty: false,
     }
 }
 

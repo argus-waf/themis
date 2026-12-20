@@ -148,6 +148,20 @@ fn a_timeout_other_than_the_default_is_shown_and_flagged() {
 }
 
 #[test]
+fn a_dirty_build_is_shown_and_flagged() {
+    let mut runs = runs();
+    runs[0].run.runner = "tester".into();
+    runs[0].run.allow_dirty = true;
+    runs[2].speed.as_mut().unwrap().allow_dirty = true;
+    assert!(detailed_md(&runs[0]).contains("- build: uncommitted changes, run under --allow-dirty"));
+    let c = lineup(&runs);
+    let flags = |waf: &str| c.entries.iter().find(|e| e.waf == waf).unwrap().flags.join("; ");
+    assert!(flags("titan").contains("built from uncommitted code (--allow-dirty)"), "{}", flags("titan"));
+    assert!(flags("crs-pl1").contains("speed timed by uncommitted code"), "{}", flags("crs-pl1"));
+    assert!(!flags("argus").contains("uncommitted"));
+}
+
+#[test]
 fn a_degraded_set_beside_the_score_is_marked_and_the_score_stands() {
     let mut runs = runs();
     let gate = runs[0].score.sets.iter_mut().find(|s| s.name == "gate").unwrap();

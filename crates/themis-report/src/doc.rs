@@ -734,6 +734,9 @@ pub fn environment(run: &RunSummary) -> Vec<Block> {
         if !r.timeouts.is_empty() {
             rows.push(("timeout".into(), crate::fmt::timeouts(&r.timeouts)));
         }
+        if r.allow_dirty {
+            rows.push(("build".into(), "uncommitted changes, run under --allow-dirty - not an official run".into()));
+        }
         groups.push(("Run".to_string(), rows));
     }
     for sub in &e.subjects {

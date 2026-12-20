@@ -56,6 +56,9 @@ pub struct SpeedSummary {
     /// true only when nothing above disqualifies the reading from a headline
     pub headline: bool,
     pub notes: Vec<String>,
+    /// timed by a build with uncommitted changes, under --allow-dirty
+    #[serde(default)]
+    pub allow_dirty: bool,
 }
 
 /// proof that a look at a budgeted or sealed set was written to the ledger before the set is opened

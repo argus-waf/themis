@@ -150,6 +150,9 @@ pub fn flag(entries: &mut [Entry]) {
         {
             f.push(format!("scored by Themis {} with {}", s.themis_version, s.formula.id));
         }
+        if r.run.allow_dirty {
+            f.push("built from uncommitted code (--allow-dirty) - not an official run".into());
+        }
         let beside = s.degraded_beside();
         if !beside.is_empty() {
             f.push(format!(
@@ -188,6 +191,9 @@ pub fn flag(entries: &mut [Entry]) {
         }
         if label.as_deref().is_some_and(|l| l != s.label) {
             f.push(format!("labelled {}", s.label));
+        }
+        if r.speed.as_ref().is_some_and(|sp| sp.allow_dirty) {
+            f.push("speed timed by uncommitted code (--allow-dirty)".into());
         }
         if let Some(sp) = &r.speed
             && !sp.headline

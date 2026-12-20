@@ -189,6 +189,7 @@ pub fn composed(repo: &Path, a: &RunArgs, mut l: Loaded) -> Result<ExitCode> {
             data_version: m.version.clone(),
             data_manifest_sha256: m.sha256.clone(),
             wcp: wcp.into(),
+            allow_dirty: a.allow_dirty,
             sets,
             probes: serde_json::Value::Null,
             environment: environment(&[&l, &f, &d]),

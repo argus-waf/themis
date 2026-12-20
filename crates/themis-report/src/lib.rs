@@ -65,6 +65,9 @@ pub struct RunMeta {
     /// seconds one request's answer could take, with the sets sent under it - empty for runs made before --timeout
     #[serde(default)]
     pub timeouts: BTreeMap<u64, Vec<String>>,
+    /// sent from a build with uncommitted changes, under --allow-dirty
+    #[serde(default)]
+    pub allow_dirty: bool,
 }
 
 /// what `themis run --timeout` defaults to, in seconds - a run with any other value is flagged in the comparison

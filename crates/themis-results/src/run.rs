@@ -62,6 +62,9 @@ pub struct RunRecord {
     pub data_manifest_sha256: String,
     /// "run" or "not_run"
     pub wcp: String,
+    /// themis ran from a build with uncommitted changes, under --allow-dirty - never an official run
+    #[serde(default)]
+    pub allow_dirty: bool,
     pub sets: Vec<RunSet>,
     pub probes: serde_json::Value,
     pub environment: Environment,

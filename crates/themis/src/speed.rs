@@ -52,6 +52,9 @@ pub struct SpeedArgs {
     /// the run folder speed.json goes into - the WAF's newest run by default
     #[arg(long)]
     pub run: Option<PathBuf>,
+    /// time from a build with uncommitted changes - recorded in speed.json and flagged, never an official reading
+    #[arg(long)]
+    pub allow_dirty: bool,
 }
 
 pub(crate) fn newest_run(repo: &Path, waf: &str) -> Result<PathBuf> {
@@ -71,6 +74,7 @@ pub(crate) fn newest_run(repo: &Path, waf: &str) -> Result<PathBuf> {
 }
 
 pub fn speed(repo: &Path, a: &SpeedArgs) -> Result<ExitCode> {
+    crate::run::dirty_gate(crate::COMMIT, a.allow_dirty)?;
     let m = repo::manifest(repo)?;
     let entry = m.set(SUITE).context("data-1 has no speed suite")?;
     let path = entry.path(repo)?;
@@ -244,7 +248,10 @@ pub fn speed(repo: &Path, a: &SpeedArgs) -> Result<ExitCode> {
         servers: servers.finish(),
     };
     drop(servers);
-    let report = themis_speed::summarize(&reading, Roles::default(), &w.table.labels, &info, &StatsOptions::default())?;
+    let mut report =
+        themis_speed::summarize(&reading, Roles::default(), &w.table.labels, &info, &StatsOptions::default())?;
+    report.themis_commit = crate::COMMIT.into();
+    report.allow_dirty = a.allow_dirty;
     dir.write_json("speed/speed.json", &report)?;
     for k in [Kind::Browsing, Kind::Attack, Kind::All] {
         if let Some(s) = report.summary(k) {

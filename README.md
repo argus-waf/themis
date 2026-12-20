@@ -251,6 +251,7 @@ Stage only your WAF's folder. Files outside it (`results/index.json`, the leader
 | `status: degraded` | the WAF dropped or stalled requests: usually rate limiting, a connection limit, or the WAF running out of resources | check the run's unanswered counts by kind in `report.md`, turn off volume-based features (and record it), give the WAF more resources, then run again with a new label. Keep the degraded run |
 | `status: subject_down` | the WAF stopped answering mid-run | bring it back, then run again with a new label |
 | `themis speed` refuses a busy machine | something else is using the CPU | close it and retry. Use `--allow-busy` only if your human says so; that reading never counts |
+| `built from uncommitted changes` | Themis's own code (crates/, Cargo files) differs from its commit | `git stash` or commit the change, rebuild, rerun. `--allow-dirty` only for a test run your human asked for: it is recorded and flagged, never official |
 | `themis check` fails | a file under `results/` was changed by hand, or a required `WAF.toml` field is empty | restore Themis's files with `git checkout`, fill the field, rerun the check |
 
 ## Reference

@@ -217,6 +217,11 @@ pub struct SpeedReport {
     pub notes: Vec<String>,
     #[serde(default)]
     pub servers: Vec<ServerRecord>,
+    /// the themis build that timed it - a -dirty one only under --allow-dirty
+    #[serde(default)]
+    pub themis_commit: String,
+    #[serde(default)]
+    pub allow_dirty: bool,
 }
 
 impl SpeedReport {
@@ -247,6 +252,7 @@ impl SpeedReport {
             translated: self.translated,
             headline: k.headline,
             notes: self.notes.iter().chain(&k.notes).cloned().collect(),
+            allow_dirty: self.allow_dirty,
         })
     }
 
@@ -362,6 +368,8 @@ pub fn summarize(
         gate: info.gate.clone(),
         notes,
         servers: info.servers.clone(),
+        themis_commit: String::new(),
+        allow_dirty: false,
     })
 }
 

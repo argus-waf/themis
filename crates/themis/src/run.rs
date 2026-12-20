@@ -68,6 +68,9 @@ pub struct RunArgs {
     /// connections per subject - the logical CPUs by default
     #[arg(long)]
     pub concurrency: Option<usize>,
+    /// run from a build with uncommitted changes - recorded in run.json and flagged, never an official run
+    #[arg(long)]
+    pub allow_dirty: bool,
     /// seconds one request's whole answer may take before it counts as unanswered
     #[arg(long, default_value_t = themis_report::DEFAULT_TIMEOUT_S, value_parser = clap::value_parser!(u64).range(1..))]
     pub timeout: u64,
@@ -462,7 +465,18 @@ pub(crate) fn stages_of(repo: &Path, a: &RunArgs, l: &mut Loaded) -> Result<Opti
     })
 }
 
+/// official runs and readings come only from committed code
+pub(crate) fn dirty_gate(commit: &str, allow: bool) -> Result<()> {
+    ensure!(
+        allow || !commit.ends_with("-dirty"),
+        "this themis was built from uncommitted changes ({commit}) - commit them and rebuild, or pass --allow-dirty \
+         for a run that is recorded as such and never official"
+    );
+    Ok(())
+}
+
 pub fn run(repo: &Path, a: &RunArgs) -> Result<ExitCode> {
+    dirty_gate(crate::COMMIT, a.allow_dirty)?;
     let m = repo::manifest(repo)?;
     let l = themis_subjects::find(repo, &a.target.waf)?;
     let mut l = l;
@@ -561,6 +575,7 @@ pub fn run(repo: &Path, a: &RunArgs) -> Result<ExitCode> {
             data_version: m.version.clone(),
             data_manifest_sha256: m.sha256.clone(),
             wcp: if names.iter().any(|n| n == "wcp-diag") { "run".into() } else { "not_run".into() },
+            allow_dirty: a.allow_dirty,
             environment: env.clone(),
             ..Default::default()
         };
@@ -577,6 +592,7 @@ pub fn run(repo: &Path, a: &RunArgs) -> Result<ExitCode> {
                     fresh.runner,
                     fresh.themis_commit
                 ));
+                r.allow_dirty |= a.allow_dirty;
                 if added.contains(&"wcp-diag") {
                     r.wcp = "run".into();
                     r.notes.retain(|n| !n.starts_with("WCP: not run"));
@@ -1057,6 +1073,7 @@ pub fn summary(record: &RunRecord, l: &Loaded, score: &Score) -> themis_report::
             notes: record.notes.clone(),
             decider_release: release,
             timeouts: timeouts_of(record),
+            allow_dirty: record.allow_dirty,
         },
     }
 }
@@ -1212,6 +1229,22 @@ mod tests {
         assert_eq!(got.len(), 2);
         assert_eq!(got[&30], ["placed-eval", "gate"]);
         assert_eq!(got[&120], ["wcp-diag"]);
+    }
+
+    #[test]
+    fn a_dirty_build_runs_only_when_allowed_and_says_so() {
+        assert!(dirty_gate("43b80befad45", false).is_ok());
+        let err = dirty_gate("43b80befad45-dirty", false).unwrap_err().to_string();
+        assert!(err.contains("--allow-dirty") && err.contains("43b80befad45-dirty"), "{err}");
+        assert!(dirty_gate("43b80befad45-dirty", true).is_ok());
+        assert!(parse(&["--waf", "crs-pl1", "--allow-dirty"]).unwrap().allow_dirty);
+        assert!(!parse(&["--waf", "crs-pl1"]).unwrap().allow_dirty);
+        let old: RunRecord = serde_json::from_value(serde_json::to_value(RunRecord::default()).unwrap()).unwrap();
+        assert!(!old.allow_dirty);
+        let mut v = serde_json::to_value(RunRecord::default()).unwrap();
+        v.as_object_mut().unwrap().remove("allow_dirty");
+        let before: RunRecord = serde_json::from_value(v).unwrap();
+        assert!(!before.allow_dirty, "a run.json from before the flag reads as a clean build");
     }
 
     #[test]
