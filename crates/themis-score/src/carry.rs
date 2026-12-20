@@ -1,6 +1,6 @@
 use serde_json::Value;
 
-use crate::Score;
+use crate::{BudgetedAggregates, Score};
 
 /// the method of an interval taken from the aggregates kept at a look
 pub const KEPT: &str = "kept from the look";
@@ -36,7 +36,13 @@ fn walk(old: Option<&Value>, new: &mut Value, path: &str, carried: &mut Vec<Stri
                 return Err(format!("{path}.{k}: {v} now and {at_look} at the look - the point values must agree"));
             }
         }
-        *new = Value::Object(o.clone());
+        // the interval is the look's, but whether it is approximate follows from the spreads and the rule in force
+        let mut kept = o.clone();
+        if let Some(a) = m.get("approximate") {
+            kept.insert("approximate".into(), a.clone());
+        }
+        *new = Value::Object(kept);
+        reflag_value(new);
         carried.push(path.trim_start_matches('.').to_string());
         return Ok(());
     }
@@ -54,4 +60,80 @@ fn walk(old: Option<&Value>, new: &mut Value, path: &str, carried: &mut Vec<Stri
         _ => {}
     }
     Ok(())
+}
+
+/// a budgeted set's kept aggregates with every clustered rate's approximate mark read again from its stored spread
+/// and method - no number changes, and the rule is the one `Rate::clustered` applies today
+pub fn reflag(b: &BudgetedAggregates) -> BudgetedAggregates {
+    let mut v = serde_json::to_value(b).expect("kept aggregates serialize");
+    reflag_value(&mut v);
+    serde_json::from_value(v).expect("reflagging keeps the shape")
+}
+
+fn reflag_value(v: &mut Value) {
+    match v {
+        Value::Object(m) => {
+            let method = m.get("method").and_then(Value::as_str).map(str::to_string);
+            if let (Some(method), Some(Value::Object(s))) = (method, m.get_mut("spread"))
+                && let Some(w) = s.get("with_error").and_then(Value::as_u64)
+            {
+                s.insert("approximate".into(), Value::Bool(themis_metrics::approximate(w, &method)));
+            }
+            for x in m.values_mut() {
+                reflag_value(x);
+            }
+        }
+        Value::Array(a) => a.iter_mut().for_each(reflag_value),
+        _ => {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    fn without_marks(v: &mut Value) {
+        match v {
+            Value::Object(m) => {
+                m.remove("approximate");
+                m.values_mut().for_each(without_marks);
+            }
+            Value::Array(a) => a.iter_mut().for_each(without_marks),
+            _ => {}
+        }
+    }
+
+    #[test]
+    fn reflagging_reads_each_mark_again_and_moves_no_number() {
+        let spread = |w: u64, a: bool| json!({"clusters": 446, "with_error": w, "top5_share": 0.4, "approximate": a});
+        let mut v = json!({
+            "value": {"hits": 40, "n": 9000, "value": 0.0044, "lo": 0.003, "hi": 0.006,
+                      "method": "site-bootstrap-95/2000/s", "spread": spread(28, true)},
+            "cells": [{"key": "a", "rate": {"hits": 5, "n": 900, "method": "payload-bootstrap-95/2000/s", "spread": spread(5, false)}}],
+            "fallback": {"hits": 1, "n": 2, "method": "wilson-95", "spread": spread(40, false)},
+        });
+        let before = v.clone();
+        reflag_value(&mut v);
+        assert_eq!(v["value"]["spread"]["approximate"], false, "28 sites with an error is enough");
+        assert_eq!(v["cells"][0]["rate"]["spread"]["approximate"], true, "5 is not");
+        assert_eq!(v["fallback"]["spread"]["approximate"], true, "a wilson fallback always is");
+        let (mut a, mut b) = (before, v);
+        without_marks(&mut a);
+        without_marks(&mut b);
+        assert_eq!(a, b);
+    }
+
+    #[test]
+    fn a_kept_interval_takes_its_mark_from_the_new_score() {
+        let old = json!({"ts": {"value": 96.0, "lo": 95.1, "hi": 96.8, "method": KEPT, "approximate": true}});
+        let mut new = json!({"ts": {"value": 96.0, "lo": null, "hi": null, "method": KEPT, "approximate": false}});
+        let mut carried = Vec::new();
+        walk(Some(&old), &mut new, "", &mut carried).unwrap();
+        assert_eq!(new, json!({"ts": {"value": 96.0, "lo": 95.1, "hi": 96.8, "method": KEPT, "approximate": false}}));
+        assert_eq!(carried, ["ts"]);
+        let mut moved = json!({"ts": {"value": 95.0, "lo": null, "hi": null, "method": KEPT, "approximate": false}});
+        assert!(walk(Some(&old), &mut moved, "", &mut Vec::new()).is_err(), "a point value may never move");
+    }
 }

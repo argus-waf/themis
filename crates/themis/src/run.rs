@@ -1145,7 +1145,6 @@ pub(crate) fn write_outputs(
     dir.seal()
 }
 
-/// re-scores a run from its stored decisions - budgeted sets from the aggregates kept at their look
 /// a run scored again from its stored decisions - figures that need a budgeted set's per-row decisions are taken
 /// from the score written at the look, and `carried` names them
 pub struct Rescored {
@@ -1154,6 +1153,30 @@ pub struct Rescored {
     pub old: Score,
     pub score: Score,
     pub carried: Vec<String>,
+    /// a live pipeline's first stage, scored again from its own stored decisions
+    pub stage1: Option<Stage1>,
+}
+
+pub struct Stage1 {
+    pub loaded: Loaded,
+    pub old: Score,
+    pub score: Score,
+}
+
+impl Rescored {
+    pub fn same(&self) -> bool {
+        self.score == self.old && self.stage1.as_ref().is_none_or(|s| s.score == s.old)
+    }
+}
+
+fn read_score(p: &Path) -> Result<Score> {
+    serde_json::from_slice(&std::fs::read(p)?).with_context(|| format!("reading {}", p.display()))
+}
+
+fn loaded_of(repo: &Path, rec: &SubjectRecord) -> Result<Loaded> {
+    Loaded::read(&repo.join(&rec.manifest_path))
+        .or_else(|_| themis_subjects::find(repo, &rec.name))
+        .with_context(|| format!("{}'s manifest", rec.name))
 }
 
 pub fn rescore_run(repo: &Path, path: &Path) -> Result<Rescored> {
@@ -1166,11 +1189,13 @@ pub fn rescore_run(repo: &Path, path: &Path) -> Result<Rescored> {
         record.data_version,
         m.version
     );
-    let manifest_path = repo.join(&record.subject.manifest_path);
-    let l = Loaded::read(&manifest_path)
-        .or_else(|_| themis_subjects::find(repo, &record.waf))
-        .context("the run's subject manifest")?;
-    let old: Score = serde_json::from_slice(&std::fs::read(path.join("score.json"))?).context("reading score.json")?;
+    let l = loaded_of(repo, &record.subject).context("the run's subject manifest")?;
+    let old = read_score(&path.join("score.json"))?;
+    let first = record
+        .components
+        .iter()
+        .find(|c| c.role == Some(Role::Flagger))
+        .filter(|c| path.join("stages").join(&c.name).join("score.json").exists());
     let mut tables = Vec::new();
     for s in record.sets.iter().filter(|s| s.kept == "decisions") {
         let entry = m.set(&s.name).with_context(|| format!("data-1 has no {}", s.name))?;
@@ -1184,35 +1209,97 @@ pub fn rescore_run(repo: &Path, path: &Path) -> Result<Rescored> {
         let table = read_table_entry(repo, entry, None)?;
         let d = SetDecisions::read(&path.join(format!("decisions/{}.tdec", s.name)))?;
         ensure!(d.digest() == s.decisions_sha256, "{}: the stored decisions don't match run.json", s.name);
-        tables.push((entry.clone(), table, d));
+        let d1 = match first {
+            Some(f) => Some(SetDecisions::read(&path.join(format!("stages/{}/decisions/{}.tdec", f.name, s.name)))?),
+            None => None,
+        };
+        tables.push((entry.clone(), table, d, d1));
     }
-    let sets = tables
-        .iter()
-        .map(|(e, t, d)| SetInput { name: &e.name, class: e.class, sha256: &e.sha256, table: t, decisions: d })
-        .collect();
-    let input = RunInput {
+    let input = |old: &Score, stage: bool| RunInput {
         subject: old.subject.clone(),
         data_version: &m.version,
         policy: old.policy,
         declared: old.declared.clone(),
-        sets,
+        sets: tables
+            .iter()
+            .map(|(e, t, d, d1)| SetInput {
+                name: &e.name,
+                class: e.class,
+                sha256: &e.sha256,
+                table: t,
+                decisions: if stage { d1.as_ref().expect("read beside its set") } else { d },
+            })
+            .collect(),
         stored: old.stored.clone(),
-        pipeline: old.pipeline.as_ref().and_then(|p| p.breakdown.clone()),
-        components: old.pipeline.as_ref().and_then(|p| p.components.clone()),
+        pipeline: if stage { None } else { old.pipeline.as_ref().and_then(|p| p.breakdown.clone()) },
+        components: if stage { None } else { old.pipeline.as_ref().and_then(|p| p.components.clone()) },
     };
-    let mut score = themis_score::score(&input)?;
+    let mut score = themis_score::score(&input(&old, false))?;
     let carried = themis_score::carry_kept(&old, &mut score).map_err(|e| anyhow::anyhow!(e))?;
-    Ok(Rescored { record, loaded: l, old, score, carried })
+    let stage1 = match first {
+        Some(f) => {
+            let old1 = read_score(&path.join("stages").join(&f.name).join("score.json"))?;
+            let mut s1 = themis_score::score(&input(&old1, true))?;
+            themis_score::carry_kept(&old1, &mut s1).map_err(|e| anyhow::anyhow!(e))?;
+            Some(Stage1 { loaded: loaded_of(repo, f)?, old: old1, score: s1 })
+        }
+        None => None,
+    };
+    Ok(Rescored { record, loaded: l, old, score, carried, stage1 })
 }
 
-pub fn rescore(repo: &Path, path: &Path) -> Result<ExitCode> {
-    let Rescored { record, loaded: l, score, carried, .. } = rescore_run(repo, path)?;
-    if !carried.is_empty() {
-        println!("kept from the look, not re-drawn: {}", carried.join(", "));
+#[derive(clap::Args, Clone, Debug)]
+pub struct RescoreArgs {
+    /// the run folder to score again from its stored decisions
+    #[arg(long)]
+    pub run: std::path::PathBuf,
+    /// why it is scored again - written into the run's notes
+    #[arg(long)]
+    pub why: Option<String>,
+    /// print what would change and write nothing
+    #[arg(long)]
+    pub dry_run: bool,
+}
+
+/// a run note saying when, by which build and why its scores were written again
+pub(crate) fn rescore_note(commit: &str, date: &str, why: &str) -> String {
+    format!("re-scored with themis {commit} on {date} - {why}")
+}
+
+pub fn rescore(repo: &Path, a: &RescoreArgs) -> Result<ExitCode> {
+    let dir = RunDir::open(&a.run)?;
+    dir.check_sealed().context("the run folder changed since Themis wrote it - restore it before re-scoring")?;
+    let r = rescore_run(repo, &a.run)?;
+    let rel = repo::rel(repo, &a.run);
+    if !r.carried.is_empty() {
+        println!("kept from the look, not re-drawn: {}", r.carried.join(", "));
     }
-    let dir = RunDir::open(path)?;
-    write_outputs(repo, &dir, &record, &l, &score, None)?;
-    println!("{}: {}", repo::rel(repo, path), score.status.as_str());
+    let mut changes = crate::tools::changes(&r.old, &r.score)?;
+    if let Some(s) = &r.stage1 {
+        let prefix = format!("stages/{}", s.loaded.subject.name);
+        changes.extend(
+            crate::tools::changes(&s.old, &s.score)?.into_iter().map(|(p, a, b)| (format!("{prefix}{p}"), a, b)),
+        );
+    }
+    if changes.is_empty() {
+        println!("{rel}: re-scored, same - nothing to write");
+        return Ok(ExitCode::SUCCESS);
+    }
+    for (path, was, now) in &changes {
+        println!("  {path}: {was} -> {now}");
+    }
+    println!("{rel}: {} values change", changes.len());
+    if a.dry_run {
+        return Ok(ExitCode::SUCCESS);
+    }
+    dirty_gate(crate::COMMIT, false)?;
+    let why = a.why.as_deref().context("say why with --why - it goes into the run's notes")?;
+    let mut record = r.record.clone();
+    let date = chrono::Utc::now().format("%Y-%m-%d").to_string();
+    record.notes.push(rescore_note(crate::COMMIT, &date, why));
+    let stage1 = r.stage1.as_ref().map(|s| (s.loaded.clone(), &s.score));
+    write_outputs(repo, &dir, &record, &r.loaded, &r.score, stage1)?;
+    println!("{rel}: written - {}", record.status);
     Ok(ExitCode::SUCCESS)
 }
 
@@ -1259,6 +1346,25 @@ mod tests {
         assert_eq!(got.len(), 2);
         assert_eq!(got[&30], ["placed-eval", "gate"]);
         assert_eq!(got[&120], ["wcp-diag"]);
+    }
+
+    #[test]
+    fn a_rescore_says_when_by_which_build_and_why() {
+        assert_eq!(
+            rescore_note("463a197c1d2e", "2026-12-21", "approximate flag rule fixed"),
+            "re-scored with themis 463a197c1d2e on 2026-12-21 - approximate flag rule fixed"
+        );
+        let a = |args: &[&str]| {
+            #[derive(clap::Parser)]
+            struct L {
+                #[command(flatten)]
+                r: RescoreArgs,
+            }
+            <L as clap::Parser>::try_parse_from(["themis"].iter().chain(args)).map(|l| l.r)
+        };
+        let r = a(&["--run", "results/argus/x", "--why", "flag fix", "--dry-run"]).unwrap();
+        assert!(r.dry_run && r.why.as_deref() == Some("flag fix"));
+        assert!(a(&["--why", "x"]).is_err(), "a run folder is required");
     }
 
     #[test]

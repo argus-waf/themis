@@ -6,6 +6,12 @@ use crate::{Bootstrap, Counts, wilson, z_for};
 /// review's simulation on crawl3-check's design read 50% to 84% with 1 to 4 such sites
 pub const APPROXIMATE_BELOW: u64 = 20;
 
+/// whether a clustered rate's interval is approximate - fewer than 20 clusters carry an error, or the bootstrap was
+/// unusable and the rate fell back to wilson
+pub fn approximate(with_error: u64, method: &str) -> bool {
+    (with_error > 0 && with_error < APPROXIMATE_BELOW) || method.starts_with("wilson-")
+}
+
 /// how a clustered rate's errors spread over its clusters - false alarms for benign rows, misses for attacks
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Spread {
@@ -113,8 +119,7 @@ impl Rate {
             let i = wilson(c.hits, c.n, confidence).expect("n > 0");
             (i.lo, i.hi, format!("wilson-{}", crate::percent_label(confidence)))
         };
-        let degenerate = !method.starts_with("cluster-");
-        let spread = Spread { approximate: spread.approximate || degenerate, ..spread };
+        let spread = Spread { approximate: approximate(spread.with_error, &method), ..spread };
         Rate { hits: c.hits, n: c.n, value, lo: Some(lo), hi: Some(hi), method, spread: Some(spread) }
     }
 }
@@ -235,6 +240,29 @@ mod tests {
         assert_eq!(r.method, "wilson-95");
         assert!(r.lo.unwrap() < r.hi.unwrap() && r.spread.unwrap().approximate);
         assert_eq!(Rate::clustered(Counts::default(), [], None, "x".into(), 0.95), Rate::empty());
+    }
+
+    #[test]
+    fn a_named_bootstrap_is_approximate_only_below_twenty_clusters_with_an_error() {
+        let read = |errors: u64, name: &str| {
+            let clusters: Vec<(u64, u64)> = (0..100).map(|i| (10, u64::from(i < errors))).collect();
+            let total = Counts::new(1000 - errors, 1000);
+            let cfg = BootstrapConfig::new("named");
+            let boot = cluster_bootstrap(clusters.len(), &cfg, |w| {
+                let hit: u64 = w.iter().zip(&clusters).map(|(&k, c)| u64::from(k) * (c.0 - c.1)).sum();
+                let n: u64 = w.iter().zip(&clusters).map(|(&k, c)| u64::from(k) * c.0).sum();
+                hit as f64 / n as f64
+            });
+            Rate::clustered(total, clusters.iter().copied(), Some(&boot), cfg.method(name), 0.95)
+        };
+        for name in ["payload-bootstrap", "site-bootstrap", "cluster-bootstrap"] {
+            let many = read(25, name);
+            assert!(many.method.starts_with(name), "{}", many.method);
+            assert!(!many.spread.unwrap().approximate, "{name} with 25 clusters carrying an error");
+            let few = read(5, name);
+            assert!(few.method.starts_with(name));
+            assert!(few.spread.unwrap().approximate, "{name} with 5 clusters carrying an error");
+        }
     }
 
     #[test]

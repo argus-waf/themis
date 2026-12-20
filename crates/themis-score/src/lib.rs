@@ -20,7 +20,7 @@ use themis_core::{Declared, Policy, Role, SetClass, SetTable};
 use themis_decisions::{CascadeBreakdown, SetDecisions};
 use themis_metrics::{Counts, Rate};
 
-pub use carry::{KEPT, NEEDS_THE_LOOK, carry_kept};
+pub use carry::{KEPT, NEEDS_THE_LOOK, carry_kept, reflag};
 pub use compare::{ComparableRun, Comparison, Delta, Flips, LocationDelta, RunRef, SetDelta, compare};
 pub use model::*;
 pub use ts1::ts1;
@@ -120,16 +120,17 @@ const NEEDS_LOOK: &str = "crawl3-check keeps no per-row decisions after its look
                           decisions and is not printed";
 
 pub fn score(input: &RunInput<'_>) -> Result<Score, ScoreError> {
-    if input.sets.is_empty() && input.stored.is_empty() {
+    let stored_in: Vec<BudgetedAggregates> = input.stored.iter().map(reflag).collect();
+    if input.sets.is_empty() && stored_in.is_empty() {
         return Err(ScoreError::NoSets);
     }
     let mut names = BTreeSet::new();
-    for n in input.sets.iter().map(|s| s.name).chain(input.stored.iter().map(|s| s.set.as_str())) {
+    for n in input.sets.iter().map(|s| s.name).chain(stored_in.iter().map(|s| s.set.as_str())) {
         if !names.insert(n) {
             return Err(ScoreError::DuplicateSet(n.to_string()));
         }
     }
-    for s in &input.stored {
+    for s in &stored_in {
         let refuse = |message: &str| Err(ScoreError::Stored { set: s.set.clone(), message: message.into() });
         if !s.class.needs_look() {
             return refuse("an open set is scored from its decisions, never from kept aggregates");
@@ -146,7 +147,7 @@ pub fn score(input: &RunInput<'_>) -> Result<Score, ScoreError> {
         prepared.par_iter().map(|p| numbers::set_score(p, kept(p.input.class))).collect::<Result<_, _>>()?;
     let placed = prepared.iter().find(|p| p.name() == PLACED_EVAL);
     let crawl = prepared.iter().find(|p| p.name() == CRAWL3_CHECK);
-    let stored_crawl = input.stored.iter().find(|s| s.set == CRAWL3_CHECK);
+    let stored_crawl = stored_in.iter().find(|s| s.set == CRAWL3_CHECK);
     let (r, f) =
         rayon::join(|| placed.map(ts1::paired_recall).transpose(), || crawl.map(ts1::false_alarms).transpose());
     let (r, f) = (r?, f?);
@@ -159,7 +160,7 @@ pub fn score(input: &RunInput<'_>) -> Result<Score, ScoreError> {
     }
     let role = input.subject.role;
     let mut notes = Vec::new();
-    let all_sets: Vec<&SetScore> = sets.iter().chain(input.stored.iter().map(|s| &s.numbers)).collect();
+    let all_sets: Vec<&SetScore> = sets.iter().chain(stored_in.iter().map(|s| &s.numbers)).collect();
     for s in all_sets.iter().filter(|s| s.answers.degraded) {
         let what = if s.in_score {
             "so the run is degraded and has no Themis score"
@@ -274,9 +275,9 @@ pub fn score(input: &RunInput<'_>) -> Result<Score, ScoreError> {
             joint,
         });
     }
-    stored.extend(input.stored.iter().cloned());
+    stored.extend(stored_in.iter().cloned());
     stored.sort_by_key(|s| rank(&s.set));
-    sets.extend(input.stored.iter().map(|s| s.numbers.clone()));
+    sets.extend(stored_in.iter().map(|s| s.numbers.clone()));
     sets.sort_by_key(|s| rank(&s.name));
     let wcp_view = sets.iter().find(|s| s.name == WCP_DIAG).map(|s| s.ba.clone());
     let wcp = match prepared.iter().find(|p| p.name() == WCP_DIAG) {

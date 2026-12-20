@@ -165,7 +165,7 @@ pub fn verify(repo: &Path, data_only: bool) -> Result<ExitCode> {
         for p in themis_results::runs(repo)? {
             let rel = repo::rel(repo, &p);
             match run::rescore_run(repo, &p) {
-                Ok(r) if r.score == r.old => {
+                Ok(r) if r.same() => {
                     println!("{rel}: re-scored, same");
                     if !r.carried.is_empty() {
                         println!(
@@ -176,8 +176,13 @@ pub fn verify(repo: &Path, data_only: bool) -> Result<ExitCode> {
                 }
                 Ok(r) => {
                     println!("{rel}: re-scored, DIFFERENT from score.json");
-                    let mut at = Vec::new();
-                    differences(&serde_json::to_value(&r.old)?, &serde_json::to_value(&r.score)?, "", &mut at);
+                    let mut at = changes(&r.old, &r.score)?;
+                    if let Some(s) = &r.stage1 {
+                        let stage = format!("stages/{}", s.loaded.subject.name);
+                        at.extend(
+                            changes(&s.old, &s.score)?.into_iter().map(|(p, a, b)| (format!("{stage}{p}"), a, b)),
+                        );
+                    }
                     for (path, was, now) in at.iter().take(12) {
                         println!("  {path}: {was} in score.json, {now} re-scored");
                     }
@@ -192,6 +197,13 @@ pub fn verify(repo: &Path, data_only: bool) -> Result<ExitCode> {
     }
     println!("{}", if bad == 0 { "verify: ok" } else { "verify: FAILED" });
     Ok(if bad == 0 { ExitCode::SUCCESS } else { ExitCode::from(1) })
+}
+
+/// every value that differs between two scores, by its json path
+pub(crate) fn changes(old: &themis_score::Score, new: &themis_score::Score) -> Result<Vec<(String, String, String)>> {
+    let mut at = Vec::new();
+    differences(&serde_json::to_value(old)?, &serde_json::to_value(new)?, "", &mut at);
+    Ok(at)
 }
 
 fn differences(a: &serde_json::Value, b: &serde_json::Value, path: &str, out: &mut Vec<(String, String, String)>) {

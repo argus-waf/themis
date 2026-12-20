@@ -107,7 +107,7 @@ Seeds:
 
 **A clustered rate is never a bare zero.** At 0 events out of n the score prints "0 of n" and an upper bound that counts clusters as the draws: 1 - 0.025^(1/k) for k clusters, the two-sided 95% Clopper-Pearson bound. All events out of n mirrors it. When a bootstrap still gives a zero-width interval, the rate falls back to Wilson and is marked approximate. When R's or BA's draws do not move, their bounds come from their parts' bounds (`part-bounds-95`).
 
-**Spread**: beside every clustered rate the score prints the number of clusters, the number of clusters carrying an error, and the share of the errors in the five clusters with the most. A rate with fewer than 20 clusters carrying an error is marked approximate.
+**Spread**: beside every clustered rate the score prints the number of clusters, the number of clusters carrying an error, and the share of the errors in the five clusters with the most. A rate with 1 to 19 clusters carrying an error is marked approximate, whichever clusters it resamples (payloads, sites or groups). So is a Wilson fallback. A figure built from rates (R, TS-1, BA) is approximate when any of its parts is.
 
 **Gate attacks** use Wilson per family, and the family mean uses the Agresti-Coull adjusted variance stratified by family.
 
@@ -117,7 +117,9 @@ crawl3-check is a budgeted set. A subject reads it only through a logged look, a
 
 Some intervals need crawl3-check's draws next to another set's: TS-1's, and every overall interval (TPR, FPR, TNR and BA come from one set of draws over both sets' clusters, so even the overall TPR moves without crawl3-check's). They are drawn at the look and kept with what they were drawn from: the formula id and version, and placed-eval's sha256 and decisions sha256. A later score of the run never re-draws them. It reuses them while those still match, and the interval's method reads "kept from the look". When one was not kept, its method reads "needs the look" and it has no bounds. Aggregates kept under another policy or other declared statuses are refused.
 
-A re-score of a run folder (`themis verify`, `themis score --run`, `run --into`) then takes each of those figures whole from the run's own score.json, written while the look was open, after checking that its point values agree. `themis verify` names the figures it took this way; it re-computes and compares every point value and every open set's intervals.
+A re-score of a run folder (`themis verify`, `themis rescore --run`, `run --into`) then takes each of those figures from the run's own score.json, written while the look was open, after checking that its point values agree. Only the approximate mark is read again, from the stored spreads and methods under the rule above. `themis verify` names the figures it took this way; it re-computes and compares every point value and every open set's intervals, a pipeline's first stage included.
+
+`themis rescore --run <folder> --why "<reason>"` writes a run's scores again from its stored decisions: score.json, the stage scores, scorecard.md, report.md, report.html and files.sha256, with a run note naming the Themis commit, the date and the reason. `--dry-run` prints every value that would change and writes nothing. It refuses a folder changed since Themis sealed it and a build with uncommitted code.
 
 ## Comparing two runs
 

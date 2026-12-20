@@ -73,11 +73,9 @@ enum Command {
     Run(run::RunArgs),
     /// time a WAF against a reference on themis-speed-1 and add speed/speed.json to its newest run
     Speed(speed::SpeedArgs),
-    /// re-score a run folder from its stored decisions and rewrite its reports
-    Score {
-        #[arg(long)]
-        run: PathBuf,
-    },
+    /// re-score a run folder from its stored decisions and rewrite its scores, reports and seal, with a note saying why
+    #[command(alias = "score")]
+    Rescore(run::RescoreArgs),
     /// write a run's reports, or with --all the comparison (the same as `themis compare`)
     Report {
         #[arg(long)]
@@ -147,7 +145,7 @@ fn main() -> ExitCode {
             Command::Probe(t) => run::probe(&repo, &t),
             Command::Run(a) => run::run(&repo, &a),
             Command::Speed(a) => speed::speed(&repo, &a),
-            Command::Score { run } => run::rescore(&repo, &run),
+            Command::Rescore(a) => run::rescore(&repo, &a),
             Command::Report { run, all, pdf, out } => tools::report(&repo, run.as_deref(), all, pdf, out),
             Command::Compare(a) => compare::compare(&repo, &a),
             Command::Index => tools::index(&repo),

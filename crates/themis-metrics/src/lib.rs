@@ -24,7 +24,7 @@ pub use bootstrap::{
 pub use counts::{Counts, Discordant, balanced_accuracy, counts, counts_by_group, discordant};
 pub use interval::{Estimate, Interval, normal_quantile, wilson, wilson_estimate, wilson_v10_percent, z_for};
 pub use numpy::{NumpyRng, NumpySeed, pairwise_sum, seed_state};
-pub use rate::{APPROXIMATE_BELOW, Rate, Spread, StratifiedMean, stratified_mean, zero_event_upper};
+pub use rate::{APPROXIMATE_BELOW, Rate, Spread, StratifiedMean, approximate, stratified_mean, zero_event_upper};
 pub use score::{FinalScore, GroupColumn, ScoreError, ScoreInput, ScoreOutput, SetView};
 
 /// a confidence as the percent label methods carry - 0.95 is "95" and 0.999 is "99.9"
