@@ -330,7 +330,10 @@ impl Comparison {
             .collect();
         (!pts.is_empty()).then(|| Block::Chart {
             svg: svg::scatter("Attacks stopped (R) against false alarms (F) - up and to the left is better", &pts),
-            table: None,
+            table: Some(Box::new(Block::Para(
+                "The chart is in compare.html and compare.pdf - it plots the R and F columns of the table above."
+                    .into(),
+            ))),
         })
     }
 
