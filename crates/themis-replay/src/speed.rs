@@ -291,7 +291,31 @@ fn place_thread(pin: Option<usize>) -> String {
     if rc == 0 { format!("pinned to cpu {cpu}") } else { format!("pinning to cpu {cpu} failed") }
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "linux")))]
+#[cfg(windows)]
+fn place_thread(pin: Option<usize>) -> String {
+    type Handle = *mut std::ffi::c_void;
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn GetCurrentThread() -> Handle;
+        fn SetThreadAffinityMask(thread: Handle, mask: usize) -> usize;
+        fn SetThreadPriority(thread: Handle, priority: i32) -> i32;
+    }
+    const THREAD_PRIORITY_HIGHEST: i32 = 2;
+    // SAFETY: the pseudo handle names the calling thread and needs no closing - both calls change only that thread
+    let thread = unsafe { GetCurrentThread() };
+    let raised = unsafe { SetThreadPriority(thread, THREAD_PRIORITY_HIGHEST) } != 0;
+    let placed = match pin {
+        // SAFETY: as above
+        Some(cpu) if cpu < usize::BITS as usize && unsafe { SetThreadAffinityMask(thread, 1 << cpu) } != 0 => {
+            format!("pinned to cpu {cpu}")
+        }
+        Some(cpu) => format!("pinning to cpu {cpu} failed"),
+        None => "unpinned".into(),
+    };
+    format!("{placed}, priority {}", if raised { "highest" } else { "unchanged" })
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
 fn place_thread(_pin: Option<usize>) -> String {
     "default".into()
 }

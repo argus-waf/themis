@@ -614,13 +614,13 @@ pub fn run(repo: &Path, a: &RunArgs) -> Result<ExitCode> {
             let (decisions, stage1, breakdown, replay_json, stopped) = match (&single, &flagger, &decider) {
                 (Some(live), _, _) => {
                     let r = live.client.replay(requests.clone(), rows, opts).await;
-                    let stopped = r.stats.stop.clone().map(|x| format!("{x:?}"));
+                    let stopped = r.stats.stop.map(|x| format!("{x:?}"));
                     let d = decisions_of(&entry.name, &entry.sha256, &table, &r.outcomes);
                     (d, None, None, serde_json::to_value(&r.stats)?, stopped)
                 }
                 (_, Some(f), Some(dd)) => {
                     let p = pipeline(&f.client, &dd.client, requests.clone(), rows, Combine::And, opts).await;
-                    let stopped = p.flagger.stop.clone().or(p.decider.stop.clone()).map(|x| format!("{x:?}"));
+                    let stopped = p.flagger.stop.or(p.decider.stop).map(|x| format!("{x:?}"));
                     let (fd, dd_) = (&f.loaded.subject.declared, &dd.loaded.subject.declared);
                     let first: Vec<Outcome> = p.rows.iter().map(|r| resolve(r.flagger, fd)).collect();
                     let decided: Vec<Option<Outcome>> = p.rows.iter().map(|r| r.decider.map(|o| resolve(o, dd_))).collect();
