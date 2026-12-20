@@ -250,6 +250,53 @@ fn progress(label: String, total: usize) -> (Arc<AtomicUsize>, tokio::task::Join
 
 /// a stage's declared answers read as the blocks they are before the stages combine - so titan's 414 is a block
 /// inside argus even though argus declares nothing
+/// the server's own record - GET /info with the admin header - for a subject whose manifest says it keeps one
+async fn live_info(client: &Client) -> Option<serde_json::Value> {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let e = client.endpoint();
+    let ask = async {
+        let mut s = tokio::net::TcpStream::connect(e.addr).await.ok()?;
+        let head =
+            format!("GET /info HTTP/1.1\r\nHost: {}\r\nX-Themis-Admin: 1\r\nConnection: close\r\n\r\n", e.authority);
+        s.write_all(head.as_bytes()).await.ok()?;
+        let mut buf = Vec::new();
+        s.read_to_end(&mut buf).await.ok()?;
+        let at = buf.windows(4).position(|w| w == b"\r\n\r\n")?;
+        serde_json::from_slice(&buf[at + 4..]).ok()
+    };
+    tokio::time::timeout(Duration::from_secs(10), ask).await.ok().flatten()
+}
+
+/// where a server's /info disagrees with the facts its manifest pins - each as "key: served vs pinned"
+fn info_mismatches(info: &serde_json::Value, facts: &BTreeMap<String, String>) -> Vec<String> {
+    let text = |v: &serde_json::Value| match v {
+        serde_json::Value::String(s) => Some(s.clone()),
+        serde_json::Value::Number(n) => Some(n.to_string()),
+        _ => None,
+    };
+    let pairs = [
+        ("fingerprint", info.get("fingerprint")),
+        ("model_sha256", info.get("model_sha256")),
+        ("calibration_sha256", info.get("calibration_sha256")),
+        ("pack_json_sha256", info.pointer("/files_sha256/pack.json")),
+        ("heads_sha256", info.pointer("/files_sha256/heads.bin")),
+        ("tokenizer_sha256", info.pointer("/files_sha256/tokenizer.json")),
+        ("threshold", info.get("threshold")),
+    ];
+    let mut out = Vec::new();
+    for (key, served) in pairs {
+        let (Some(pinned), Some(served)) = (facts.get(key), served.and_then(text)) else { continue };
+        let same = match (pinned.parse::<f64>(), served.parse::<f64>()) {
+            (Ok(a), Ok(b)) if key == "threshold" => a == b,
+            _ => *pinned == served,
+        };
+        if !same {
+            out.push(format!("{key}: served {served} vs pinned {pinned}"));
+        }
+    }
+    out
+}
+
 pub(crate) fn resolve(o: Outcome, d: &Declared) -> Outcome {
     if o.verdict != Verdict::Blocked && d.is_block(&o) { Outcome { verdict: Verdict::Blocked, ..o } } else { o }
 }
@@ -439,6 +486,25 @@ pub fn run(repo: &Path, a: &RunArgs) -> Result<ExitCode> {
                 (None, Some(Live { client: fc, loaded: f.clone() }), Some(Live { client: dc, loaded: d.clone() }))
             }
         };
+        for live in [&single, &flagger, &decider].into_iter().flatten() {
+            if !live.loaded.subject.facts.contains_key("live_record") {
+                continue;
+            }
+            let name = &live.loaded.subject.name;
+            let info = live_info(&live.client)
+                .await
+                .with_context(|| format!("{name}: GET /info with X-Themis-Admin: 1 gave no JSON - is it serve_titan.py?"))?;
+            let off = info_mismatches(&info, &live.loaded.subject.facts);
+            ensure!(
+                off.is_empty(),
+                "{name} serves other files than its manifest pins - {} - serve the pinned model, or update the manifest \
+                 once the files are shown to be the same model",
+                off.join(", ")
+            );
+            if let Some(e) = record.environment.subjects.iter_mut().find(|e| e.name == *name) {
+                e.facts.insert("live_info".into(), info.to_string());
+            }
+        }
         let mut probe_rec = serde_json::Map::new();
         let (benign, attack) = match (&single, &flagger, &decider) {
             (Some(live), _, _) => {
@@ -900,4 +966,28 @@ pub fn rescore(repo: &Path, path: &Path) -> Result<ExitCode> {
     write_outputs(repo, &dir, &record, &l, &score, None)?;
     println!("{}: {}", repo::rel(repo, path), score.status.as_str());
     Ok(ExitCode::SUCCESS)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn info_mismatches_name_each_differing_pin() {
+        let facts: BTreeMap<String, String> = [
+            ("fingerprint", "aa"),
+            ("pack_json_sha256", "bb"),
+            ("threshold", "0.6125"),
+            ("release", "not compared"),
+        ]
+        .into_iter()
+        .map(|(k, v)| (k.to_string(), v.to_string()))
+        .collect();
+        let same = serde_json::json!({"fingerprint": "aa", "files_sha256": {"pack.json": "bb"}, "threshold": 0.6125});
+        assert!(info_mismatches(&same, &facts).is_empty());
+        let off = serde_json::json!({"fingerprint": "cc", "files_sha256": {"pack.json": "bb"}, "threshold": 0.5});
+        let got = info_mismatches(&off, &facts);
+        assert_eq!(got.len(), 2, "{got:?}");
+        assert!(got[0].starts_with("fingerprint: served cc"));
+    }
 }
