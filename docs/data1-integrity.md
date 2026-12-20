@@ -167,3 +167,33 @@ The 2,931 natives are 12.8% of the attacks. They are the WCP's own requests as i
 | method | `PUT` | 1.2% | 0.0% | 1.2% | 0.0% |
 
 The wrap removed the natives' missing User-Agent, Accept, Accept-Language and Accept-Encoding, and dropping Content-Length removed its tell. The natives still lack Sec-Fetch headers, which a fixed set cannot fill for every kind of request. Method, body and Content-Type follow from the body locations and from the natives' own methods.
+
+## wcp-diag and themis-speed-1
+
+Themis never ships the WCP's rows. `themis wcp import` builds them on each machine, and the content digest pinned in `sets/data-1.toml` proves every copy is the same.
+
+**How it builds them.** `tools/wcp-import/wcp_import.py` runs under Python 3.12 in a venv holding the WCP client's pins (`requirements.txt`: requests 2.32.5, urllib3 2.8.0, brotli 1.2.1 and their three dependencies). It refuses the venv when zstandard is importable, since that adds zstd to Accept-Encoding. It reads the WCP's datasets at commit 8ec8263, each of the 349 files it opens checked against `files.sha256`, and the diagnosis half of waf-ml-engine's frozen split (`split.json`, cut from `runs/wcp/v8-split.json`, sha256 `90a52788...`). It prepares each request as `wcp_build.prepared` does, with three changes that make it the wire rather than the WAF's reading of it:
+
+- header values keep their trailing spaces;
+- the target goes through requests' collapse of a leading double slash and urllib3's own `_encode_target`, which percent-encodes and upper-cases escapes;
+- Host, Content-Length and Transfer-Encoding are left to Themis.
+
+The rows come out in (test_name, test_id) order. Their ids, labels and all nine grouping columns equal `data/v10/wcp_diag_keys.parquet` row for row (541,434 rows: 504,470 browsing, 36,964 attacks). 14,297 browsing rows are left out because the WCP gets no answer for them: 14,246 declare a Content-Length above their body, and 51 carry a header the client refuses.
+
+**The echo test.** `tools/wcp-import/echo_test.py` sends seeded rows through the WCP's own `helper.send_request`, its source run as is, and through `themis_replay::encode`, to one echo server that keeps the raw bytes. Every pair matched apart from where Content-Length sits:
+
+| draw | rows | identical | Content-Length placed elsewhere | and spelled as stored | other |
+|---|---:|---:|---:|---:|---:|
+| seed `themis-wcp-echo-1`, half attacks | 1,000 | 862 | 136 | 2 | 0 |
+| seed `themis-wcp-echo-wide`, half attacks | 40,000 | 34,753 | 5,085 | 162 | 0 |
+
+The WCP's client keeps a stored Content-Length at its stored place and spelling, and only updates its value. Themis writes `Content-Length` last.
+
+**The content digest** is sha256 over the rows in file order, each fed as its id's length (u64, little-endian), the id, the label byte and `themis_core::request_digest` of the request (`themis_data::wcp::content_digest`). It reads only what the rows hold, so a parquet encoding cannot move it. The pins were made on the Mac on 2026-12-20 after the echo test passed, and a second build reproduced them and the file sha256s:
+
+| set | rows | content digest | file sha256 |
+|---|---:|---|---|
+| wcp-diag | 541,434 | `67b7177da798bea084235c25fcbc356cd6ec794e091a841a309c036b8cbca933` | `c93d3b17...` |
+| themis-speed-1 | 3,000 | `1a15d7b643c4944bd26e9539412859068120f882af4daff183c3a0ee45705b7f` | `dc7b1eb4...` |
+
+themis-speed-1 is v9-speed-1's 3,000 requests (2,000 browsing, 1,000 attacks), drawn from wcp-diag by `tools/wcp-import/speed-1.keys` in that list's order, with a `kind` column. Its rows are wcp-diag's, so they carry this client's headers, not those of the requests version v9-speed-1 was timed with.

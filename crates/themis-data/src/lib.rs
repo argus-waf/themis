@@ -29,15 +29,18 @@ pub mod integrity;
 pub mod manifest;
 pub mod shortcut;
 pub mod table;
+pub mod wcp;
 pub mod wire;
 
 pub use convert::{ConvertReport, ConvertedSet, DATA_VERSION, V10_MANIFEST_SHA256, WRAP, convert, integrity_stages};
 pub use integrity::{Diff, IntegrityReport, LocationCounts, SetIntegrity, integrity};
 pub use manifest::{
-    Conversion, Excluded, Manifest, PINNED, SetCheck, SetEntry, SetStatus, Source, VerifyReport, Wrap, verify,
+    Conversion, Excluded, ImportRecord, Manifest, PINNED, SetCheck, SetEntry, SetStatus, Source, SuiteRecord,
+    VerifyReport, Wrap, verify,
 };
 pub use shortcut::{Feature, Shortcut, Why, shortcuts};
 pub use table::read_table;
+pub use wcp::{BuiltSet, ImportOptions, ImportReport, Unanswerable, content_digest, import};
 pub use wire::{
     FORMAT, Group, LONG_TARGET, LoadError, RowError, Values, WIRE_COLUMNS, WireBatch, WireRow, WireSet, check_row,
     file_sha256, flags, is_token, read_table_entry, read_wire, value_sendable, write_batch, write_wire,

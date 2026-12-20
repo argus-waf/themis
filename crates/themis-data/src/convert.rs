@@ -15,7 +15,7 @@ use serde_json::Value;
 use themis_core::{ATTACK, BENIGN, Ids, Label, Request, Requests, SetClass, SetTable, request_digest};
 
 use crate::integrity::{self, IntegrityReport};
-use crate::manifest::{Conversion, Excluded, Manifest, PINNED, SetEntry, Source, Wrap};
+use crate::manifest::{Conversion, Excluded, ImportRecord, Manifest, PINNED, SetEntry, Source, SuiteRecord, Wrap};
 use crate::shortcut::shortcuts;
 use crate::table::texts;
 use crate::wire::{FORMAT, Group, Values, WireBatch, sha256_hex, value_sendable, write_batch};
@@ -133,31 +133,98 @@ const SPECS: [Spec; 4] = [
 const WCP_COLUMNS: [&str; 9] =
     ["test_name", "test_id", "kind", "site", "session", "category", "attack_class", "payload_key", "method"];
 
-/// the wcp-diag file tools/wcp-import builds - filled in once it was built and checked
-const WCP_DIAG: (&str, u64, (u64, u64), &str, &str) = ("", 541_434, (504_470, 36_964), "", "");
+/// what a set built on each machine must reach - from the Mac's build of 2026-12-20, after the echo test passed
+struct Pin {
+    sha256: &'static str,
+    ids_sha256: &'static str,
+    requests_sha256: &'static str,
+    content_sha256: &'static str,
+}
+
+const WCP_DIAG_PIN: Pin = Pin {
+    sha256: "c93d3b178914c0ebf33c2ec0adc1d58ad4bd6805b72e4019cce852bcd990b519",
+    ids_sha256: "573ef90701410c1ec7844d6bcd750c6cfd7f77fbddbc99df47573bbe5f7f5a16",
+    requests_sha256: "a1e8675a821053b3602fecfe9d4aefa467649916ab094d3a90289c3c126b937c",
+    content_sha256: "67b7177da798bea084235c25fcbc356cd6ec794e091a841a309c036b8cbca933",
+};
+const SPEED_PIN: Pin = Pin {
+    sha256: "dc7b1eb44a3b1668b294133736364f57f362cfe9f57f5c60d45aae80738bbd76",
+    ids_sha256: "a2c1f69803f5cab6478459ae68663e71bc5c0866b088ec908093ad8a4101bbf3",
+    requests_sha256: "2d038279833c6cf3d14e4a1e2cc5d68fd28e9ea6c8e63d4b07fb8cda12eb48df",
+    content_sha256: "1a15d7b643c4944bd26e9539412859068120f882af4daff183c3a0ee45705b7f",
+};
+
+/// the diagnosis half's rows the WCP gets no answer for, as (reason, browsing rows) - tools/wcp-import's reasons
+const WCP_UNANSWERABLE: [(&str, u64); 2] = [
+    ("a declared Content-Length above the body - the server waits for bytes that never come", 14_246),
+    ("a header the client refuses - not latin-1, or a name or value requests or http.client rejects", 51),
+];
+
+fn import_record() -> ImportRecord {
+    ImportRecord {
+        tool: "tools/wcp-import/wcp_import.py".into(),
+        wcp_commit: "8ec8263".into(),
+        python: "3.12".into(),
+        client: ["requests==2.32.5", "urllib3==2.8.0", "brotli==1.2.1", "certifi==2026.11.20"]
+            .into_iter()
+            .chain(["charset-normalizer==3.5.3", "idna==3.22"])
+            .map(String::from)
+            .collect(),
+        split_sha256: "af18a09d3c9952dd23f7321c9076518bbb7be265dd762d5ab600b0e5fded2874".into(),
+        split_source_sha256: "90a5278813fde0c8bdd4ed741da22b0d0452218e320c7e07899294893f99e74b".into(),
+        categories_sha256: "4b24f31a097db458c7ac51c5eb9c1354b75b96a6276034823cf2dd360a754666".into(),
+        files_sha256: WCP_FILES_SHA256.into(),
+        files: 349,
+        malicious_zip_sha256: "131314e5c13b07ec686e6b16b8010008063d977b5ff8eb552819c138c00b7b2b".into(),
+        content_digest: "sha256 over the rows in file order, each u64-le(len(id)) id label-byte request_digest \
+                         (themis_data::wcp::content_digest) - made on the Mac from the WCP's datasets at commit \
+                         8ec8263 after the 1,000-row echo test passed (docs/data1-integrity.md)"
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" "),
+    }
+}
+
+/// tools/wcp-import/files.sha256 - the 349 dataset files the diagnosis half reads
+const WCP_FILES_SHA256: &str = "c63f1cd2096778875ecc6d800f00fcd0f825bafa86ab37743aa19b783e3c1e9f";
 
 fn external_entries() -> Vec<SetEntry> {
-    let (sha256, rows, labels, ids_sha256, requests_sha256) = WCP_DIAG;
     let columns: Vec<String> = WCP_COLUMNS.iter().map(|c| c.to_string()).collect();
     vec![
         SetEntry {
             name: "wcp-diag".into(),
             about: "the WCP's answerable diagnosis-half requests as its own pinned client sends them, keyed \
-                    wcp:<test_name>:<test_id> - imported by tools/wcp-import from open-appsec's \
-                    waf-comparison-project and never committed"
-                .into(),
+                    wcp:<test_name>:<test_id> in (test_name, test_id) order - built on each machine by `themis wcp \
+                    import` (tools/wcp-import) from open-appsec's waf-comparison-project and never committed. Host and \
+                    Content-Length are the sender's, and a row must reach content_sha256"
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" "),
             file: "data/wcp/wcp-diag.parquet".into(),
-            sha256: sha256.into(),
-            rows,
-            labels,
+            sha256: WCP_DIAG_PIN.sha256.into(),
+            rows: 541_434,
+            labels: (504_470, 36_964),
             class: SetClass::Open,
             in_score: false,
             external: true,
-            built: !sha256.is_empty(),
+            built: !WCP_DIAG_PIN.sha256.is_empty(),
             built_by: "tools/wcp-import".into(),
             columns: columns.clone(),
-            ids_sha256: ids_sha256.into(),
-            requests_sha256: requests_sha256.into(),
+            ids_sha256: WCP_DIAG_PIN.ids_sha256.into(),
+            requests_sha256: WCP_DIAG_PIN.requests_sha256.into(),
+            content_sha256: WCP_DIAG_PIN.content_sha256.into(),
+            import: Some(import_record()),
+            excluded: WCP_UNANSWERABLE
+                .iter()
+                .map(|(reason, rows)| Excluded {
+                    label: "benign".into(),
+                    family: "browsing".into(),
+                    location: "request".into(),
+                    mode: String::new(),
+                    rows: *rows,
+                    reason: (*reason).into(),
+                })
+                .collect(),
             ..SetEntry::default()
         },
         SetEntry {
@@ -167,6 +234,37 @@ fn external_entries() -> Vec<SetEntry> {
             class: SetClass::Sealed,
             external: true,
             columns,
+            ..SetEntry::default()
+        },
+        SetEntry {
+            name: "themis-speed-1".into(),
+            about: "the speed suite - v9-speed-1's 2,000 browsing and 1,000 attack requests from the WCP's diagnosis \
+                    half, drawn from wcp-diag by the frozen key list in its order and built with it by `themis wcp \
+                    import`. speed only, never scored"
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" "),
+            file: "data/themis-speed-1.parquet".into(),
+            sha256: SPEED_PIN.sha256.into(),
+            rows: 3_000,
+            labels: (2_000, 1_000),
+            class: SetClass::Open,
+            in_score: false,
+            external: true,
+            built: !SPEED_PIN.sha256.is_empty(),
+            built_by: "tools/wcp-import".into(),
+            columns: vec!["kind".into()],
+            ids_sha256: SPEED_PIN.ids_sha256.into(),
+            requests_sha256: SPEED_PIN.requests_sha256.into(),
+            content_sha256: SPEED_PIN.content_sha256.into(),
+            suite: Some(SuiteRecord {
+                from_set: "wcp-diag".into(),
+                keys_file: "tools/wcp-import/speed-1.keys".into(),
+                keys_sha256: "81e525497c6514b12014f5806e73fa15726e4685566c0d3cccbc5df89c0dc5fb".into(),
+                source: "waf-ml-engine tools/speed/v9-speed-1.json - test_name and full_test_id".into(),
+                source_sha256: "b70cf19c9d863feee88107427271dd5a18016da595a22339c56d9b3cb8a6d7c3".into(),
+                kinds: (2_000, 1_000),
+            }),
             ..SetEntry::default()
         },
     ]
@@ -638,6 +736,7 @@ fn convert_set(from: &Path, frozen: &Path, to: &Path, spec: &Spec, v10: &Value) 
         conversion: Some(n),
         excluded,
         shortcuts: if both { shortcuts(batch.labels.iter().copied().zip(batch.requests.iter())) } else { Vec::new() },
+        ..SetEntry::default()
     };
     let done = ConvertedSet {
         name: spec.name.to_string(),

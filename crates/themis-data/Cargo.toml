@@ -24,3 +24,6 @@ arrow-schema.workspace = true
 arrow-buffer.workspace = true
 chrono.workspace = true
 bytes = "1.12.2"
+
+[dev-dependencies]
+themis-replay.workspace = true

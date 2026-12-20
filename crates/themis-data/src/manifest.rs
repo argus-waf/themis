@@ -13,7 +13,7 @@ use crate::wire::{file_sha256, read_wire, sha256_hex};
 
 /// each data version's manifest and the sha256 its file hashes to, with line ends read as LF - a manifest edited by
 /// hand or written by another converter no longer loads
-pub const PINNED: &[(&str, &str)] = &[("data-1", "bb05bec3a66b034d111256d7059158737952fbee391d7c58c234b1737c2de1bb")];
+pub const PINNED: &[(&str, &str)] = &[("data-1", "5efb7a5d52866d29e53884e447ee99b5ae47a0aeae906b588ebc102d8af9af30")];
 
 const HEADER: &str = "\
 # a Themis set manifest - written by themis-data, never by hand. its sha256 is pinned in the crate (PINNED)
@@ -95,6 +95,39 @@ pub struct Conversion {
     pub source_shortcuts: Vec<Shortcut>,
 }
 
+/// how a set built on each machine from outside data was made - tools/wcp-import's inputs, each pinned
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ImportRecord {
+    pub tool: String,
+    pub wcp_commit: String,
+    pub python: String,
+    /// the client's pins, tools/wcp-import/requirements.txt
+    pub client: Vec<String>,
+    /// the frozen split's diagnosis half, and the waf-ml-engine file it was cut from
+    pub split_sha256: String,
+    pub split_source_sha256: String,
+    pub categories_sha256: String,
+    /// tools/wcp-import/files.sha256 - the dataset files the build reads, each pinned there
+    pub files_sha256: String,
+    pub files: u64,
+    pub malicious_zip_sha256: String,
+    pub content_digest: String,
+}
+
+/// a set drawn from another by a frozen key list
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SuiteRecord {
+    pub from_set: String,
+    pub keys_file: String,
+    pub keys_sha256: String,
+    pub source: String,
+    pub source_sha256: String,
+    /// (browsing, attack)
+    pub kinds: (u64, u64),
+}
+
 /// rows of a source that are in no file and no denominator
 #[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -136,8 +169,16 @@ pub struct SetEntry {
     /// themis_core::Requests::digest - the requests byte for byte, whatever the file's encoding
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub requests_sha256: String,
+    /// a set every machine builds for itself - crate::wcp::content_digest over its ids, labels and requests, which a
+    /// build must reach before its file is written
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub content_sha256: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub conversion: Option<Conversion>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub import: Option<ImportRecord>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub suite: Option<SuiteRecord>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub excluded: Vec<Excluded>,
     /// the label-shortcut check on the set's rows - none for a set of one label
@@ -366,6 +407,10 @@ fn check_one(dir: &Path, entry: &SetEntry) -> SetStatus {
                 SetStatus::Failed {
                     error: format!("the requests digest to {requests}, not the manifest's {}", entry.requests_sha256),
                 }
+            } else if !entry.content_sha256.is_empty()
+                && crate::wcp::content_digest(&set.table.ids, &set.table.labels, &set.requests) != entry.content_sha256
+            {
+                SetStatus::Failed { error: "the rows do not reach the manifest's content digest".to_string() }
             } else {
                 SetStatus::Loaded { rows: set.rows() as u64 }
             }
