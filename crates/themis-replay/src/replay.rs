@@ -118,6 +118,8 @@ pub struct RunOptions {
     pub breaker_probe: Option<Request>,
     /// any answer to the breaker's probe shows the subject is up - for a flagger, which may flag a benign request
     pub breaker_any_answer: bool,
+    /// the subject's manifest declares a reset a block - so a reset is its answer, never repaired or held against it
+    pub declared_reset: bool,
 }
 
 /// the two requests every run starts with - picked by id from a set file so no payload lives in code
@@ -250,6 +252,7 @@ impl Client {
             breaker: Breaker::new(&self.config, probe, opts.breaker_any_answer),
             progress: opts.progress.clone(),
             client: self.clone(),
+            declared_reset: opts.declared_reset,
         });
 
         // a JoinSet aborts the workers if this future is dropped - so a cancelled run stops sending
@@ -290,7 +293,9 @@ impl Client {
                 .perm
                 .iter()
                 .map(|&j| j as usize)
-                .filter(|&j| outcomes[j].reason.is_some_and(repairable))
+                .filter(|&j| {
+                    outcomes[j].reason.is_some_and(repairable) && !declared_answer(&outcomes[j], opts.declared_reset)
+                })
                 .collect();
             if !pending.is_empty() {
                 tokio::time::sleep(Duration::from_millis(self.config.repair_pause_ms)).await;
@@ -336,6 +341,11 @@ struct Shared {
     breaker: Breaker,
     progress: Option<Arc<AtomicUsize>>,
     client: Client,
+    declared_reset: bool,
+}
+
+fn declared_answer(o: &Outcome, declared_reset: bool) -> bool {
+    declared_reset && o.reason == Some(Unanswered::Reset)
 }
 
 struct Done {
@@ -359,7 +369,7 @@ async fn work(shared: Arc<Shared>) -> Done {
                 shared.in_flight.fetch_add(1, Ordering::AcqRel);
                 let o = link.send(bytes, framing, &client.classifier).await;
                 shared.in_flight.fetch_sub(1, Ordering::AcqRel);
-                if shared.breaker.record(!o.is_answered()) {
+                if shared.breaker.record(!o.is_answered() && !declared_answer(&o, shared.declared_reset)) {
                     shared.breaker.trip(&shared, &mut link).await;
                 }
                 o

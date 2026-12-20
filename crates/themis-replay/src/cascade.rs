@@ -99,8 +99,13 @@ pub async fn pipeline(
     combine: Combine,
     opts: RunOptions,
 ) -> Pipeline {
-    let f =
-        flagger.replay(requests.clone(), rows.clone(), RunOptions { breaker_any_answer: true, ..opts.clone() }).await;
+    let f = flagger
+        .replay(
+            requests.clone(),
+            rows.clone(),
+            RunOptions { breaker_any_answer: true, declared_reset: false, ..opts.clone() },
+        )
+        .await;
     let forwarded: Vec<usize> = (0..rows.len()).filter(|&j| forwards(&f.outcomes[j], combine)).collect();
     let d_rows = forwarded.iter().map(|&j| rows[j]).collect();
     let d = decider.replay(requests, d_rows, RunOptions { progress: None, breaker_any_answer: false, ..opts }).await;

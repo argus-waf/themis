@@ -605,6 +605,10 @@ pub fn run(repo: &Path, a: &RunArgs) -> Result<ExitCode> {
                 progress: Some(counter),
                 breaker_probe: breaker.clone(),
                 breaker_any_answer: stages.is_none() && s.role == Role::Flagger,
+                declared_reset: match &stages {
+                    Some((_, d)) => d.subject.declared.reset,
+                    None => s.declared.reset,
+                },
             };
             let (decisions, stage1, breakdown, replay_json, stopped) = match (&single, &flagger, &decider) {
                 (Some(live), _, _) => {
