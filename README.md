@@ -221,7 +221,7 @@ Stage only your WAF's folder. Files outside it (`results/index.json`, the leader
 | `busy` | a speed reading taken on a busy machine. It never counts |
 | `cache_suspected` | a speed reading where the WAF got faster on repeats than the reference did, as if it cached answers. It can't be a headline |
 
-**Speed** is the WAF's browsing latency over CRS PL1's, at p50, mean and p99, in milliseconds and as a ratio. Milliseconds are only ever compared within one session on one machine; across machines only the ratio travels.
+**Speed** is the WAF's browsing latency over CRS PL1's, at p50, mean and p99, in milliseconds and as a ratio. Reports say the p50 ratio as times faster or slower: a ratio of 0.12 reads "8.3x faster than CRS PL1", 1.4 reads "1.4x slower", and within 2% "same as CRS PL1". speed.json and compare.json keep the raw ratio. Milliseconds are only ever compared within one session on one machine; across machines only the ratio travels.
 
 ## The sets
 
