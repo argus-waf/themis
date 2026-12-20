@@ -412,3 +412,17 @@ fn configs_read_with_defaults() {
     let back: ReplayConfig = serde_json::from_str(&serde_json::to_string(&cfg).unwrap()).unwrap();
     assert_eq!(back, cfg);
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_dropped_run_stops_sending() {
+    let server = FaultServer::paths().await.unwrap();
+    let paths: Vec<String> = (0..400).map(|i| format!("/slow/20?i={i}")).collect();
+    let requests: Arc<Requests> = Arc::new(paths.iter().map(|p| Request::new("GET", p.as_str())).collect());
+    let client = Client::new(server.endpoint(), ReplayConfig { concurrency: Some(2), ..quick() }, None).unwrap();
+    let run = client.replay(requests, (0..400).collect(), RunOptions::default());
+    assert!(tokio::time::timeout(std::time::Duration::from_millis(200), run).await.is_err());
+    let at_drop = server.seen().len();
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    assert!(server.seen().len() <= at_drop + 2, "{} sent after the drop", server.seen().len() - at_drop);
+    assert!(at_drop < 400);
+}

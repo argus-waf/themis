@@ -250,14 +250,18 @@ impl Client {
             client: self.clone(),
         });
 
-        let tasks: Vec<_> = (0..workers).map(|_| tokio::spawn(work(shared.clone()))).collect();
+        // a JoinSet aborts the workers if this future is dropped, so a cancelled run stops sending
+        let mut tasks = tokio::task::JoinSet::new();
+        for _ in 0..workers {
+            tasks.spawn(work(shared.clone()));
+        }
         let mut outcomes: Vec<Option<Outcome>> = vec![None; n];
         let mut stats = ReplayStats { rows: n, workers, order: self.config.order, ..ReplayStats::default() };
         if self.config.order == Order::Shuffled {
             stats.seed = Some(self.config.seed.clone());
         }
-        for task in tasks {
-            let done = task.await.expect("a replay worker panicked");
+        while let Some(done) = tasks.join_next().await {
+            let done = done.expect("a replay worker panicked");
             for (job, outcome) in done.outcomes {
                 outcomes[job as usize] = Some(outcome);
             }
