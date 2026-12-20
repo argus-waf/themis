@@ -53,6 +53,62 @@ pub fn cluster_bootstrap(n_clusters: usize, cfg: &BootstrapConfig, mut stat: imp
     Bootstrap { interval: percentile_interval(&kept, cfg.confidence), replicates, dropped }
 }
 
+/// resamples clusters with replacement within each stratum and reads K statistics off the same draws - replicate r
+/// takes, stratum after stratum, k draws of `below(k)` for a stratum of k clusters from one [`SeededRng`] stream
+/// seeded with `cfg.seed`, and hands every statistic each cluster's multiplicity, strata laid end to end. One stratum
+/// gives [`cluster_bootstrap`]'s draws, and an empty stratum draws nothing
+pub fn stratified_bootstrap<const K: usize>(
+    strata: &[usize],
+    cfg: &BootstrapConfig,
+    mut stat: impl FnMut(&[u32]) -> [f64; K],
+) -> [Bootstrap; K] {
+    let boots = stratified_replicates(strata, cfg, K, |w, out| out.copy_from_slice(&stat(w)));
+    let mut it = boots.into_iter();
+    std::array::from_fn(|_| it.next().expect("K bootstraps"))
+}
+
+/// [`stratified_bootstrap`] with the number of statistics known only at run time - `stat` fills one value for each
+pub fn stratified_replicates(
+    strata: &[usize],
+    cfg: &BootstrapConfig,
+    stats: usize,
+    mut stat: impl FnMut(&[u32], &mut [f64]),
+) -> Vec<Bootstrap> {
+    let mut rng = SeededRng::from_seed_str(&cfg.seed);
+    let mut weights = vec![0u32; strata.iter().sum()];
+    let mut values = vec![f64::NAN; stats];
+    let mut replicates: Vec<Vec<f64>> = (0..stats).map(|_| Vec::with_capacity(cfg.reps)).collect();
+    for _ in 0..cfg.reps {
+        weights.fill(0);
+        let mut at = 0;
+        for &k in strata {
+            for _ in 0..k {
+                weights[at + rng.below(k as u64) as usize] += 1;
+            }
+            at += k;
+        }
+        values.fill(f64::NAN);
+        stat(&weights, &mut values);
+        for (out, &x) in replicates.iter_mut().zip(&values) {
+            out.push(x);
+        }
+    }
+    replicates.into_iter().map(|r| from_replicates(r, cfg.confidence)).collect()
+}
+
+/// the percentile interval over replicates kept in draw order, NaN ones left out
+pub fn from_replicates(replicates: Vec<f64>, confidence: f64) -> Bootstrap {
+    let mut kept: Vec<f64> = replicates.iter().copied().filter(|x| !x.is_nan()).collect();
+    let dropped = replicates.len() - kept.len();
+    kept.sort_by(f64::total_cmp);
+    Bootstrap { interval: percentile_interval(&kept, confidence), replicates, dropped }
+}
+
+/// the pooled rate of clusters under one draw's multiplicities - NaN when the draw holds no row
+pub fn pooled_rate(per_cluster: &[Counts], weights: &[u32]) -> f64 {
+    pooled(per_cluster, weights)
+}
+
 /// numpy's default (linear) percentile of sorted values, q in percent: v = (n - 1) (q / 100), then the same lerp numpy
 /// takes between the two values around v - from the upper one when the fraction is 0.5 or more - NaN when empty and
 /// a panic unless 0 <= q <= 100
@@ -198,6 +254,35 @@ mod tests {
         assert_eq!((boot.interval.lo, boot.interval.hi), (1.0, 1.0));
         let none = cluster_bootstrap(2, &BootstrapConfig { reps: 10, ..cfg("all") }, |_| f64::NAN);
         assert!(none.interval.lo.is_nan() && none.dropped == 10);
+    }
+
+    #[test]
+    fn stratified_draws_stay_within_their_strata() {
+        let c = BootstrapConfig { reps: 50, seed: "strata".into(), confidence: 0.95 };
+        let [sums, firsts] = stratified_bootstrap(&[3, 0, 5, 1], &c, |w| {
+            assert_eq!(w.len(), 9);
+            assert_eq!(w[..3].iter().sum::<u32>(), 3);
+            assert_eq!(w[3..8].iter().sum::<u32>(), 5);
+            assert_eq!(w[8], 1);
+            [w.iter().sum::<u32>() as f64, w[0] as f64]
+        });
+        assert_eq!((sums.interval.lo, sums.interval.hi), (9.0, 9.0));
+        assert_eq!(firsts.replicates.len(), 50);
+
+        let mut one = Vec::new();
+        cluster_bootstrap(7, &BootstrapConfig { reps: 4, ..cfg("same-stream") }, |w| {
+            one.push(w.to_vec());
+            0.0
+        });
+        let mut strat = Vec::new();
+        stratified_bootstrap(&[7], &BootstrapConfig { reps: 4, ..cfg("same-stream") }, |w| {
+            strat.push(w.to_vec());
+            [0.0]
+        });
+        assert_eq!(one, strat);
+        let clusters = [Counts::new(1, 2), Counts::new(0, 3)];
+        assert_eq!(pooled_rate(&clusters, &[2, 1]), 2.0 / 7.0);
+        assert!(pooled_rate(&clusters, &[0, 0]).is_nan());
     }
 
     #[test]

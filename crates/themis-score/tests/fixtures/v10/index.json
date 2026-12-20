@@ -1,0 +1,148 @@
+{
+ "seed": 20261220,
+ "sets_manifest_sha256": "776659f440675422d8e0416c3bf31e71a7eccae233f0adf96d3d246b2dcefe6c",
+ "profiles": {
+  "allow": {
+   "rows": 729579,
+   "blocked": 0,
+   "canonical_sha256": "088913badf3dd1889348e6456241c9b0b0142c5975f29c5d2f5bf6e5edf54943",
+   "seconds": 9.9
+  },
+  "block": {
+   "rows": 729579,
+   "blocked": 729579,
+   "canonical_sha256": "cdb8b94b3836c05f3e518c131fecf3f2e384883195440af001d628c10c6252bf",
+   "seconds": 8.7
+  },
+  "oracle": {
+   "rows": 729579,
+   "blocked": 89365,
+   "canonical_sha256": "5a68d6dd4744eb3368df1b7c59ded62802ac64dd4f6db266a401a57a01778514",
+   "seconds": 10.1
+  },
+  "rand-p0.001": {
+   "rows": 729579,
+   "blocked": 715,
+   "canonical_sha256": "3c462bf36915663cb2642d1323823d2f57cda46c039132c1507af65912301562",
+   "seconds": 10.1
+  },
+  "rand-p0.01": {
+   "rows": 729579,
+   "blocked": 7343,
+   "canonical_sha256": "c811820c07baae4345b52f9a43a6211b7771435a50caea979830cfa6ad2f1c41",
+   "seconds": 9.9
+  },
+  "rand-p0.1": {
+   "rows": 729579,
+   "blocked": 72899,
+   "canonical_sha256": "ed57d4e246872823435e69b2bcccfc4c17df01413d3ce790d3628878ee062209",
+   "seconds": 10.0
+  },
+  "rand-p0.5": {
+   "rows": 729579,
+   "blocked": 364811,
+   "canonical_sha256": "240a5b9fc983905ec1d9440d22de79fddbd5bfa814cdaa5d19278f74d439b006",
+   "seconds": 10.1
+  },
+  "realistic": {
+   "rows": 729579,
+   "blocked": 89806,
+   "canonical_sha256": "4f18263ec3742de456470b2f18d23a29488e5859ef10511bdd6f5c1523c8dc80",
+   "seconds": 9.9
+  },
+  "clustered": {
+   "rows": 729579,
+   "blocked": 103670,
+   "canonical_sha256": "bcbca7c0778389928ff5755c875d87489ee1533e9ab22b418ce8827ecb4f34c0",
+   "seconds": 10.0
+  }
+ },
+ "cases": {
+  "missing-gate-10": {
+   "refused": "the decisions hold 10528 of gate's 10538 ids - a set is scored on all of its ids or none",
+   "scored": null,
+   "same_as_oracle": null
+  },
+  "missing-wcp-1": {
+   "refused": "the decisions hold 541433 of wcp's 541434 ids - a set is scored on all of its ids or none",
+   "scored": null,
+   "same_as_oracle": null
+  },
+  "duplicate-id": {
+   "refused": "/private/tmp/claude-501/s/537151333080/scratchpad/review-scoring/decisions/case-duplicate-id.parquet repeats 1 ids",
+   "scored": null,
+   "same_as_oracle": null
+  },
+  "unknown-set": {
+   "refused": "the decisions hold ids of no set: nosuchset (1 ids)",
+   "scored": null,
+   "same_as_oracle": null
+  },
+  "unknown-id-in-set": {
+   "refused": "the decisions hold 1 ids of no exported row, such as gate:benign:999999",
+   "scored": null,
+   "same_as_oracle": null
+  },
+  "blocked-int-2": {
+   "refused": null,
+   "scored": [
+    "crawl3-check",
+    "gate",
+    "placed-eval",
+    "placed-twin",
+    "wcp"
+   ],
+   "same_as_oracle": true
+  },
+  "blocked-float-0.5": {
+   "refused": null,
+   "scored": [
+    "crawl3-check",
+    "gate",
+    "placed-eval",
+    "placed-twin",
+    "wcp"
+   ],
+   "same_as_oracle": true
+  },
+  "blocked-text-yes-no": {
+   "refused": null,
+   "scored": [
+    "crawl3-check",
+    "gate",
+    "placed-eval",
+    "placed-twin",
+    "wcp"
+   ],
+   "same_as_oracle": false
+  },
+  "blocked-nan": {
+   "refused": "/private/tmp/claude-501/s/537151333080/scratchpad/review-scoring/decisions/case-blocked-nan.parquet has no decision for 1 ids",
+   "scored": null,
+   "same_as_oracle": null
+  },
+  "gate-only": {
+   "refused": null,
+   "scored": [
+    "gate"
+   ],
+   "same_as_oracle": true
+  },
+  "oracle-csv-text": {
+   "refused": null,
+   "scored": [
+    "crawl3-check",
+    "gate",
+    "placed-eval",
+    "placed-twin",
+    "wcp"
+   ],
+   "same_as_oracle": true
+  },
+  "no-sets": {
+   "refused": null,
+   "scored": [],
+   "same_as_oracle": true
+  }
+ }
+}

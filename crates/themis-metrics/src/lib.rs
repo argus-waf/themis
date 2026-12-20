@@ -7,19 +7,24 @@
 //! - no float sum depends on threads - nothing here runs in parallel
 //! - floats only go through IEEE operations every platform rounds the same way (+ - * / and sqrt) - the one logarithm
 //!   the normal quantile needs is computed here from those, not taken from the platform's libm
-//! - the only randomness is [`themis_core::SeededRng`], named by its seed in every estimate's `method`
+//! - Themis's own randomness is [`themis_core::SeededRng`], named by its seed in every estimate's `method`. The one
+//!   other stream is [`NumpyRng`], numpy's, kept only to redraw the v10 scorer's intervals
 
 mod bootstrap;
 mod counts;
 mod interval;
+mod numpy;
+mod rate;
 mod score;
 
 pub use bootstrap::{
-    Bootstrap, BootstrapConfig, PairedEstimate, cluster_bootstrap, paired_difference, percentile, percentile_interval,
-    rate_by_cluster,
+    Bootstrap, BootstrapConfig, PairedEstimate, cluster_bootstrap, from_replicates, paired_difference, percentile,
+    percentile_interval, pooled_rate, rate_by_cluster, stratified_bootstrap, stratified_replicates,
 };
 pub use counts::{Counts, Discordant, balanced_accuracy, counts, counts_by_group, discordant};
 pub use interval::{Estimate, Interval, normal_quantile, wilson, wilson_estimate, wilson_v10_percent, z_for};
+pub use numpy::{NumpyRng, NumpySeed, pairwise_sum, seed_state};
+pub use rate::{APPROXIMATE_BELOW, Rate, Spread, StratifiedMean, stratified_mean, zero_event_upper};
 pub use score::{FinalScore, GroupColumn, ScoreError, ScoreInput, ScoreOutput, SetView};
 
 /// a confidence as the percent label methods carry - 0.95 is "95" and 0.999 is "99.9"

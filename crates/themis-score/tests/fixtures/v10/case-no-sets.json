@@ -1,0 +1,16 @@
+{
+ "created": null,
+ "decisions": "no-sets",
+ "decisions_sha256": null,
+ "sets_engine_commit": "19fb3e4290d06cb5ebab9b4aedda23e6aef1abbc",
+ "sets": {},
+ "not_scored": [
+  "crawl3-check",
+  "gate",
+  "placed-eval",
+  "placed-twin",
+  "wcp",
+  "wafbench"
+ ],
+ "canonical_sha256": null
+}

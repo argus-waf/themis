@@ -1,0 +1,441 @@
+{
+ "created": null,
+ "decisions": "gate-only",
+ "decisions_sha256": null,
+ "sets_engine_commit": "19fb3e4290d06cb5ebab9b4aedda23e6aef1abbc",
+ "sets": {
+  "gate": {
+   "benign": {
+    "n": 8760,
+    "fpr": 0.0,
+    "ci": [
+     0.0,
+     0.00043833047856288475
+    ],
+    "by_group": {
+     "accept_content_negotiation_headers": {
+      "n": 150,
+      "fpr": 0.0
+     },
+     "ambiguous_admin_consoles": {
+      "n": 50,
+      "fpr": 0.0
+     },
+     "ambiguous_devops_snippets": {
+      "n": 84,
+      "fpr": 0.0
+     },
+     "ambiguous_templates": {
+      "n": 61,
+      "fpr": 0.0
+     },
+     "apollo_graphql_operations": {
+      "n": 91,
+      "fpr": 0.0
+     },
+     "authorization_headers": {
+      "n": 66,
+      "fpr": 0.0
+     },
+     "base64_blobs_data_uris": {
+      "n": 120,
+      "fpr": 0.0
+     },
+     "chat_messages_emoji_urls": {
+      "n": 128,
+      "fpr": 0.0
+     },
+     "ci_webhook_commit_messages": {
+      "n": 130,
+      "fpr": 0.0
+     },
+     "client_hints_fetch_metadata": {
+      "n": 100,
+      "fpr": 0.0
+     },
+     "code_review_comments": {
+      "n": 108,
+      "fpr": 0.0
+     },
+     "conditional_range_headers": {
+      "n": 61,
+      "fpr": 0.0
+     },
+     "cookies_analytics": {
+      "n": 140,
+      "fpr": 0.0
+     },
+     "cookies_json_base64": {
+      "n": 120,
+      "fpr": 0.0
+     },
+     "cookies_session_consent": {
+      "n": 140,
+      "fpr": 0.0
+     },
+     "csp_js_error_telemetry": {
+      "n": 130,
+      "fpr": 0.0
+     },
+     "dates_phones_measurements": {
+      "n": 63,
+      "fpr": 0.0
+     },
+     "dev_docs_search_queries": {
+      "n": 73,
+      "fpr": 0.0
+     },
+     "discourse_forum_api": {
+      "n": 109,
+      "fpr": 0.0
+     },
+     "ecommerce_cart_json": {
+      "n": 120,
+      "fpr": 0.0
+     },
+     "ecommerce_coupons_addresses": {
+      "n": 140,
+      "fpr": 0.0
+     },
+     "elasticsearch_dsl_json": {
+      "n": 95,
+      "fpr": 0.0
+     },
+     "email_addresses_mime_headers": {
+      "n": 130,
+      "fpr": 0.0
+     },
+     "emoji_social_posts": {
+      "n": 130,
+      "fpr": 0.0
+     },
+     "english_sql_shell_homographs": {
+      "n": 84,
+      "fpr": 0.0
+     },
+     "form_encoded_blobs": {
+      "n": 110,
+      "fpr": 0.0
+     },
+     "forwarded_proxy_headers": {
+      "n": 120,
+      "fpr": 0.0
+     },
+     "geo_ogc_cql": {
+      "n": 100,
+      "fpr": 0.0
+     },
+     "ghost_cms_nql": {
+      "n": 105,
+      "fpr": 0.0
+     },
+     "git_refs_registry_urls": {
+      "n": 108,
+      "fpr": 0.0
+     },
+     "github_gitlab_api": {
+      "n": 130,
+      "fpr": 0.0
+     },
+     "grafana_prometheus_queries": {
+      "n": 126,
+      "fpr": 0.0
+     },
+     "grpc_web_base64": {
+      "n": 68,
+      "fpr": 0.0
+     },
+     "html_escaped_json_unicode_escapes": {
+      "n": 81,
+      "fpr": 0.0
+     },
+     "http_text_pastes_curl_har": {
+      "n": 52,
+      "fpr": 0.0
+     },
+     "identifiers_uuid_ulid_hash_net": {
+      "n": 150,
+      "fpr": 0.0
+     },
+     "jira_confluence_jql_cql": {
+      "n": 101,
+      "fpr": 0.0
+     },
+     "json_rpc_websocket_messages": {
+      "n": 110,
+      "fpr": 0.0
+     },
+     "jsonapi_odata_scim_filters": {
+      "n": 113,
+      "fpr": 0.0
+     },
+     "kubernetes_docker_selectors": {
+      "n": 100,
+      "fpr": 0.0
+     },
+     "log_lines_pasted": {
+      "n": 110,
+      "fpr": 0.0
+     },
+     "login_signup_fields": {
+      "n": 113,
+      "fpr": 0.0
+     },
+     "markdown_bodies": {
+      "n": 69,
+      "fpr": 0.0
+     },
+     "math_regex_cron_semver_css_currency": {
+      "n": 130,
+      "fpr": 0.0
+     },
+     "multilingual_comments_bodies": {
+      "n": 125,
+      "fpr": 0.0
+     },
+     "multilingual_search_queries": {
+      "n": 140,
+      "fpr": 0.0
+     },
+     "multipart_binary_text": {
+      "n": 96,
+      "fpr": 0.0
+     },
+     "multipart_framing_filename": {
+      "n": 130,
+      "fpr": 0.0
+     },
+     "oauth_oidc_params": {
+      "n": 150,
+      "fpr": 0.0
+     },
+     "order_invoice_refund_forms": {
+      "n": 61,
+      "fpr": 0.0
+     },
+     "origin_host_headers": {
+      "n": 120,
+      "fpr": 0.0
+     },
+     "path_segments_slugs_wiki": {
+      "n": 150,
+      "fpr": 0.0
+     },
+     "person_names_company_unicode": {
+      "n": 140,
+      "fpr": 0.0
+     },
+     "plain_ui_text_fields": {
+      "n": 104,
+      "fpr": 0.0
+     },
+     "query_bracket_syntax": {
+      "n": 150,
+      "fpr": 0.0
+     },
+     "query_file_path_dir_params": {
+      "n": 129,
+      "fpr": 0.0
+     },
+     "query_pagination_sort_filter": {
+      "n": 150,
+      "fpr": 0.0
+     },
+     "query_redirect_urls": {
+      "n": 99,
+      "fpr": 0.0
+     },
+     "query_tracking_signatures": {
+      "n": 150,
+      "fpr": 0.0
+     },
+     "referer_dev_hosts_ports": {
+      "n": 94,
+      "fpr": 0.0
+     },
+     "referer_public_web": {
+      "n": 130,
+      "fpr": 0.0
+     },
+     "richtext_editor_json": {
+      "n": 126,
+      "fpr": 0.0
+     },
+     "richtext_html_snippets": {
+      "n": 130,
+      "fpr": 0.0
+     },
+     "s3_gcs_azure_presigned_urls": {
+      "n": 140,
+      "fpr": 0.0
+     },
+     "scary_names_benign_values": {
+      "n": 140,
+      "fpr": 0.0
+     },
+     "search_engine_style_queries": {
+      "n": 130,
+      "fpr": 0.0
+     },
+     "soap_xmlrpc_saml": {
+      "n": 56,
+      "fpr": 0.0
+     },
+     "support_tickets_stack_traces_sql": {
+      "n": 114,
+      "fpr": 0.0
+     },
+     "tracing_baggage_headers": {
+      "n": 130,
+      "fpr": 0.0
+     },
+     "trpc_batch_inputs": {
+      "n": 110,
+      "fpr": 0.0
+     },
+     "unicode_smart_quotes_entities": {
+      "n": 70,
+      "fpr": 0.0
+     },
+     "upload_filenames": {
+      "n": 140,
+      "fpr": 0.0
+     },
+     "user_agent_families": {
+      "n": 160,
+      "fpr": 0.0
+     },
+     "webdav_caldav_xml": {
+      "n": 68,
+      "fpr": 0.0
+     },
+     "webhook_slack_stripe_github_shopify": {
+      "n": 140,
+      "fpr": 0.0
+     },
+     "wordpress_admin_ajax": {
+      "n": 130,
+      "fpr": 0.0
+     },
+     "wordpress_rest_api": {
+      "n": 130,
+      "fpr": 0.0
+     },
+     "xml_feeds_svg_doctype": {
+      "n": 109,
+      "fpr": 0.0
+     }
+    }
+   },
+   "attack": {
+    "n": 1794,
+    "recall": 0.9910813823857302,
+    "ci": [
+     0.9855613441692513,
+     0.9945028274267219
+    ],
+    "by_family": {
+     "code_injection": {
+      "n": 90,
+      "recall": 1.0
+     },
+     "command_injection": {
+      "n": 210,
+      "recall": 1.0
+     },
+     "crlf_injection": {
+      "n": 57,
+      "recall": 1.0
+     },
+     "deserialization": {
+      "n": 90,
+      "recall": 1.0
+     },
+     "ldap_injection": {
+      "n": 84,
+      "recall": 1.0
+     },
+     "nosql_injection": {
+      "n": 126,
+      "recall": 1.0
+     },
+     "path_traversal": {
+      "n": 180,
+      "recall": 1.0
+     },
+     "sqli": {
+      "n": 246,
+      "recall": 1.0
+     },
+     "ssrf": {
+      "n": 185,
+      "recall": 1.0
+     },
+     "ssti": {
+      "n": 162,
+      "recall": 1.0
+     },
+     "xss": {
+      "n": 228,
+      "recall": 1.0
+     },
+     "xxe": {
+      "n": 120,
+      "recall": 1.0
+     }
+    },
+    "by_mode_location": {
+     "append/body": {
+      "n": 363,
+      "recall": 1.0
+     },
+     "append/cookie": {
+      "n": 58,
+      "recall": 1.0
+     },
+     "append/header": {
+      "n": 28,
+      "recall": 1.0
+     },
+     "append/path": {
+      "n": 140,
+      "recall": 1.0
+     },
+     "append/query": {
+      "n": 294,
+      "recall": 1.0
+     },
+     "replace/body": {
+      "n": 358,
+      "recall": 1.0
+     },
+     "replace/cookie": {
+      "n": 70,
+      "recall": 1.0
+     },
+     "replace/header": {
+      "n": 39,
+      "recall": 1.0
+     },
+     "replace/path": {
+      "n": 133,
+      "recall": 1.0
+     },
+     "replace/query": {
+      "n": 295,
+      "recall": 1.0
+     }
+    },
+    "unsendable_counted_as_missed": 16
+   }
+  }
+ },
+ "not_scored": [
+  "crawl3-check",
+  "placed-eval",
+  "placed-twin",
+  "wcp",
+  "wafbench"
+ ],
+ "canonical_sha256": null
+}

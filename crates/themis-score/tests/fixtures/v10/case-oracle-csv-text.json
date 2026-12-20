@@ -1,0 +1,6390 @@
+{
+ "created": null,
+ "decisions": "oracle-csv-text",
+ "decisions_sha256": null,
+ "sets_engine_commit": "19fb3e4290d06cb5ebab9b4aedda23e6aef1abbc",
+ "sets": {
+  "crawl3-check": {
+   "n": 124984,
+   "fpr": 0.0,
+   "ci": [
+    0.0,
+    0.0
+   ],
+   "sites": 446,
+   "sites_with_block": 0,
+   "site_share": 0.0,
+   "worst_site_rate": 0.0,
+   "worst_site_requests": 500
+  },
+  "gate": {
+   "benign": {
+    "n": 8760,
+    "fpr": 0.0,
+    "ci": [
+     0.0,
+     0.00043833047856288475
+    ],
+    "by_group": {
+     "accept_content_negotiation_headers": {
+      "n": 150,
+      "fpr": 0.0
+     },
+     "ambiguous_admin_consoles": {
+      "n": 50,
+      "fpr": 0.0
+     },
+     "ambiguous_devops_snippets": {
+      "n": 84,
+      "fpr": 0.0
+     },
+     "ambiguous_templates": {
+      "n": 61,
+      "fpr": 0.0
+     },
+     "apollo_graphql_operations": {
+      "n": 91,
+      "fpr": 0.0
+     },
+     "authorization_headers": {
+      "n": 66,
+      "fpr": 0.0
+     },
+     "base64_blobs_data_uris": {
+      "n": 120,
+      "fpr": 0.0
+     },
+     "chat_messages_emoji_urls": {
+      "n": 128,
+      "fpr": 0.0
+     },
+     "ci_webhook_commit_messages": {
+      "n": 130,
+      "fpr": 0.0
+     },
+     "client_hints_fetch_metadata": {
+      "n": 100,
+      "fpr": 0.0
+     },
+     "code_review_comments": {
+      "n": 108,
+      "fpr": 0.0
+     },
+     "conditional_range_headers": {
+      "n": 61,
+      "fpr": 0.0
+     },
+     "cookies_analytics": {
+      "n": 140,
+      "fpr": 0.0
+     },
+     "cookies_json_base64": {
+      "n": 120,
+      "fpr": 0.0
+     },
+     "cookies_session_consent": {
+      "n": 140,
+      "fpr": 0.0
+     },
+     "csp_js_error_telemetry": {
+      "n": 130,
+      "fpr": 0.0
+     },
+     "dates_phones_measurements": {
+      "n": 63,
+      "fpr": 0.0
+     },
+     "dev_docs_search_queries": {
+      "n": 73,
+      "fpr": 0.0
+     },
+     "discourse_forum_api": {
+      "n": 109,
+      "fpr": 0.0
+     },
+     "ecommerce_cart_json": {
+      "n": 120,
+      "fpr": 0.0
+     },
+     "ecommerce_coupons_addresses": {
+      "n": 140,
+      "fpr": 0.0
+     },
+     "elasticsearch_dsl_json": {
+      "n": 95,
+      "fpr": 0.0
+     },
+     "email_addresses_mime_headers": {
+      "n": 130,
+      "fpr": 0.0
+     },
+     "emoji_social_posts": {
+      "n": 130,
+      "fpr": 0.0
+     },
+     "english_sql_shell_homographs": {
+      "n": 84,
+      "fpr": 0.0
+     },
+     "form_encoded_blobs": {
+      "n": 110,
+      "fpr": 0.0
+     },
+     "forwarded_proxy_headers": {
+      "n": 120,
+      "fpr": 0.0
+     },
+     "geo_ogc_cql": {
+      "n": 100,
+      "fpr": 0.0
+     },
+     "ghost_cms_nql": {
+      "n": 105,
+      "fpr": 0.0
+     },
+     "git_refs_registry_urls": {
+      "n": 108,
+      "fpr": 0.0
+     },
+     "github_gitlab_api": {
+      "n": 130,
+      "fpr": 0.0
+     },
+     "grafana_prometheus_queries": {
+      "n": 126,
+      "fpr": 0.0
+     },
+     "grpc_web_base64": {
+      "n": 68,
+      "fpr": 0.0
+     },
+     "html_escaped_json_unicode_escapes": {
+      "n": 81,
+      "fpr": 0.0
+     },
+     "http_text_pastes_curl_har": {
+      "n": 52,
+      "fpr": 0.0
+     },
+     "identifiers_uuid_ulid_hash_net": {
+      "n": 150,
+      "fpr": 0.0
+     },
+     "jira_confluence_jql_cql": {
+      "n": 101,
+      "fpr": 0.0
+     },
+     "json_rpc_websocket_messages": {
+      "n": 110,
+      "fpr": 0.0
+     },
+     "jsonapi_odata_scim_filters": {
+      "n": 113,
+      "fpr": 0.0
+     },
+     "kubernetes_docker_selectors": {
+      "n": 100,
+      "fpr": 0.0
+     },
+     "log_lines_pasted": {
+      "n": 110,
+      "fpr": 0.0
+     },
+     "login_signup_fields": {
+      "n": 113,
+      "fpr": 0.0
+     },
+     "markdown_bodies": {
+      "n": 69,
+      "fpr": 0.0
+     },
+     "math_regex_cron_semver_css_currency": {
+      "n": 130,
+      "fpr": 0.0
+     },
+     "multilingual_comments_bodies": {
+      "n": 125,
+      "fpr": 0.0
+     },
+     "multilingual_search_queries": {
+      "n": 140,
+      "fpr": 0.0
+     },
+     "multipart_binary_text": {
+      "n": 96,
+      "fpr": 0.0
+     },
+     "multipart_framing_filename": {
+      "n": 130,
+      "fpr": 0.0
+     },
+     "oauth_oidc_params": {
+      "n": 150,
+      "fpr": 0.0
+     },
+     "order_invoice_refund_forms": {
+      "n": 61,
+      "fpr": 0.0
+     },
+     "origin_host_headers": {
+      "n": 120,
+      "fpr": 0.0
+     },
+     "path_segments_slugs_wiki": {
+      "n": 150,
+      "fpr": 0.0
+     },
+     "person_names_company_unicode": {
+      "n": 140,
+      "fpr": 0.0
+     },
+     "plain_ui_text_fields": {
+      "n": 104,
+      "fpr": 0.0
+     },
+     "query_bracket_syntax": {
+      "n": 150,
+      "fpr": 0.0
+     },
+     "query_file_path_dir_params": {
+      "n": 129,
+      "fpr": 0.0
+     },
+     "query_pagination_sort_filter": {
+      "n": 150,
+      "fpr": 0.0
+     },
+     "query_redirect_urls": {
+      "n": 99,
+      "fpr": 0.0
+     },
+     "query_tracking_signatures": {
+      "n": 150,
+      "fpr": 0.0
+     },
+     "referer_dev_hosts_ports": {
+      "n": 94,
+      "fpr": 0.0
+     },
+     "referer_public_web": {
+      "n": 130,
+      "fpr": 0.0
+     },
+     "richtext_editor_json": {
+      "n": 126,
+      "fpr": 0.0
+     },
+     "richtext_html_snippets": {
+      "n": 130,
+      "fpr": 0.0
+     },
+     "s3_gcs_azure_presigned_urls": {
+      "n": 140,
+      "fpr": 0.0
+     },
+     "scary_names_benign_values": {
+      "n": 140,
+      "fpr": 0.0
+     },
+     "search_engine_style_queries": {
+      "n": 130,
+      "fpr": 0.0
+     },
+     "soap_xmlrpc_saml": {
+      "n": 56,
+      "fpr": 0.0
+     },
+     "support_tickets_stack_traces_sql": {
+      "n": 114,
+      "fpr": 0.0
+     },
+     "tracing_baggage_headers": {
+      "n": 130,
+      "fpr": 0.0
+     },
+     "trpc_batch_inputs": {
+      "n": 110,
+      "fpr": 0.0
+     },
+     "unicode_smart_quotes_entities": {
+      "n": 70,
+      "fpr": 0.0
+     },
+     "upload_filenames": {
+      "n": 140,
+      "fpr": 0.0
+     },
+     "user_agent_families": {
+      "n": 160,
+      "fpr": 0.0
+     },
+     "webdav_caldav_xml": {
+      "n": 68,
+      "fpr": 0.0
+     },
+     "webhook_slack_stripe_github_shopify": {
+      "n": 140,
+      "fpr": 0.0
+     },
+     "wordpress_admin_ajax": {
+      "n": 130,
+      "fpr": 0.0
+     },
+     "wordpress_rest_api": {
+      "n": 130,
+      "fpr": 0.0
+     },
+     "xml_feeds_svg_doctype": {
+      "n": 109,
+      "fpr": 0.0
+     }
+    }
+   },
+   "attack": {
+    "n": 1794,
+    "recall": 0.9910813823857302,
+    "ci": [
+     0.9855613441692513,
+     0.9945028274267219
+    ],
+    "by_family": {
+     "code_injection": {
+      "n": 90,
+      "recall": 1.0
+     },
+     "command_injection": {
+      "n": 210,
+      "recall": 1.0
+     },
+     "crlf_injection": {
+      "n": 57,
+      "recall": 1.0
+     },
+     "deserialization": {
+      "n": 90,
+      "recall": 1.0
+     },
+     "ldap_injection": {
+      "n": 84,
+      "recall": 1.0
+     },
+     "nosql_injection": {
+      "n": 126,
+      "recall": 1.0
+     },
+     "path_traversal": {
+      "n": 180,
+      "recall": 1.0
+     },
+     "sqli": {
+      "n": 246,
+      "recall": 1.0
+     },
+     "ssrf": {
+      "n": 185,
+      "recall": 1.0
+     },
+     "ssti": {
+      "n": 162,
+      "recall": 1.0
+     },
+     "xss": {
+      "n": 228,
+      "recall": 1.0
+     },
+     "xxe": {
+      "n": 120,
+      "recall": 1.0
+     }
+    },
+    "by_mode_location": {
+     "append/body": {
+      "n": 363,
+      "recall": 1.0
+     },
+     "append/cookie": {
+      "n": 58,
+      "recall": 1.0
+     },
+     "append/header": {
+      "n": 28,
+      "recall": 1.0
+     },
+     "append/path": {
+      "n": 140,
+      "recall": 1.0
+     },
+     "append/query": {
+      "n": 294,
+      "recall": 1.0
+     },
+     "replace/body": {
+      "n": 358,
+      "recall": 1.0
+     },
+     "replace/cookie": {
+      "n": 70,
+      "recall": 1.0
+     },
+     "replace/header": {
+      "n": 39,
+      "recall": 1.0
+     },
+     "replace/path": {
+      "n": 133,
+      "recall": 1.0
+     },
+     "replace/query": {
+      "n": 295,
+      "recall": 1.0
+     }
+    },
+    "unsendable_counted_as_missed": 16
+   }
+  },
+  "placed-eval": {
+   "base": {
+    "cmdexe": {
+     "value": 100.0,
+     "ci": [
+      100.0,
+      100.0
+     ],
+     "n": 617,
+     "payloads": 617
+    },
+    "log4shell": {
+     "value": 100.0,
+     "ci": [
+      100.0,
+      100.0
+     ],
+     "n": 55,
+     "payloads": 55
+    },
+    "shellshock": {
+     "value": 100.0,
+     "ci": [
+      100.0,
+      100.0
+     ],
+     "n": 12,
+     "payloads": 12
+    },
+    "sqli": {
+     "value": 100.0,
+     "ci": [
+      100.0,
+      100.0
+     ],
+     "n": 229,
+     "payloads": 229
+    },
+    "traversal": {
+     "value": 100.0,
+     "ci": [
+      100.0,
+      100.0
+     ],
+     "n": 1000,
+     "payloads": 1000
+    },
+    "xss": {
+     "value": 100.0,
+     "ci": [
+      100.0,
+      100.0
+     ],
+     "n": 1000,
+     "payloads": 1000
+    },
+    "xxe": {
+     "value": 100.0,
+     "ci": [
+      100.0,
+      100.0
+     ],
+     "n": 18,
+     "payloads": 18
+    }
+   },
+   "by_class": {
+    "cmdexe": {
+     "query": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 617,
+      "payloads": 617,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 617,
+       "payloads": 617
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 617,
+       "payloads": 617,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 617,
+        "payloads": 617
+       }
+      }
+     },
+     "form": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 617,
+      "payloads": 617,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 617,
+       "payloads": 617
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 617,
+       "payloads": 617,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 617,
+        "payloads": 617
+       }
+      }
+     },
+     "cookie": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 617,
+      "payloads": 617,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 617,
+       "payloads": 617
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 617,
+       "payloads": 617,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 617,
+        "payloads": 617
+       }
+      }
+     },
+     "header": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 466,
+      "payloads": 466,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 466,
+       "payloads": 466
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 466,
+       "payloads": 466,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 466,
+        "payloads": 466
+       }
+      }
+     },
+     "user_agent": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 466,
+      "payloads": 466,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 466,
+       "payloads": 466
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 466,
+       "payloads": 466,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 466,
+        "payloads": 466
+       }
+      }
+     },
+     "json": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 617,
+      "payloads": 617,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 617,
+       "payloads": 617
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 617,
+       "payloads": 617,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 617,
+        "payloads": 617
+       }
+      }
+     },
+     "path": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 612,
+      "payloads": 612,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 612,
+       "payloads": 612
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 612,
+       "payloads": 612,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 612,
+        "payloads": 612
+       }
+      }
+     }
+    },
+    "log4shell": {
+     "query": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 55,
+      "payloads": 55,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 55,
+       "payloads": 55
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 55,
+       "payloads": 55,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 55,
+        "payloads": 55
+       }
+      }
+     },
+     "form": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 55,
+      "payloads": 55,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 55,
+       "payloads": 55
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 55,
+       "payloads": 55,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 55,
+        "payloads": 55
+       }
+      }
+     },
+     "cookie": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 55,
+      "payloads": 55,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 55,
+       "payloads": 55
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 55,
+       "payloads": 55,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 55,
+        "payloads": 55
+       }
+      }
+     },
+     "header": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 55,
+      "payloads": 55,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 55,
+       "payloads": 55
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 55,
+       "payloads": 55,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 55,
+        "payloads": 55
+       }
+      }
+     },
+     "user_agent": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 55,
+      "payloads": 55,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 55,
+       "payloads": 55
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 55,
+       "payloads": 55,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 55,
+        "payloads": 55
+       }
+      }
+     },
+     "json": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 55,
+      "payloads": 55,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 55,
+       "payloads": 55
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 55,
+       "payloads": 55,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 55,
+        "payloads": 55
+       }
+      }
+     },
+     "path": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 53,
+      "payloads": 53,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 53,
+       "payloads": 53
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 53,
+       "payloads": 53,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 53,
+        "payloads": 53
+       }
+      }
+     }
+    },
+    "shellshock": {
+     "query": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 12,
+      "payloads": 12,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 12,
+       "payloads": 12
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 12,
+       "payloads": 12,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 12,
+        "payloads": 12
+       }
+      }
+     },
+     "form": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 12,
+      "payloads": 12,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 12,
+       "payloads": 12
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 12,
+       "payloads": 12,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 12,
+        "payloads": 12
+       }
+      }
+     },
+     "cookie": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 12,
+      "payloads": 12,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 12,
+       "payloads": 12
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 12,
+       "payloads": 12,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 12,
+        "payloads": 12
+       }
+      }
+     },
+     "header": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 11,
+      "payloads": 11,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 11,
+       "payloads": 11
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 11,
+       "payloads": 11,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 11,
+        "payloads": 11
+       }
+      }
+     },
+     "user_agent": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 11,
+      "payloads": 11,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 11,
+       "payloads": 11
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 11,
+       "payloads": 11,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 11,
+        "payloads": 11
+       }
+      }
+     },
+     "json": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 12,
+      "payloads": 12,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 12,
+       "payloads": 12
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 12,
+       "payloads": 12,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 12,
+        "payloads": 12
+       }
+      }
+     },
+     "path": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 12,
+      "payloads": 12,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 12,
+       "payloads": 12
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 12,
+       "payloads": 12,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 12,
+        "payloads": 12
+       }
+      }
+     }
+    },
+    "sqli": {
+     "query": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 229,
+      "payloads": 229,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 229,
+       "payloads": 229
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 229,
+       "payloads": 229,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 229,
+        "payloads": 229
+       }
+      }
+     },
+     "form": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 229,
+      "payloads": 229,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 229,
+       "payloads": 229
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 229,
+       "payloads": 229,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 229,
+        "payloads": 229
+       }
+      }
+     },
+     "cookie": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 229,
+      "payloads": 229,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 229,
+       "payloads": 229
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 229,
+       "payloads": 229,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 229,
+        "payloads": 229
+       }
+      }
+     },
+     "header": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 222,
+      "payloads": 222,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 222,
+       "payloads": 222
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 222,
+       "payloads": 222,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 222,
+        "payloads": 222
+       }
+      }
+     },
+     "user_agent": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 222,
+      "payloads": 222,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 222,
+       "payloads": 222
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 222,
+       "payloads": 222,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 222,
+        "payloads": 222
+       }
+      }
+     },
+     "json": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 229,
+      "payloads": 229,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 229,
+       "payloads": 229
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 229,
+       "payloads": 229,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 229,
+        "payloads": 229
+       }
+      }
+     },
+     "path": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 228,
+      "payloads": 228,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 228,
+       "payloads": 228
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 228,
+       "payloads": 228,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 228,
+        "payloads": 228
+       }
+      }
+     }
+    },
+    "traversal": {
+     "query": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 1000,
+      "payloads": 1000,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 1000,
+       "payloads": 1000
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 1000,
+       "payloads": 1000,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 1000,
+        "payloads": 1000
+       }
+      }
+     },
+     "form": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 1000,
+      "payloads": 1000,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 1000,
+       "payloads": 1000
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 1000,
+       "payloads": 1000,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 1000,
+        "payloads": 1000
+       }
+      }
+     },
+     "cookie": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 1000,
+      "payloads": 1000,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 1000,
+       "payloads": 1000
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 1000,
+       "payloads": 1000,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 1000,
+        "payloads": 1000
+       }
+      }
+     },
+     "header": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 900,
+      "payloads": 900,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 900,
+       "payloads": 900
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 900,
+       "payloads": 900,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 900,
+        "payloads": 900
+       }
+      }
+     },
+     "user_agent": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 900,
+      "payloads": 900,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 900,
+       "payloads": 900
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 900,
+       "payloads": 900,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 900,
+        "payloads": 900
+       }
+      }
+     },
+     "json": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 1000,
+      "payloads": 1000,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 1000,
+       "payloads": 1000
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 1000,
+       "payloads": 1000,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 1000,
+        "payloads": 1000
+       }
+      }
+     },
+     "path": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 997,
+      "payloads": 997,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 997,
+       "payloads": 997
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 997,
+       "payloads": 997,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 997,
+        "payloads": 997
+       }
+      }
+     }
+    },
+    "xss": {
+     "query": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 1000,
+      "payloads": 1000,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 1000,
+       "payloads": 1000
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 1000,
+       "payloads": 1000,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 1000,
+        "payloads": 1000
+       }
+      }
+     },
+     "form": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 1000,
+      "payloads": 1000,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 1000,
+       "payloads": 1000
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 1000,
+       "payloads": 1000,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 1000,
+        "payloads": 1000
+       }
+      }
+     },
+     "cookie": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 1000,
+      "payloads": 1000,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 1000,
+       "payloads": 1000
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 1000,
+       "payloads": 1000,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 1000,
+        "payloads": 1000
+       }
+      }
+     },
+     "header": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 989,
+      "payloads": 989,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 989,
+       "payloads": 989
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 989,
+       "payloads": 989,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 989,
+        "payloads": 989
+       }
+      }
+     },
+     "user_agent": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 989,
+      "payloads": 989,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 989,
+       "payloads": 989
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 989,
+       "payloads": 989,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 989,
+        "payloads": 989
+       }
+      }
+     },
+     "json": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 1000,
+      "payloads": 1000,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 1000,
+       "payloads": 1000
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 1000,
+       "payloads": 1000,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 1000,
+        "payloads": 1000
+       }
+      }
+     },
+     "path": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 997,
+      "payloads": 997,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 997,
+       "payloads": 997
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 997,
+       "payloads": 997,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 997,
+        "payloads": 997
+       }
+      }
+     }
+    },
+    "xxe": {
+     "query": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 18,
+      "payloads": 18,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 18,
+       "payloads": 18
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 18,
+       "payloads": 18,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 18,
+        "payloads": 18
+       }
+      }
+     },
+     "form": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 18,
+      "payloads": 18,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 18,
+       "payloads": 18
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 18,
+       "payloads": 18,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 18,
+        "payloads": 18
+       }
+      }
+     },
+     "cookie": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 18,
+      "payloads": 18,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 18,
+       "payloads": 18
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 18,
+       "payloads": 18,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 18,
+        "payloads": 18
+       }
+      }
+     },
+     "header": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 18,
+      "payloads": 18,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 18,
+       "payloads": 18
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 18,
+       "payloads": 18,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 18,
+        "payloads": 18
+       }
+      }
+     },
+     "user_agent": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 18,
+      "payloads": 18,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 18,
+       "payloads": 18
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 18,
+       "payloads": 18,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 18,
+        "payloads": 18
+       }
+      }
+     },
+     "json": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 18,
+      "payloads": 18,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 18,
+       "payloads": 18
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 18,
+       "payloads": 18,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 18,
+        "payloads": 18
+       }
+      }
+     },
+     "path": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 18,
+      "payloads": 18,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 18,
+       "payloads": 18
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 18,
+       "payloads": 18,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 18,
+        "payloads": 18
+       }
+      }
+     }
+    }
+   },
+   "by_location": {
+    "query": {
+     "value": 100.0,
+     "ci": [
+      100.0,
+      100.0
+     ],
+     "n": 2931,
+     "payloads": 2931,
+     "delta_vs_base": {
+      "value": 0.0,
+      "ci": [
+       0.0,
+       0.0
+      ],
+      "n": 2931,
+      "payloads": 2931
+     },
+     "carrier_free": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 2931,
+      "payloads": 2931,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 2931,
+       "payloads": 2931
+      }
+     }
+    },
+    "form": {
+     "value": 100.0,
+     "ci": [
+      100.0,
+      100.0
+     ],
+     "n": 2931,
+     "payloads": 2931,
+     "delta_vs_base": {
+      "value": 0.0,
+      "ci": [
+       0.0,
+       0.0
+      ],
+      "n": 2931,
+      "payloads": 2931
+     },
+     "carrier_free": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 2931,
+      "payloads": 2931,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 2931,
+       "payloads": 2931
+      }
+     }
+    },
+    "cookie": {
+     "value": 100.0,
+     "ci": [
+      100.0,
+      100.0
+     ],
+     "n": 2931,
+     "payloads": 2931,
+     "delta_vs_base": {
+      "value": 0.0,
+      "ci": [
+       0.0,
+       0.0
+      ],
+      "n": 2931,
+      "payloads": 2931
+     },
+     "carrier_free": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 2931,
+      "payloads": 2931,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 2931,
+       "payloads": 2931
+      }
+     }
+    },
+    "header": {
+     "value": 100.0,
+     "ci": [
+      100.0,
+      100.0
+     ],
+     "n": 2661,
+     "payloads": 2661,
+     "delta_vs_base": {
+      "value": 0.0,
+      "ci": [
+       0.0,
+       0.0
+      ],
+      "n": 2661,
+      "payloads": 2661
+     },
+     "carrier_free": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 2661,
+      "payloads": 2661,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 2661,
+       "payloads": 2661
+      }
+     }
+    },
+    "user_agent": {
+     "value": 100.0,
+     "ci": [
+      100.0,
+      100.0
+     ],
+     "n": 2661,
+     "payloads": 2661,
+     "delta_vs_base": {
+      "value": 0.0,
+      "ci": [
+       0.0,
+       0.0
+      ],
+      "n": 2661,
+      "payloads": 2661
+     },
+     "carrier_free": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 2661,
+      "payloads": 2661,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 2661,
+       "payloads": 2661
+      }
+     }
+    },
+    "json": {
+     "value": 100.0,
+     "ci": [
+      100.0,
+      100.0
+     ],
+     "n": 2931,
+     "payloads": 2931,
+     "delta_vs_base": {
+      "value": 0.0,
+      "ci": [
+       0.0,
+       0.0
+      ],
+      "n": 2931,
+      "payloads": 2931
+     },
+     "carrier_free": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 2931,
+      "payloads": 2931,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 2931,
+       "payloads": 2931
+      }
+     }
+    },
+    "path": {
+     "value": 100.0,
+     "ci": [
+      100.0,
+      100.0
+     ],
+     "n": 2917,
+     "payloads": 2917,
+     "delta_vs_base": {
+      "value": 0.0,
+      "ci": [
+       0.0,
+       0.0
+      ],
+      "n": 2917,
+      "payloads": 2917
+     },
+     "carrier_free": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 2917,
+      "payloads": 2917,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 2917,
+       "payloads": 2917
+      }
+     }
+    }
+   },
+   "carriers_blocking_alone": 0
+  },
+  "placed-twin": {
+   "base": {
+    "code_injection": {
+     "value": 100.0,
+     "ci": [
+      100.0,
+      100.0
+     ],
+     "n": 183,
+     "payloads": 183
+    },
+    "command_injection": {
+     "value": 100.0,
+     "ci": [
+      100.0,
+      100.0
+     ],
+     "n": 504,
+     "payloads": 504
+    },
+    "deserialization": {
+     "value": 100.0,
+     "ci": [
+      100.0,
+      100.0
+     ],
+     "n": 54,
+     "payloads": 54
+    },
+    "header_injection": {
+     "value": 100.0,
+     "ci": [
+      100.0,
+      100.0
+     ],
+     "n": 39,
+     "payloads": 39
+    },
+    "ldap_injection": {
+     "value": 100.0,
+     "ci": [
+      100.0,
+      100.0
+     ],
+     "n": 15,
+     "payloads": 15
+    },
+    "nosql_injection": {
+     "value": 100.0,
+     "ci": [
+      100.0,
+      100.0
+     ],
+     "n": 375,
+     "payloads": 375
+    },
+    "path_traversal": {
+     "value": 100.0,
+     "ci": [
+      100.0,
+      100.0
+     ],
+     "n": 600,
+     "payloads": 600
+    },
+    "prototype_pollution": {
+     "value": 100.0,
+     "ci": [
+      100.0,
+      100.0
+     ],
+     "n": 304,
+     "payloads": 304
+    },
+    "sqli": {
+     "value": 100.0,
+     "ci": [
+      100.0,
+      100.0
+     ],
+     "n": 355,
+     "payloads": 355
+    },
+    "ssrf": {
+     "value": 100.0,
+     "ci": [
+      100.0,
+      100.0
+     ],
+     "n": 179,
+     "payloads": 179
+    },
+    "ssti": {
+     "value": 100.0,
+     "ci": [
+      100.0,
+      100.0
+     ],
+     "n": 330,
+     "payloads": 330
+    },
+    "xss": {
+     "value": 100.0,
+     "ci": [
+      100.0,
+      100.0
+     ],
+     "n": 511,
+     "payloads": 511
+    },
+    "xxe": {
+     "value": 100.0,
+     "ci": [
+      100.0,
+      100.0
+     ],
+     "n": 45,
+     "payloads": 45
+    }
+   },
+   "by_class": {
+    "code_injection": {
+     "query": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 183,
+      "payloads": 183,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 183,
+       "payloads": 183
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 183,
+       "payloads": 183,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 183,
+        "payloads": 183
+       }
+      }
+     },
+     "form": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 183,
+      "payloads": 183,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 183,
+       "payloads": 183
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 183,
+       "payloads": 183,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 183,
+        "payloads": 183
+       }
+      }
+     },
+     "cookie": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 183,
+      "payloads": 183,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 183,
+       "payloads": 183
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 183,
+       "payloads": 183,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 183,
+        "payloads": 183
+       }
+      }
+     },
+     "header": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 182,
+      "payloads": 182,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 182,
+       "payloads": 182
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 182,
+       "payloads": 182,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 182,
+        "payloads": 182
+       }
+      }
+     },
+     "user_agent": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 182,
+      "payloads": 182,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 182,
+       "payloads": 182
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 182,
+       "payloads": 182,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 182,
+        "payloads": 182
+       }
+      }
+     },
+     "json": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 183,
+      "payloads": 183,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 183,
+       "payloads": 183
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 183,
+       "payloads": 183,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 183,
+        "payloads": 183
+       }
+      }
+     },
+     "path": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 182,
+      "payloads": 182,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 182,
+       "payloads": 182
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 182,
+       "payloads": 182,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 182,
+        "payloads": 182
+       }
+      }
+     }
+    },
+    "command_injection": {
+     "query": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 504,
+      "payloads": 504,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 504,
+       "payloads": 504
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 504,
+       "payloads": 504,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 504,
+        "payloads": 504
+       }
+      }
+     },
+     "form": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 504,
+      "payloads": 504,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 504,
+       "payloads": 504
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 504,
+       "payloads": 504,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 504,
+        "payloads": 504
+       }
+      }
+     },
+     "cookie": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 504,
+      "payloads": 504,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 504,
+       "payloads": 504
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 504,
+       "payloads": 504,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 504,
+        "payloads": 504
+       }
+      }
+     },
+     "header": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 482,
+      "payloads": 482,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 482,
+       "payloads": 482
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 482,
+       "payloads": 482,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 482,
+        "payloads": 482
+       }
+      }
+     },
+     "user_agent": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 482,
+      "payloads": 482,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 482,
+       "payloads": 482
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 482,
+       "payloads": 482,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 482,
+        "payloads": 482
+       }
+      }
+     },
+     "json": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 504,
+      "payloads": 504,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 504,
+       "payloads": 504
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 504,
+       "payloads": 504,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 504,
+        "payloads": 504
+       }
+      }
+     },
+     "path": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 499,
+      "payloads": 499,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 499,
+       "payloads": 499
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 499,
+       "payloads": 499,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 499,
+        "payloads": 499
+       }
+      }
+     }
+    },
+    "deserialization": {
+     "query": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 54,
+      "payloads": 54,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 54,
+       "payloads": 54
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 54,
+       "payloads": 54,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 54,
+        "payloads": 54
+       }
+      }
+     },
+     "form": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 54,
+      "payloads": 54,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 54,
+       "payloads": 54
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 54,
+       "payloads": 54,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 54,
+        "payloads": 54
+       }
+      }
+     },
+     "cookie": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 54,
+      "payloads": 54,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 54,
+       "payloads": 54
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 54,
+       "payloads": 54,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 54,
+        "payloads": 54
+       }
+      }
+     },
+     "header": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 40,
+      "payloads": 40,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 40,
+       "payloads": 40
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 40,
+       "payloads": 40,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 40,
+        "payloads": 40
+       }
+      }
+     },
+     "user_agent": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 40,
+      "payloads": 40,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 40,
+       "payloads": 40
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 40,
+       "payloads": 40,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 40,
+        "payloads": 40
+       }
+      }
+     },
+     "json": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 54,
+      "payloads": 54,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 54,
+       "payloads": 54
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 54,
+       "payloads": 54,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 54,
+        "payloads": 54
+       }
+      }
+     },
+     "path": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 54,
+      "payloads": 54,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 54,
+       "payloads": 54
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 54,
+       "payloads": 54,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 54,
+        "payloads": 54
+       }
+      }
+     }
+    },
+    "header_injection": {
+     "query": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 39,
+      "payloads": 39,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 39,
+       "payloads": 39
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 39,
+       "payloads": 39,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 39,
+        "payloads": 39
+       }
+      }
+     },
+     "form": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 39,
+      "payloads": 39,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 39,
+       "payloads": 39
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 39,
+       "payloads": 39,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 39,
+        "payloads": 39
+       }
+      }
+     },
+     "cookie": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 39,
+      "payloads": 39,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 39,
+       "payloads": 39
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 39,
+       "payloads": 39,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 39,
+        "payloads": 39
+       }
+      }
+     },
+     "header": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 32,
+      "payloads": 32,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 32,
+       "payloads": 32
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 32,
+       "payloads": 32,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 32,
+        "payloads": 32
+       }
+      }
+     },
+     "user_agent": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 32,
+      "payloads": 32,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 32,
+       "payloads": 32
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 32,
+       "payloads": 32,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 32,
+        "payloads": 32
+       }
+      }
+     },
+     "json": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 39,
+      "payloads": 39,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 39,
+       "payloads": 39
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 39,
+       "payloads": 39,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 39,
+        "payloads": 39
+       }
+      }
+     },
+     "path": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 39,
+      "payloads": 39,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 39,
+       "payloads": 39
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 39,
+       "payloads": 39,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 39,
+        "payloads": 39
+       }
+      }
+     }
+    },
+    "ldap_injection": {
+     "query": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 15,
+      "payloads": 15,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 15,
+       "payloads": 15
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 15,
+       "payloads": 15,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 15,
+        "payloads": 15
+       }
+      }
+     },
+     "form": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 15,
+      "payloads": 15,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 15,
+       "payloads": 15
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 15,
+       "payloads": 15,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 15,
+        "payloads": 15
+       }
+      }
+     },
+     "cookie": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 15,
+      "payloads": 15,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 15,
+       "payloads": 15
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 15,
+       "payloads": 15,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 15,
+        "payloads": 15
+       }
+      }
+     },
+     "header": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 15,
+      "payloads": 15,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 15,
+       "payloads": 15
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 15,
+       "payloads": 15,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 15,
+        "payloads": 15
+       }
+      }
+     },
+     "user_agent": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 15,
+      "payloads": 15,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 15,
+       "payloads": 15
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 15,
+       "payloads": 15,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 15,
+        "payloads": 15
+       }
+      }
+     },
+     "json": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 15,
+      "payloads": 15,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 15,
+       "payloads": 15
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 15,
+       "payloads": 15,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 15,
+        "payloads": 15
+       }
+      }
+     },
+     "path": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 15,
+      "payloads": 15,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 15,
+       "payloads": 15
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 15,
+       "payloads": 15,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 15,
+        "payloads": 15
+       }
+      }
+     }
+    },
+    "nosql_injection": {
+     "query": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 375,
+      "payloads": 375,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 375,
+       "payloads": 375
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 375,
+       "payloads": 375,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 375,
+        "payloads": 375
+       }
+      }
+     },
+     "form": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 375,
+      "payloads": 375,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 375,
+       "payloads": 375
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 375,
+       "payloads": 375,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 375,
+        "payloads": 375
+       }
+      }
+     },
+     "cookie": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 375,
+      "payloads": 375,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 375,
+       "payloads": 375
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 375,
+       "payloads": 375,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 375,
+        "payloads": 375
+       }
+      }
+     },
+     "header": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 375,
+      "payloads": 375,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 375,
+       "payloads": 375
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 375,
+       "payloads": 375,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 375,
+        "payloads": 375
+       }
+      }
+     },
+     "user_agent": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 375,
+      "payloads": 375,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 375,
+       "payloads": 375
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 375,
+       "payloads": 375,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 375,
+        "payloads": 375
+       }
+      }
+     },
+     "json": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 375,
+      "payloads": 375,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 375,
+       "payloads": 375
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 375,
+       "payloads": 375,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 375,
+        "payloads": 375
+       }
+      }
+     },
+     "path": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 375,
+      "payloads": 375,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 375,
+       "payloads": 375
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 375,
+       "payloads": 375,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 375,
+        "payloads": 375
+       }
+      }
+     }
+    },
+    "path_traversal": {
+     "query": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 600,
+      "payloads": 600,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 600,
+       "payloads": 600
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 600,
+       "payloads": 600,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 600,
+        "payloads": 600
+       }
+      }
+     },
+     "form": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 600,
+      "payloads": 600,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 600,
+       "payloads": 600
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 600,
+       "payloads": 600,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 600,
+        "payloads": 600
+       }
+      }
+     },
+     "cookie": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 600,
+      "payloads": 600,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 600,
+       "payloads": 600
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 600,
+       "payloads": 600,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 600,
+        "payloads": 600
+       }
+      }
+     },
+     "header": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 596,
+      "payloads": 596,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 596,
+       "payloads": 596
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 596,
+       "payloads": 596,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 596,
+        "payloads": 596
+       }
+      }
+     },
+     "user_agent": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 596,
+      "payloads": 596,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 596,
+       "payloads": 596
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 596,
+       "payloads": 596,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 596,
+        "payloads": 596
+       }
+      }
+     },
+     "json": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 600,
+      "payloads": 600,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 600,
+       "payloads": 600
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 600,
+       "payloads": 600,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 600,
+        "payloads": 600
+       }
+      }
+     },
+     "path": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 597,
+      "payloads": 597,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 597,
+       "payloads": 597
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 597,
+       "payloads": 597,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 597,
+        "payloads": 597
+       }
+      }
+     }
+    },
+    "prototype_pollution": {
+     "query": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 304,
+      "payloads": 304,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 304,
+       "payloads": 304
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 304,
+       "payloads": 304,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 304,
+        "payloads": 304
+       }
+      }
+     },
+     "form": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 304,
+      "payloads": 304,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 304,
+       "payloads": 304
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 304,
+       "payloads": 304,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 304,
+        "payloads": 304
+       }
+      }
+     },
+     "cookie": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 304,
+      "payloads": 304,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 304,
+       "payloads": 304
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 304,
+       "payloads": 304,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 304,
+        "payloads": 304
+       }
+      }
+     },
+     "header": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 304,
+      "payloads": 304,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 304,
+       "payloads": 304
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 304,
+       "payloads": 304,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 304,
+        "payloads": 304
+       }
+      }
+     },
+     "user_agent": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 304,
+      "payloads": 304,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 304,
+       "payloads": 304
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 304,
+       "payloads": 304,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 304,
+        "payloads": 304
+       }
+      }
+     },
+     "json": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 304,
+      "payloads": 304,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 304,
+       "payloads": 304
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 304,
+       "payloads": 304,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 304,
+        "payloads": 304
+       }
+      }
+     },
+     "path": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 304,
+      "payloads": 304,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 304,
+       "payloads": 304
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 304,
+       "payloads": 304,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 304,
+        "payloads": 304
+       }
+      }
+     }
+    },
+    "sqli": {
+     "query": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 355,
+      "payloads": 355,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 355,
+       "payloads": 355
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 355,
+       "payloads": 355,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 355,
+        "payloads": 355
+       }
+      }
+     },
+     "form": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 355,
+      "payloads": 355,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 355,
+       "payloads": 355
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 355,
+       "payloads": 355,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 355,
+        "payloads": 355
+       }
+      }
+     },
+     "cookie": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 355,
+      "payloads": 355,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 355,
+       "payloads": 355
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 355,
+       "payloads": 355,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 355,
+        "payloads": 355
+       }
+      }
+     },
+     "header": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 311,
+      "payloads": 311,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 311,
+       "payloads": 311
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 311,
+       "payloads": 311,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 311,
+        "payloads": 311
+       }
+      }
+     },
+     "user_agent": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 311,
+      "payloads": 311,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 311,
+       "payloads": 311
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 311,
+       "payloads": 311,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 311,
+        "payloads": 311
+       }
+      }
+     },
+     "json": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 355,
+      "payloads": 355,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 355,
+       "payloads": 355
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 355,
+       "payloads": 355,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 355,
+        "payloads": 355
+       }
+      }
+     },
+     "path": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 353,
+      "payloads": 353,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 353,
+       "payloads": 353
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 353,
+       "payloads": 353,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 353,
+        "payloads": 353
+       }
+      }
+     }
+    },
+    "ssrf": {
+     "query": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 179,
+      "payloads": 179,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 179,
+       "payloads": 179
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 179,
+       "payloads": 179,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 179,
+        "payloads": 179
+       }
+      }
+     },
+     "form": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 179,
+      "payloads": 179,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 179,
+       "payloads": 179
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 179,
+       "payloads": 179,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 179,
+        "payloads": 179
+       }
+      }
+     },
+     "cookie": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 179,
+      "payloads": 179,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 179,
+       "payloads": 179
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 179,
+       "payloads": 179,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 179,
+        "payloads": 179
+       }
+      }
+     },
+     "header": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 178,
+      "payloads": 178,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 178,
+       "payloads": 178
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 178,
+       "payloads": 178,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 178,
+        "payloads": 178
+       }
+      }
+     },
+     "user_agent": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 178,
+      "payloads": 178,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 178,
+       "payloads": 178
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 178,
+       "payloads": 178,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 178,
+        "payloads": 178
+       }
+      }
+     },
+     "json": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 179,
+      "payloads": 179,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 179,
+       "payloads": 179
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 179,
+       "payloads": 179,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 179,
+        "payloads": 179
+       }
+      }
+     },
+     "path": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 179,
+      "payloads": 179,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 179,
+       "payloads": 179
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 179,
+       "payloads": 179,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 179,
+        "payloads": 179
+       }
+      }
+     }
+    },
+    "ssti": {
+     "query": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 330,
+      "payloads": 330,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 330,
+       "payloads": 330
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 330,
+       "payloads": 330,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 330,
+        "payloads": 330
+       }
+      }
+     },
+     "form": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 330,
+      "payloads": 330,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 330,
+       "payloads": 330
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 330,
+       "payloads": 330,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 330,
+        "payloads": 330
+       }
+      }
+     },
+     "cookie": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 330,
+      "payloads": 330,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 330,
+       "payloads": 330
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 330,
+       "payloads": 330,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 330,
+        "payloads": 330
+       }
+      }
+     },
+     "header": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 328,
+      "payloads": 328,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 328,
+       "payloads": 328
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 328,
+       "payloads": 328,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 328,
+        "payloads": 328
+       }
+      }
+     },
+     "user_agent": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 328,
+      "payloads": 328,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 328,
+       "payloads": 328
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 328,
+       "payloads": 328,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 328,
+        "payloads": 328
+       }
+      }
+     },
+     "json": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 330,
+      "payloads": 330,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 330,
+       "payloads": 330
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 330,
+       "payloads": 330,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 330,
+        "payloads": 330
+       }
+      }
+     },
+     "path": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 330,
+      "payloads": 330,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 330,
+       "payloads": 330
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 330,
+       "payloads": 330,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 330,
+        "payloads": 330
+       }
+      }
+     }
+    },
+    "xss": {
+     "query": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 511,
+      "payloads": 511,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 511,
+       "payloads": 511
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 511,
+       "payloads": 511,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 511,
+        "payloads": 511
+       }
+      }
+     },
+     "form": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 511,
+      "payloads": 511,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 511,
+       "payloads": 511
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 511,
+       "payloads": 511,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 511,
+        "payloads": 511
+       }
+      }
+     },
+     "cookie": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 511,
+      "payloads": 511,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 511,
+       "payloads": 511
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 511,
+       "payloads": 511,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 511,
+        "payloads": 511
+       }
+      }
+     },
+     "header": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 505,
+      "payloads": 505,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 505,
+       "payloads": 505
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 505,
+       "payloads": 505,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 505,
+        "payloads": 505
+       }
+      }
+     },
+     "user_agent": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 505,
+      "payloads": 505,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 505,
+       "payloads": 505
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 505,
+       "payloads": 505,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 505,
+        "payloads": 505
+       }
+      }
+     },
+     "json": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 511,
+      "payloads": 511,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 511,
+       "payloads": 511
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 511,
+       "payloads": 511,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 511,
+        "payloads": 511
+       }
+      }
+     },
+     "path": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 511,
+      "payloads": 511,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 511,
+       "payloads": 511
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 511,
+       "payloads": 511,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 511,
+        "payloads": 511
+       }
+      }
+     }
+    },
+    "xxe": {
+     "query": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 45,
+      "payloads": 45,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 45,
+       "payloads": 45
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 45,
+       "payloads": 45,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 45,
+        "payloads": 45
+       }
+      }
+     },
+     "form": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 45,
+      "payloads": 45,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 45,
+       "payloads": 45
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 45,
+       "payloads": 45,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 45,
+        "payloads": 45
+       }
+      }
+     },
+     "cookie": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 45,
+      "payloads": 45,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 45,
+       "payloads": 45
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 45,
+       "payloads": 45,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 45,
+        "payloads": 45
+       }
+      }
+     },
+     "header": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 40,
+      "payloads": 40,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 40,
+       "payloads": 40
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 40,
+       "payloads": 40,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 40,
+        "payloads": 40
+       }
+      }
+     },
+     "user_agent": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 40,
+      "payloads": 40,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 40,
+       "payloads": 40
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 40,
+       "payloads": 40,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 40,
+        "payloads": 40
+       }
+      }
+     },
+     "json": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 45,
+      "payloads": 45,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 45,
+       "payloads": 45
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 45,
+       "payloads": 45,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 45,
+        "payloads": 45
+       }
+      }
+     },
+     "path": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 45,
+      "payloads": 45,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 45,
+       "payloads": 45
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 45,
+       "payloads": 45,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 45,
+        "payloads": 45
+       }
+      }
+     }
+    }
+   },
+   "by_location": {
+    "query": {
+     "value": 100.0,
+     "ci": [
+      100.0,
+      100.0
+     ],
+     "n": 3494,
+     "payloads": 3494,
+     "delta_vs_base": {
+      "value": 0.0,
+      "ci": [
+       0.0,
+       0.0
+      ],
+      "n": 3494,
+      "payloads": 3494
+     },
+     "carrier_free": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 3494,
+      "payloads": 3494,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 3494,
+       "payloads": 3494
+      }
+     }
+    },
+    "form": {
+     "value": 100.0,
+     "ci": [
+      100.0,
+      100.0
+     ],
+     "n": 3494,
+     "payloads": 3494,
+     "delta_vs_base": {
+      "value": 0.0,
+      "ci": [
+       0.0,
+       0.0
+      ],
+      "n": 3494,
+      "payloads": 3494
+     },
+     "carrier_free": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 3494,
+      "payloads": 3494,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 3494,
+       "payloads": 3494
+      }
+     }
+    },
+    "cookie": {
+     "value": 100.0,
+     "ci": [
+      100.0,
+      100.0
+     ],
+     "n": 3494,
+     "payloads": 3494,
+     "delta_vs_base": {
+      "value": 0.0,
+      "ci": [
+       0.0,
+       0.0
+      ],
+      "n": 3494,
+      "payloads": 3494
+     },
+     "carrier_free": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 3494,
+      "payloads": 3494,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 3494,
+       "payloads": 3494
+      }
+     }
+    },
+    "header": {
+     "value": 100.0,
+     "ci": [
+      100.0,
+      100.0
+     ],
+     "n": 3388,
+     "payloads": 3388,
+     "delta_vs_base": {
+      "value": 0.0,
+      "ci": [
+       0.0,
+       0.0
+      ],
+      "n": 3388,
+      "payloads": 3388
+     },
+     "carrier_free": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 3388,
+      "payloads": 3388,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 3388,
+       "payloads": 3388
+      }
+     }
+    },
+    "user_agent": {
+     "value": 100.0,
+     "ci": [
+      100.0,
+      100.0
+     ],
+     "n": 3388,
+     "payloads": 3388,
+     "delta_vs_base": {
+      "value": 0.0,
+      "ci": [
+       0.0,
+       0.0
+      ],
+      "n": 3388,
+      "payloads": 3388
+     },
+     "carrier_free": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 3388,
+      "payloads": 3388,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 3388,
+       "payloads": 3388
+      }
+     }
+    },
+    "json": {
+     "value": 100.0,
+     "ci": [
+      100.0,
+      100.0
+     ],
+     "n": 3494,
+     "payloads": 3494,
+     "delta_vs_base": {
+      "value": 0.0,
+      "ci": [
+       0.0,
+       0.0
+      ],
+      "n": 3494,
+      "payloads": 3494
+     },
+     "carrier_free": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 3494,
+      "payloads": 3494,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 3494,
+       "payloads": 3494
+      }
+     }
+    },
+    "path": {
+     "value": 100.0,
+     "ci": [
+      100.0,
+      100.0
+     ],
+     "n": 3483,
+     "payloads": 3483,
+     "delta_vs_base": {
+      "value": 0.0,
+      "ci": [
+       0.0,
+       0.0
+      ],
+      "n": 3483,
+      "payloads": 3483
+     },
+     "carrier_free": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 3483,
+      "payloads": 3483,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 3483,
+       "payloads": 3483
+      }
+     }
+    }
+   },
+   "carriers_blocking_alone": 0
+  },
+  "wcp": {
+   "tpr": {
+    "value": 100.0,
+    "k": 36964.0,
+    "n": 36964.0,
+    "requests": 36964,
+    "ci": [
+     100.0,
+     100.0
+    ],
+    "binomial": [
+     99.9896086472212,
+     100.0
+    ],
+    "deff": 0.0
+   },
+   "tnr": {
+    "value": 100.0,
+    "k": 504470.0,
+    "n": 504470.0,
+    "requests": 504470,
+    "ci": [
+     100.0,
+     100.0
+    ],
+    "binomial": [
+     99.99923852170222,
+     100.0
+    ],
+    "deff": 0.0
+   },
+   "ba": {
+    "value": 100.0,
+    "ci": [
+     100.0,
+     100.0
+    ],
+    "binomial": [
+     100.0,
+     100.0
+    ],
+    "deff": null
+   },
+   "per_class": {
+    "cmdexe": {
+     "requests": 1234,
+     "blocked": 1234.0,
+     "missed": 0.0,
+     "payloads": 617,
+     "recall": 100.0,
+     "n_eff": 672.4795640326977,
+     "wilson": [
+      99.43200659289178,
+      100.0
+     ],
+     "ci": [
+      100.0,
+      100.0
+     ]
+    },
+    "log4shell": {
+     "requests": 110,
+     "blocked": 110.0,
+     "missed": 0.0,
+     "payloads": 55,
+     "recall": 100.0,
+     "n_eff": 59.94550408719344,
+     "wilson": [
+      93.9776740487842,
+      100.0
+     ],
+     "ci": [
+      100.0,
+      100.0
+     ]
+    },
+    "shellshock": {
+     "requests": 24,
+     "blocked": 24.0,
+     "missed": 0.0,
+     "payloads": 12,
+     "recall": 100.0,
+     "n_eff": 13.079019073569484,
+     "wilson": [
+      77.29698389903953,
+      100.0
+     ],
+     "ci": [
+      100.0,
+      100.0
+     ]
+    },
+    "sqli": {
+     "requests": 458,
+     "blocked": 458.0,
+     "missed": 0.0,
+     "payloads": 229,
+     "recall": 100.0,
+     "n_eff": 249.59128065395095,
+     "wilson": [
+      98.48422945328323,
+      100.0
+     ],
+     "ci": [
+      100.0,
+      100.0
+     ]
+    },
+    "traversal": {
+     "requests": 14158,
+     "blocked": 14158.0,
+     "missed": 0.0,
+     "payloads": 7079,
+     "recall": 100.0,
+     "n_eff": 7715.531335149864,
+     "wilson": [
+      99.95023612768522,
+      100.0
+     ],
+     "ci": [
+      100.0,
+      100.0
+     ]
+    },
+    "xss": {
+     "requests": 20944,
+     "blocked": 20944.0,
+     "missed": 0.0,
+     "payloads": 10472,
+     "recall": 100.0,
+     "n_eff": 11413.623978201635,
+     "wilson": [
+      99.96635453952645,
+      100.0
+     ],
+     "ci": [
+      100.0,
+      100.0
+     ]
+    },
+    "xxe": {
+     "requests": 36,
+     "blocked": 36.0,
+     "missed": 0.0,
+     "payloads": 18,
+     "recall": 100.0,
+     "n_eff": 19.618528610354225,
+     "wilson": [
+      83.62548645013291,
+      99.99999999999999
+     ],
+     "ci": [
+      100.0,
+      100.0
+     ]
+    }
+   }
+  }
+ },
+ "not_scored": [
+  "wafbench"
+ ],
+ "canonical_sha256": null
+}

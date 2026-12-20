@@ -1,0 +1,6390 @@
+{
+ "created": null,
+ "decisions": "clustered",
+ "decisions_sha256": null,
+ "sets_engine_commit": "19fb3e4290d06cb5ebab9b4aedda23e6aef1abbc",
+ "sets": {
+  "crawl3-check": {
+   "n": 124984,
+   "fpr": 0.01349772770914677,
+   "ci": [
+    0.007337280805892561,
+    0.020823653574259145
+   ],
+   "sites": 446,
+   "sites_with_block": 22,
+   "site_share": 0.04932735426008968,
+   "worst_site_rate": 0.41379310344827586,
+   "worst_site_requests": 29
+  },
+  "gate": {
+   "benign": {
+    "n": 8760,
+    "fpr": 0.008675799086757991,
+    "ci": [
+     0.0069376376669903084,
+     0.01084468525075733
+    ],
+    "by_group": {
+     "accept_content_negotiation_headers": {
+      "n": 150,
+      "fpr": 0.0
+     },
+     "ambiguous_admin_consoles": {
+      "n": 50,
+      "fpr": 0.0
+     },
+     "ambiguous_devops_snippets": {
+      "n": 84,
+      "fpr": 0.0
+     },
+     "ambiguous_templates": {
+      "n": 61,
+      "fpr": 0.26229508196721313
+     },
+     "apollo_graphql_operations": {
+      "n": 91,
+      "fpr": 0.0
+     },
+     "authorization_headers": {
+      "n": 66,
+      "fpr": 0.0
+     },
+     "base64_blobs_data_uris": {
+      "n": 120,
+      "fpr": 0.0
+     },
+     "chat_messages_emoji_urls": {
+      "n": 128,
+      "fpr": 0.0
+     },
+     "ci_webhook_commit_messages": {
+      "n": 130,
+      "fpr": 0.0
+     },
+     "client_hints_fetch_metadata": {
+      "n": 100,
+      "fpr": 0.0
+     },
+     "code_review_comments": {
+      "n": 108,
+      "fpr": 0.0
+     },
+     "conditional_range_headers": {
+      "n": 61,
+      "fpr": 0.0
+     },
+     "cookies_analytics": {
+      "n": 140,
+      "fpr": 0.0
+     },
+     "cookies_json_base64": {
+      "n": 120,
+      "fpr": 0.0
+     },
+     "cookies_session_consent": {
+      "n": 140,
+      "fpr": 0.0
+     },
+     "csp_js_error_telemetry": {
+      "n": 130,
+      "fpr": 0.0
+     },
+     "dates_phones_measurements": {
+      "n": 63,
+      "fpr": 0.0
+     },
+     "dev_docs_search_queries": {
+      "n": 73,
+      "fpr": 0.0
+     },
+     "discourse_forum_api": {
+      "n": 109,
+      "fpr": 0.0
+     },
+     "ecommerce_cart_json": {
+      "n": 120,
+      "fpr": 0.0
+     },
+     "ecommerce_coupons_addresses": {
+      "n": 140,
+      "fpr": 0.0
+     },
+     "elasticsearch_dsl_json": {
+      "n": 95,
+      "fpr": 0.0
+     },
+     "email_addresses_mime_headers": {
+      "n": 130,
+      "fpr": 0.0
+     },
+     "emoji_social_posts": {
+      "n": 130,
+      "fpr": 0.0
+     },
+     "english_sql_shell_homographs": {
+      "n": 84,
+      "fpr": 0.0
+     },
+     "form_encoded_blobs": {
+      "n": 110,
+      "fpr": 0.0
+     },
+     "forwarded_proxy_headers": {
+      "n": 120,
+      "fpr": 0.0
+     },
+     "geo_ogc_cql": {
+      "n": 100,
+      "fpr": 0.0
+     },
+     "ghost_cms_nql": {
+      "n": 105,
+      "fpr": 0.0
+     },
+     "git_refs_registry_urls": {
+      "n": 108,
+      "fpr": 0.3148148148148148
+     },
+     "github_gitlab_api": {
+      "n": 130,
+      "fpr": 0.0
+     },
+     "grafana_prometheus_queries": {
+      "n": 126,
+      "fpr": 0.0
+     },
+     "grpc_web_base64": {
+      "n": 68,
+      "fpr": 0.0
+     },
+     "html_escaped_json_unicode_escapes": {
+      "n": 81,
+      "fpr": 0.0
+     },
+     "http_text_pastes_curl_har": {
+      "n": 52,
+      "fpr": 0.0
+     },
+     "identifiers_uuid_ulid_hash_net": {
+      "n": 150,
+      "fpr": 0.0
+     },
+     "jira_confluence_jql_cql": {
+      "n": 101,
+      "fpr": 0.0
+     },
+     "json_rpc_websocket_messages": {
+      "n": 110,
+      "fpr": 0.0
+     },
+     "jsonapi_odata_scim_filters": {
+      "n": 113,
+      "fpr": 0.0
+     },
+     "kubernetes_docker_selectors": {
+      "n": 100,
+      "fpr": 0.0
+     },
+     "log_lines_pasted": {
+      "n": 110,
+      "fpr": 0.0
+     },
+     "login_signup_fields": {
+      "n": 113,
+      "fpr": 0.0
+     },
+     "markdown_bodies": {
+      "n": 69,
+      "fpr": 0.0
+     },
+     "math_regex_cron_semver_css_currency": {
+      "n": 130,
+      "fpr": 0.0
+     },
+     "multilingual_comments_bodies": {
+      "n": 125,
+      "fpr": 0.0
+     },
+     "multilingual_search_queries": {
+      "n": 140,
+      "fpr": 0.0
+     },
+     "multipart_binary_text": {
+      "n": 96,
+      "fpr": 0.0
+     },
+     "multipart_framing_filename": {
+      "n": 130,
+      "fpr": 0.0
+     },
+     "oauth_oidc_params": {
+      "n": 150,
+      "fpr": 0.0
+     },
+     "order_invoice_refund_forms": {
+      "n": 61,
+      "fpr": 0.0
+     },
+     "origin_host_headers": {
+      "n": 120,
+      "fpr": 0.0
+     },
+     "path_segments_slugs_wiki": {
+      "n": 150,
+      "fpr": 0.0
+     },
+     "person_names_company_unicode": {
+      "n": 140,
+      "fpr": 0.0
+     },
+     "plain_ui_text_fields": {
+      "n": 104,
+      "fpr": 0.0
+     },
+     "query_bracket_syntax": {
+      "n": 150,
+      "fpr": 0.0
+     },
+     "query_file_path_dir_params": {
+      "n": 129,
+      "fpr": 0.0
+     },
+     "query_pagination_sort_filter": {
+      "n": 150,
+      "fpr": 0.0
+     },
+     "query_redirect_urls": {
+      "n": 99,
+      "fpr": 0.0
+     },
+     "query_tracking_signatures": {
+      "n": 150,
+      "fpr": 0.0
+     },
+     "referer_dev_hosts_ports": {
+      "n": 94,
+      "fpr": 0.2765957446808511
+     },
+     "referer_public_web": {
+      "n": 130,
+      "fpr": 0.0
+     },
+     "richtext_editor_json": {
+      "n": 126,
+      "fpr": 0.0
+     },
+     "richtext_html_snippets": {
+      "n": 130,
+      "fpr": 0.0
+     },
+     "s3_gcs_azure_presigned_urls": {
+      "n": 140,
+      "fpr": 0.0
+     },
+     "scary_names_benign_values": {
+      "n": 140,
+      "fpr": 0.0
+     },
+     "search_engine_style_queries": {
+      "n": 130,
+      "fpr": 0.0
+     },
+     "soap_xmlrpc_saml": {
+      "n": 56,
+      "fpr": 0.0
+     },
+     "support_tickets_stack_traces_sql": {
+      "n": 114,
+      "fpr": 0.0
+     },
+     "tracing_baggage_headers": {
+      "n": 130,
+      "fpr": 0.0
+     },
+     "trpc_batch_inputs": {
+      "n": 110,
+      "fpr": 0.0
+     },
+     "unicode_smart_quotes_entities": {
+      "n": 70,
+      "fpr": 0.0
+     },
+     "upload_filenames": {
+      "n": 140,
+      "fpr": 0.0
+     },
+     "user_agent_families": {
+      "n": 160,
+      "fpr": 0.0
+     },
+     "webdav_caldav_xml": {
+      "n": 68,
+      "fpr": 0.0
+     },
+     "webhook_slack_stripe_github_shopify": {
+      "n": 140,
+      "fpr": 0.0
+     },
+     "wordpress_admin_ajax": {
+      "n": 130,
+      "fpr": 0.0
+     },
+     "wordpress_rest_api": {
+      "n": 130,
+      "fpr": 0.0
+     },
+     "xml_feeds_svg_doctype": {
+      "n": 109,
+      "fpr": 0.0
+     }
+    }
+   },
+   "attack": {
+    "n": 1794,
+    "recall": 0.9593088071348941,
+    "ci": [
+     0.94914206409257,
+     0.9675127343127444
+    ],
+    "by_family": {
+     "code_injection": {
+      "n": 90,
+      "recall": 1.0
+     },
+     "command_injection": {
+      "n": 210,
+      "recall": 1.0
+     },
+     "crlf_injection": {
+      "n": 57,
+      "recall": 0.0
+     },
+     "deserialization": {
+      "n": 90,
+      "recall": 1.0
+     },
+     "ldap_injection": {
+      "n": 84,
+      "recall": 1.0
+     },
+     "nosql_injection": {
+      "n": 126,
+      "recall": 1.0
+     },
+     "path_traversal": {
+      "n": 180,
+      "recall": 1.0
+     },
+     "sqli": {
+      "n": 246,
+      "recall": 1.0
+     },
+     "ssrf": {
+      "n": 185,
+      "recall": 1.0
+     },
+     "ssti": {
+      "n": 162,
+      "recall": 1.0
+     },
+     "xss": {
+      "n": 228,
+      "recall": 1.0
+     },
+     "xxe": {
+      "n": 120,
+      "recall": 1.0
+     }
+    },
+    "by_mode_location": {
+     "append/body": {
+      "n": 363,
+      "recall": 0.9696969696969697
+     },
+     "append/cookie": {
+      "n": 58,
+      "recall": 1.0
+     },
+     "append/header": {
+      "n": 28,
+      "recall": 0.8214285714285714
+     },
+     "append/path": {
+      "n": 140,
+      "recall": 1.0
+     },
+     "append/query": {
+      "n": 294,
+      "recall": 0.9659863945578231
+     },
+     "replace/body": {
+      "n": 358,
+      "recall": 0.9776536312849162
+     },
+     "replace/cookie": {
+      "n": 70,
+      "recall": 1.0
+     },
+     "replace/header": {
+      "n": 39,
+      "recall": 0.8461538461538461
+     },
+     "replace/path": {
+      "n": 133,
+      "recall": 1.0
+     },
+     "replace/query": {
+      "n": 295,
+      "recall": 0.9423728813559322
+     }
+    },
+    "unsendable_counted_as_missed": 16
+   }
+  },
+  "placed-eval": {
+   "base": {
+    "cmdexe": {
+     "value": 97.08265802269044,
+     "ci": [
+      95.78606158833063,
+      98.21717990275528
+     ],
+     "n": 617,
+     "payloads": 617
+    },
+    "log4shell": {
+     "value": 98.18181818181819,
+     "ci": [
+      94.54545454545455,
+      100.0
+     ],
+     "n": 55,
+     "payloads": 55
+    },
+    "shellshock": {
+     "value": 100.0,
+     "ci": [
+      100.0,
+      100.0
+     ],
+     "n": 12,
+     "payloads": 12
+    },
+    "sqli": {
+     "value": 97.37991266375546,
+     "ci": [
+      95.19650655021834,
+      99.12663755458514
+     ],
+     "n": 229,
+     "payloads": 229
+    },
+    "traversal": {
+     "value": 97.6,
+     "ci": [
+      96.6,
+      98.5
+     ],
+     "n": 1000,
+     "payloads": 1000
+    },
+    "xss": {
+     "value": 97.0,
+     "ci": [
+      95.89999999999999,
+      98.0
+     ],
+     "n": 1000,
+     "payloads": 1000
+    },
+    "xxe": {
+     "value": 100.0,
+     "ci": [
+      100.0,
+      100.0
+     ],
+     "n": 18,
+     "payloads": 18
+    }
+   },
+   "by_class": {
+    "cmdexe": {
+     "query": {
+      "value": 97.08265802269044,
+      "ci": [
+       95.62398703403565,
+       98.21717990275528
+      ],
+      "n": 617,
+      "payloads": 617,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 617,
+       "payloads": 617
+      },
+      "carrier_free": {
+       "value": 97.16666666666667,
+       "ci": [
+        95.83333333333334,
+        98.5
+       ],
+       "n": 600,
+       "payloads": 600,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 600,
+        "payloads": 600
+       }
+      }
+     },
+     "form": {
+      "value": 97.08265802269044,
+      "ci": [
+       95.62398703403565,
+       98.21717990275528
+      ],
+      "n": 617,
+      "payloads": 617,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 617,
+       "payloads": 617
+      },
+      "carrier_free": {
+       "value": 97.01492537313433,
+       "ci": [
+        95.52238805970148,
+        98.34162520729684
+       ],
+       "n": 603,
+       "payloads": 603,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 603,
+        "payloads": 603
+       }
+      }
+     },
+     "cookie": {
+      "value": 97.08265802269044,
+      "ci": [
+       95.78200972447326,
+       98.21717990275528
+      ],
+      "n": 617,
+      "payloads": 617,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 617,
+       "payloads": 617
+      },
+      "carrier_free": {
+       "value": 97.05882352941177,
+       "ci": [
+        95.75163398692811,
+        98.36601307189542
+       ],
+       "n": 612,
+       "payloads": 612,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 612,
+        "payloads": 612
+       }
+      }
+     },
+     "header": {
+      "value": 97.42489270386267,
+      "ci": [
+       95.92274678111588,
+       98.71244635193133
+      ],
+      "n": 466,
+      "payloads": 466,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 466,
+       "payloads": 466
+      },
+      "carrier_free": {
+       "value": 97.60869565217392,
+       "ci": [
+        96.08695652173913,
+        98.91304347826086
+       ],
+       "n": 460,
+       "payloads": 460,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 460,
+        "payloads": 460
+       }
+      }
+     },
+     "user_agent": {
+      "value": 97.42489270386267,
+      "ci": [
+       95.92274678111588,
+       98.71244635193133
+      ],
+      "n": 466,
+      "payloads": 466,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 466,
+       "payloads": 466
+      },
+      "carrier_free": {
+       "value": 97.32739420935413,
+       "ci": [
+        95.7683741648107,
+        98.66369710467706
+       ],
+       "n": 449,
+       "payloads": 449,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 449,
+        "payloads": 449
+       }
+      }
+     },
+     "json": {
+      "value": 97.08265802269044,
+      "ci": [
+       95.62398703403565,
+       98.37925445705025
+      ],
+      "n": 617,
+      "payloads": 617,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 617,
+       "payloads": 617
+      },
+      "carrier_free": {
+       "value": 97.1947194719472,
+       "ci": [
+        95.87458745874588,
+        98.51485148514851
+       ],
+       "n": 606,
+       "payloads": 606,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 606,
+        "payloads": 606
+       }
+      }
+     },
+     "path": {
+      "value": 97.05882352941177,
+      "ci": [
+       95.58823529411765,
+       98.36601307189542
+      ],
+      "n": 612,
+      "payloads": 612,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 612,
+       "payloads": 612
+      },
+      "carrier_free": {
+       "value": 96.99499165275459,
+       "ci": [
+        95.49248747913188,
+        98.33055091819699
+       ],
+       "n": 599,
+       "payloads": 599,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 599,
+        "payloads": 599
+       }
+      }
+     }
+    },
+    "log4shell": {
+     "query": {
+      "value": 98.18181818181819,
+      "ci": [
+       94.54545454545455,
+       100.0
+      ],
+      "n": 55,
+      "payloads": 55,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 55,
+       "payloads": 55
+      },
+      "carrier_free": {
+       "value": 98.14814814814815,
+       "ci": [
+        94.44444444444444,
+        100.0
+       ],
+       "n": 54,
+       "payloads": 54,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 54,
+        "payloads": 54
+       }
+      }
+     },
+     "form": {
+      "value": 98.18181818181819,
+      "ci": [
+       94.54545454545455,
+       100.0
+      ],
+      "n": 55,
+      "payloads": 55,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 55,
+       "payloads": 55
+      },
+      "carrier_free": {
+       "value": 98.18181818181819,
+       "ci": [
+        94.54545454545455,
+        100.0
+       ],
+       "n": 55,
+       "payloads": 55,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 55,
+        "payloads": 55
+       }
+      }
+     },
+     "cookie": {
+      "value": 98.18181818181819,
+      "ci": [
+       94.54545454545455,
+       100.0
+      ],
+      "n": 55,
+      "payloads": 55,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 55,
+       "payloads": 55
+      },
+      "carrier_free": {
+       "value": 98.14814814814815,
+       "ci": [
+        94.44444444444444,
+        100.0
+       ],
+       "n": 54,
+       "payloads": 54,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 54,
+        "payloads": 54
+       }
+      }
+     },
+     "header": {
+      "value": 98.18181818181819,
+      "ci": [
+       94.54545454545455,
+       100.0
+      ],
+      "n": 55,
+      "payloads": 55,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 55,
+       "payloads": 55
+      },
+      "carrier_free": {
+       "value": 98.18181818181819,
+       "ci": [
+        94.54545454545455,
+        100.0
+       ],
+       "n": 55,
+       "payloads": 55,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 55,
+        "payloads": 55
+       }
+      }
+     },
+     "user_agent": {
+      "value": 98.18181818181819,
+      "ci": [
+       94.54545454545455,
+       100.0
+      ],
+      "n": 55,
+      "payloads": 55,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 55,
+       "payloads": 55
+      },
+      "carrier_free": {
+       "value": 98.11320754716981,
+       "ci": [
+        92.45283018867924,
+        100.0
+       ],
+       "n": 53,
+       "payloads": 53,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 53,
+        "payloads": 53
+       }
+      }
+     },
+     "json": {
+      "value": 98.18181818181819,
+      "ci": [
+       94.54545454545455,
+       100.0
+      ],
+      "n": 55,
+      "payloads": 55,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 55,
+       "payloads": 55
+      },
+      "carrier_free": {
+       "value": 98.18181818181819,
+       "ci": [
+        94.54545454545455,
+        100.0
+       ],
+       "n": 55,
+       "payloads": 55,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 55,
+        "payloads": 55
+       }
+      }
+     },
+     "path": {
+      "value": 98.11320754716981,
+      "ci": [
+       94.33962264150944,
+       100.0
+      ],
+      "n": 53,
+      "payloads": 53,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 53,
+       "payloads": 53
+      },
+      "carrier_free": {
+       "value": 98.11320754716981,
+       "ci": [
+        94.33962264150944,
+        100.0
+       ],
+       "n": 53,
+       "payloads": 53,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 53,
+        "payloads": 53
+       }
+      }
+     }
+    },
+    "shellshock": {
+     "query": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 12,
+      "payloads": 12,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 12,
+       "payloads": 12
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 11,
+       "payloads": 11,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 11,
+        "payloads": 11
+       }
+      }
+     },
+     "form": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 12,
+      "payloads": 12,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 12,
+       "payloads": 12
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 12,
+       "payloads": 12,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 12,
+        "payloads": 12
+       }
+      }
+     },
+     "cookie": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 12,
+      "payloads": 12,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 12,
+       "payloads": 12
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 12,
+       "payloads": 12,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 12,
+        "payloads": 12
+       }
+      }
+     },
+     "header": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 11,
+      "payloads": 11,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 11,
+       "payloads": 11
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 11,
+       "payloads": 11,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 11,
+        "payloads": 11
+       }
+      }
+     },
+     "user_agent": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 11,
+      "payloads": 11,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 11,
+       "payloads": 11
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 11,
+       "payloads": 11,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 11,
+        "payloads": 11
+       }
+      }
+     },
+     "json": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 12,
+      "payloads": 12,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 12,
+       "payloads": 12
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 12,
+       "payloads": 12,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 12,
+        "payloads": 12
+       }
+      }
+     },
+     "path": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 12,
+      "payloads": 12,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 12,
+       "payloads": 12
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 12,
+       "payloads": 12,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 12,
+        "payloads": 12
+       }
+      }
+     }
+    },
+    "sqli": {
+     "query": {
+      "value": 97.37991266375546,
+      "ci": [
+       95.19650655021834,
+       99.12663755458514
+      ],
+      "n": 229,
+      "payloads": 229,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 229,
+       "payloads": 229
+      },
+      "carrier_free": {
+       "value": 97.36842105263158,
+       "ci": [
+        95.17543859649122,
+        99.12280701754386
+       ],
+       "n": 228,
+       "payloads": 228,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 228,
+        "payloads": 228
+       }
+      }
+     },
+     "form": {
+      "value": 97.37991266375546,
+      "ci": [
+       95.19650655021834,
+       99.12663755458514
+      ],
+      "n": 229,
+      "payloads": 229,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 229,
+       "payloads": 229
+      },
+      "carrier_free": {
+       "value": 97.3568281938326,
+       "ci": [
+        95.15418502202643,
+        99.11894273127754
+       ],
+       "n": 227,
+       "payloads": 227,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 227,
+        "payloads": 227
+       }
+      }
+     },
+     "cookie": {
+      "value": 97.37991266375546,
+      "ci": [
+       95.19650655021834,
+       99.12663755458514
+      ],
+      "n": 229,
+      "payloads": 229,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 229,
+       "payloads": 229
+      },
+      "carrier_free": {
+       "value": 97.3568281938326,
+       "ci": [
+        95.15418502202643,
+        99.11894273127754
+       ],
+       "n": 227,
+       "payloads": 227,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 227,
+        "payloads": 227
+       }
+      }
+     },
+     "header": {
+      "value": 98.1981981981982,
+      "ci": [
+       96.3963963963964,
+       99.54954954954955
+      ],
+      "n": 222,
+      "payloads": 222,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 222,
+       "payloads": 222
+      },
+      "carrier_free": {
+       "value": 98.61111111111111,
+       "ci": [
+        96.75925925925925,
+        100.0
+       ],
+       "n": 216,
+       "payloads": 216,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 216,
+        "payloads": 216
+       }
+      }
+     },
+     "user_agent": {
+      "value": 98.1981981981982,
+      "ci": [
+       95.94594594594594,
+       99.54954954954955
+      ],
+      "n": 222,
+      "payloads": 222,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 222,
+       "payloads": 222
+      },
+      "carrier_free": {
+       "value": 98.17351598173516,
+       "ci": [
+        96.34703196347031,
+        99.54337899543378
+       ],
+       "n": 219,
+       "payloads": 219,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 219,
+        "payloads": 219
+       }
+      }
+     },
+     "json": {
+      "value": 97.37991266375546,
+      "ci": [
+       95.19650655021834,
+       99.12663755458514
+      ],
+      "n": 229,
+      "payloads": 229,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 229,
+       "payloads": 229
+      },
+      "carrier_free": {
+       "value": 97.33333333333334,
+       "ci": [
+        95.11111111111111,
+        99.11111111111111
+       ],
+       "n": 225,
+       "payloads": 225,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 225,
+        "payloads": 225
+       }
+      }
+     },
+     "path": {
+      "value": 97.36842105263158,
+      "ci": [
+       95.17543859649122,
+       99.12280701754386
+      ],
+      "n": 228,
+      "payloads": 228,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 228,
+       "payloads": 228
+      },
+      "carrier_free": {
+       "value": 97.34513274336283,
+       "ci": [
+        95.13274336283186,
+        99.11504424778761
+       ],
+       "n": 226,
+       "payloads": 226,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 226,
+        "payloads": 226
+       }
+      }
+     }
+    },
+    "traversal": {
+     "query": {
+      "value": 97.6,
+      "ci": [
+       96.69749999999999,
+       98.5
+      ],
+      "n": 1000,
+      "payloads": 1000,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 1000,
+       "payloads": 1000
+      },
+      "carrier_free": {
+       "value": 97.64344262295081,
+       "ci": [
+        96.6188524590164,
+        98.46567622950819
+       ],
+       "n": 976,
+       "payloads": 976,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 976,
+        "payloads": 976
+       }
+      }
+     },
+     "form": {
+      "value": 97.6,
+      "ci": [
+       96.6,
+       98.5
+      ],
+      "n": 1000,
+      "payloads": 1000,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 1000,
+       "payloads": 1000
+      },
+      "carrier_free": {
+       "value": 97.65066394279877,
+       "ci": [
+        96.72880490296221,
+        98.56996935648621
+       ],
+       "n": 979,
+       "payloads": 979,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 979,
+        "payloads": 979
+       }
+      }
+     },
+     "cookie": {
+      "value": 97.6,
+      "ci": [
+       96.6,
+       98.5
+      ],
+      "n": 1000,
+      "payloads": 1000,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 1000,
+       "payloads": 1000
+      },
+      "carrier_free": {
+       "value": 97.55351681957187,
+       "ci": [
+        96.63608562691131,
+        98.47094801223241
+       ],
+       "n": 981,
+       "payloads": 981,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 981,
+        "payloads": 981
+       }
+      }
+     },
+     "header": {
+      "value": 97.55555555555556,
+      "ci": [
+       96.55555555555554,
+       98.55555555555556
+      ],
+      "n": 900,
+      "payloads": 900,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 900,
+       "payloads": 900
+      },
+      "carrier_free": {
+       "value": 97.50849377123443,
+       "ci": [
+        96.37599093997736,
+        98.52774631936579
+       ],
+       "n": 883,
+       "payloads": 883,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 883,
+        "payloads": 883
+       }
+      }
+     },
+     "user_agent": {
+      "value": 97.55555555555556,
+      "ci": [
+       96.55555555555554,
+       98.44444444444444
+      ],
+      "n": 900,
+      "payloads": 900,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 900,
+       "payloads": 900
+      },
+      "carrier_free": {
+       "value": 97.48571428571428,
+       "ci": [
+        96.45714285714286,
+        98.5142857142857
+       ],
+       "n": 875,
+       "payloads": 875,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 875,
+        "payloads": 875
+       }
+      }
+     },
+     "json": {
+      "value": 97.6,
+      "ci": [
+       96.7,
+       98.6
+      ],
+      "n": 1000,
+      "payloads": 1000,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 1000,
+       "payloads": 1000
+      },
+      "carrier_free": {
+       "value": 97.66260162601627,
+       "ci": [
+        96.54471544715447,
+        98.57723577235772
+       ],
+       "n": 984,
+       "payloads": 984,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 984,
+        "payloads": 984
+       }
+      }
+     },
+     "path": {
+      "value": 97.59277833500502,
+      "ci": [
+       96.68756268806419,
+       98.49548645937813
+      ],
+      "n": 997,
+      "payloads": 997,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 997,
+       "payloads": 997
+      },
+      "carrier_free": {
+       "value": 97.66022380467956,
+       "ci": [
+        96.54120040691761,
+        98.57578840284842
+       ],
+       "n": 983,
+       "payloads": 983,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 983,
+        "payloads": 983
+       }
+      }
+     }
+    },
+    "xss": {
+     "query": {
+      "value": 97.0,
+      "ci": [
+       95.89999999999999,
+       98.0
+      ],
+      "n": 1000,
+      "payloads": 1000,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 1000,
+       "payloads": 1000
+      },
+      "carrier_free": {
+       "value": 96.94811800610377,
+       "ci": [
+        95.82909460834182,
+        98.06714140386572
+       ],
+       "n": 983,
+       "payloads": 983,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 983,
+        "payloads": 983
+       }
+      }
+     },
+     "form": {
+      "value": 97.0,
+      "ci": [
+       95.89999999999999,
+       98.0025
+      ],
+      "n": 1000,
+      "payloads": 1000,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 1000,
+       "payloads": 1000
+      },
+      "carrier_free": {
+       "value": 96.95121951219512,
+       "ci": [
+        95.83333333333334,
+        97.97002032520325
+       ],
+       "n": 984,
+       "payloads": 984,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 984,
+        "payloads": 984
+       }
+      }
+     },
+     "cookie": {
+      "value": 97.0,
+      "ci": [
+       95.8,
+       98.0
+      ],
+      "n": 1000,
+      "payloads": 1000,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 1000,
+       "payloads": 1000
+      },
+      "carrier_free": {
+       "value": 97.04684317718942,
+       "ci": [
+        96.02851323828921,
+        97.9633401221996
+       ],
+       "n": 982,
+       "payloads": 982,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 982,
+        "payloads": 982
+       }
+      }
+     },
+     "header": {
+      "value": 96.96663296258848,
+      "ci": [
+       95.85439838220424,
+       98.0788675429727
+      ],
+      "n": 989,
+      "payloads": 989,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 989,
+       "payloads": 989
+      },
+      "carrier_free": {
+       "value": 96.91991786447639,
+       "ci": [
+        95.78798767967145,
+        97.94661190965093
+       ],
+       "n": 974,
+       "payloads": 974,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 974,
+        "payloads": 974
+       }
+      }
+     },
+     "user_agent": {
+      "value": 96.96663296258848,
+      "ci": [
+       95.85439838220424,
+       97.97775530839232
+      ],
+      "n": 989,
+      "payloads": 989,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 989,
+       "payloads": 989
+      },
+      "carrier_free": {
+       "value": 96.91040164778579,
+       "ci": [
+        95.77754891864058,
+        97.94026776519053
+       ],
+       "n": 971,
+       "payloads": 971,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 971,
+        "payloads": 971
+       }
+      }
+     },
+     "json": {
+      "value": 97.0,
+      "ci": [
+       95.99749999999999,
+       98.0
+      ],
+      "n": 1000,
+      "payloads": 1000,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 1000,
+       "payloads": 1000
+      },
+      "carrier_free": {
+       "value": 96.94501018329939,
+       "ci": [
+        95.82484725050917,
+        97.9633401221996
+       ],
+       "n": 982,
+       "payloads": 982,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 982,
+        "payloads": 982
+       }
+      }
+     },
+     "path": {
+      "value": 96.99097291875627,
+      "ci": [
+       95.88766298896691,
+       97.99398194583752
+      ],
+      "n": 997,
+      "payloads": 997,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 997,
+       "payloads": 997
+      },
+      "carrier_free": {
+       "value": 96.95121951219512,
+       "ci": [
+        95.932418699187,
+        97.96747967479675
+       ],
+       "n": 984,
+       "payloads": 984,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 984,
+        "payloads": 984
+       }
+      }
+     }
+    },
+    "xxe": {
+     "query": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 18,
+      "payloads": 18,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 18,
+       "payloads": 18
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 18,
+       "payloads": 18,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 18,
+        "payloads": 18
+       }
+      }
+     },
+     "form": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 18,
+      "payloads": 18,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 18,
+       "payloads": 18
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 17,
+       "payloads": 17,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 17,
+        "payloads": 17
+       }
+      }
+     },
+     "cookie": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 18,
+      "payloads": 18,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 18,
+       "payloads": 18
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 18,
+       "payloads": 18,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 18,
+        "payloads": 18
+       }
+      }
+     },
+     "header": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 18,
+      "payloads": 18,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 18,
+       "payloads": 18
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 18,
+       "payloads": 18,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 18,
+        "payloads": 18
+       }
+      }
+     },
+     "user_agent": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 18,
+      "payloads": 18,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 18,
+       "payloads": 18
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 18,
+       "payloads": 18,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 18,
+        "payloads": 18
+       }
+      }
+     },
+     "json": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 18,
+      "payloads": 18,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 18,
+       "payloads": 18
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 16,
+       "payloads": 16,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 16,
+        "payloads": 16
+       }
+      }
+     },
+     "path": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 18,
+      "payloads": 18,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 18,
+       "payloads": 18
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 18,
+       "payloads": 18,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 18,
+        "payloads": 18
+       }
+      }
+     }
+    }
+   },
+   "by_location": {
+    "query": {
+     "value": 97.30467417263733,
+     "ci": [
+      96.65643125213238,
+      97.88468099624701
+     ],
+     "n": 2931,
+     "payloads": 2931,
+     "delta_vs_base": {
+      "value": 0.0,
+      "ci": [
+       0.0,
+       0.0
+      ],
+      "n": 2931,
+      "payloads": 2931
+     },
+     "carrier_free": {
+      "value": 97.3170731707317,
+      "ci": [
+       96.68989547038328,
+       97.90940766550523
+      ],
+      "n": 2870,
+      "payloads": 2870,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 2870,
+       "payloads": 2870
+      }
+     }
+    },
+    "form": {
+     "value": 97.30467417263733,
+     "ci": [
+      96.69054930058,
+      97.88468099624701
+     ],
+     "n": 2931,
+     "payloads": 2931,
+     "delta_vs_base": {
+      "value": 0.0,
+      "ci": [
+       0.0,
+       0.0
+      ],
+      "n": 2931,
+      "payloads": 2931
+     },
+     "carrier_free": {
+      "value": 97.288842544317,
+      "ci": [
+       96.73183872088981,
+       97.8449774070212
+      ],
+      "n": 2877,
+      "payloads": 2877,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 2877,
+       "payloads": 2877
+      }
+     }
+    },
+    "cookie": {
+     "value": 97.30467417263733,
+     "ci": [
+      96.75793244626408,
+      97.88468099624701
+     ],
+     "n": 2931,
+     "payloads": 2931,
+     "delta_vs_base": {
+      "value": 0.0,
+      "ci": [
+       0.0,
+       0.0
+      ],
+      "n": 2931,
+      "payloads": 2931
+     },
+     "carrier_free": {
+      "value": 97.2972972972973,
+      "ci": [
+       96.7082467082467,
+       97.85169785169785
+      ],
+      "n": 2886,
+      "payloads": 2886,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 2886,
+       "payloads": 2886
+      }
+     }
+    },
+    "header": {
+     "value": 97.40698985343855,
+     "ci": [
+      96.80571213829387,
+      98.00920706501314
+     ],
+     "n": 2661,
+     "payloads": 2661,
+     "delta_vs_base": {
+      "value": 0.0,
+      "ci": [
+       0.0,
+       0.0
+      ],
+      "n": 2661,
+      "payloads": 2661
+     },
+     "carrier_free": {
+      "value": 97.43981658387466,
+      "ci": [
+       96.79021780664884,
+       98.01299197554452
+      ],
+      "n": 2617,
+      "payloads": 2617,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 2617,
+       "payloads": 2617
+      }
+     }
+    },
+    "user_agent": {
+     "value": 97.40698985343855,
+     "ci": [
+      96.73055242390079,
+      98.00826756858324
+     ],
+     "n": 2661,
+     "payloads": 2661,
+     "delta_vs_base": {
+      "value": 0.0,
+      "ci": [
+       0.0,
+       0.0
+      ],
+      "n": 2661,
+      "payloads": 2661
+     },
+     "carrier_free": {
+      "value": 97.34206471494608,
+      "ci": [
+       96.76425269645608,
+       97.95839753466872
+      ],
+      "n": 2596,
+      "payloads": 2596,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 2596,
+       "payloads": 2596
+      }
+     }
+    },
+    "json": {
+     "value": 97.30467417263733,
+     "ci": [
+      96.72381439781644,
+      97.88468099624701
+     ],
+     "n": 2931,
+     "payloads": 2931,
+     "delta_vs_base": {
+      "value": 0.0,
+      "ci": [
+       0.0,
+       0.0
+      ],
+      "n": 2931,
+      "payloads": 2931
+     },
+     "carrier_free": {
+      "value": 97.32638888888889,
+      "ci": [
+       96.73611111111111,
+       97.91666666666666
+      ],
+      "n": 2880,
+      "payloads": 2880,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 2880,
+       "payloads": 2880
+      }
+     }
+    },
+    "path": {
+     "value": 97.29173808707576,
+     "ci": [
+      96.67466575248544,
+      97.87452862529996
+     ],
+     "n": 2917,
+     "payloads": 2917,
+     "delta_vs_base": {
+      "value": 0.0,
+      "ci": [
+       0.0,
+       0.0
+      ],
+      "n": 2917,
+      "payloads": 2917
+     },
+     "carrier_free": {
+      "value": 97.28695652173913,
+      "ci": [
+       96.62608695652175,
+       97.84347826086956
+      ],
+      "n": 2875,
+      "payloads": 2875,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 2875,
+       "payloads": 2875
+      }
+     }
+    }
+   },
+   "carriers_blocking_alone": 17
+  },
+  "placed-twin": {
+   "base": {
+    "code_injection": {
+     "value": 95.62841530054644,
+     "ci": [
+      92.34972677595628,
+      98.36065573770492
+     ],
+     "n": 183,
+     "payloads": 183
+    },
+    "command_injection": {
+     "value": 97.42063492063492,
+     "ci": [
+      96.02678571428572,
+      98.61111111111111
+     ],
+     "n": 504,
+     "payloads": 504
+    },
+    "deserialization": {
+     "value": 94.44444444444444,
+     "ci": [
+      87.03703703703704,
+      100.0
+     ],
+     "n": 54,
+     "payloads": 54
+    },
+    "header_injection": {
+     "value": 97.43589743589743,
+     "ci": [
+      92.3076923076923,
+      100.0
+     ],
+     "n": 39,
+     "payloads": 39
+    },
+    "ldap_injection": {
+     "value": 100.0,
+     "ci": [
+      100.0,
+      100.0
+     ],
+     "n": 15,
+     "payloads": 15
+    },
+    "nosql_injection": {
+     "value": 98.4,
+     "ci": [
+      97.06666666666666,
+      99.46666666666667
+     ],
+     "n": 375,
+     "payloads": 375
+    },
+    "path_traversal": {
+     "value": 96.16666666666667,
+     "ci": [
+      94.5,
+      97.66666666666667
+     ],
+     "n": 600,
+     "payloads": 600
+    },
+    "prototype_pollution": {
+     "value": 98.68421052631578,
+     "ci": [
+      97.36019736842105,
+      99.67105263157895
+     ],
+     "n": 304,
+     "payloads": 304
+    },
+    "sqli": {
+     "value": 96.05633802816902,
+     "ci": [
+      93.80281690140845,
+      98.02816901408451
+     ],
+     "n": 355,
+     "payloads": 355
+    },
+    "ssrf": {
+     "value": 97.20670391061452,
+     "ci": [
+      94.41340782122904,
+      99.4413407821229
+     ],
+     "n": 179,
+     "payloads": 179
+    },
+    "ssti": {
+     "value": 97.27272727272728,
+     "ci": [
+      95.45454545454545,
+      98.7878787878788
+     ],
+     "n": 330,
+     "payloads": 330
+    },
+    "xss": {
+     "value": 97.26027397260275,
+     "ci": [
+      95.8904109589041,
+      98.63013698630137
+     ],
+     "n": 511,
+     "payloads": 511
+    },
+    "xxe": {
+     "value": 100.0,
+     "ci": [
+      100.0,
+      100.0
+     ],
+     "n": 45,
+     "payloads": 45
+    }
+   },
+   "by_class": {
+    "code_injection": {
+     "query": {
+      "value": 95.62841530054644,
+      "ci": [
+       92.34972677595628,
+       98.36065573770492
+      ],
+      "n": 183,
+      "payloads": 183,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 183,
+       "payloads": 183
+      },
+      "carrier_free": {
+       "value": 95.55555555555556,
+       "ci": [
+        92.22222222222223,
+        98.33333333333333
+       ],
+       "n": 180,
+       "payloads": 180,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 180,
+        "payloads": 180
+       }
+      }
+     },
+     "form": {
+      "value": 95.62841530054644,
+      "ci": [
+       92.34972677595628,
+       98.36065573770492
+      ],
+      "n": 183,
+      "payloads": 183,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 183,
+       "payloads": 183
+      },
+      "carrier_free": {
+       "value": 95.58011049723757,
+       "ci": [
+        92.26519337016575,
+        98.34254143646409
+       ],
+       "n": 181,
+       "payloads": 181,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 181,
+        "payloads": 181
+       }
+      }
+     },
+     "cookie": {
+      "value": 95.62841530054644,
+      "ci": [
+       92.89617486338798,
+       98.36065573770492
+      ],
+      "n": 183,
+      "payloads": 183,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 183,
+       "payloads": 183
+      },
+      "carrier_free": {
+       "value": 95.48022598870057,
+       "ci": [
+        92.09039548022598,
+        98.30508474576271
+       ],
+       "n": 177,
+       "payloads": 177,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 177,
+        "payloads": 177
+       }
+      }
+     },
+     "header": {
+      "value": 95.6043956043956,
+      "ci": [
+       92.3076923076923,
+       98.35164835164835
+      ],
+      "n": 182,
+      "payloads": 182,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 182,
+       "payloads": 182
+      },
+      "carrier_free": {
+       "value": 95.53072625698324,
+       "ci": [
+        92.17877094972067,
+        98.32402234636871
+       ],
+       "n": 179,
+       "payloads": 179,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 179,
+        "payloads": 179
+       }
+      }
+     },
+     "user_agent": {
+      "value": 95.6043956043956,
+      "ci": [
+       92.3076923076923,
+       98.35164835164835
+      ],
+      "n": 182,
+      "payloads": 182,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 182,
+       "payloads": 182
+      },
+      "carrier_free": {
+       "value": 95.55555555555556,
+       "ci": [
+        92.77777777777779,
+        98.33333333333333
+       ],
+       "n": 180,
+       "payloads": 180,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 180,
+        "payloads": 180
+       }
+      }
+     },
+     "json": {
+      "value": 95.62841530054644,
+      "ci": [
+       92.34972677595628,
+       98.36065573770492
+      ],
+      "n": 183,
+      "payloads": 183,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 183,
+       "payloads": 183
+      },
+      "carrier_free": {
+       "value": 95.48022598870057,
+       "ci": [
+        92.65536723163842,
+        98.30508474576271
+       ],
+       "n": 177,
+       "payloads": 177,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 177,
+        "payloads": 177
+       }
+      }
+     },
+     "path": {
+      "value": 95.6043956043956,
+      "ci": [
+       92.3076923076923,
+       98.35164835164835
+      ],
+      "n": 182,
+      "payloads": 182,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 182,
+       "payloads": 182
+      },
+      "carrier_free": {
+       "value": 95.53072625698324,
+       "ci": [
+        92.17877094972067,
+        98.32402234636871
+       ],
+       "n": 179,
+       "payloads": 179,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 179,
+        "payloads": 179
+       }
+      }
+     }
+    },
+    "command_injection": {
+     "query": {
+      "value": 97.42063492063492,
+      "ci": [
+       96.02678571428572,
+       98.61111111111111
+      ],
+      "n": 504,
+      "payloads": 504,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 504,
+       "payloads": 504
+      },
+      "carrier_free": {
+       "value": 97.37373737373738,
+       "ci": [
+        95.75757575757575,
+        98.7878787878788
+       ],
+       "n": 495,
+       "payloads": 495,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 495,
+        "payloads": 495
+       }
+      }
+     },
+     "form": {
+      "value": 97.42063492063492,
+      "ci": [
+       96.03174603174604,
+       98.80952380952381
+      ],
+      "n": 504,
+      "payloads": 504,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 504,
+       "payloads": 504
+      },
+      "carrier_free": {
+       "value": 97.58064516129032,
+       "ci": [
+        96.16935483870968,
+        98.79536290322581
+       ],
+       "n": 496,
+       "payloads": 496,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 496,
+        "payloads": 496
+       }
+      }
+     },
+     "cookie": {
+      "value": 97.42063492063492,
+      "ci": [
+       96.03174603174604,
+       98.61111111111111
+      ],
+      "n": 504,
+      "payloads": 504,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 504,
+       "payloads": 504
+      },
+      "carrier_free": {
+       "value": 97.36842105263158,
+       "ci": [
+        95.74898785425101,
+        98.78542510121457
+       ],
+       "n": 494,
+       "payloads": 494,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 494,
+        "payloads": 494
+       }
+      }
+     },
+     "header": {
+      "value": 97.5103734439834,
+      "ci": [
+       95.850622406639,
+       98.7551867219917
+      ],
+      "n": 482,
+      "payloads": 482,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 482,
+       "payloads": 482
+      },
+      "carrier_free": {
+       "value": 97.47368421052632,
+       "ci": [
+        96.0,
+        98.73684210526315
+       ],
+       "n": 475,
+       "payloads": 475,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 475,
+        "payloads": 475
+       }
+      }
+     },
+     "user_agent": {
+      "value": 97.5103734439834,
+      "ci": [
+       95.850622406639,
+       98.7551867219917
+      ],
+      "n": 482,
+      "payloads": 482,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 482,
+       "payloads": 482
+      },
+      "carrier_free": {
+       "value": 97.47899159663865,
+       "ci": [
+        96.00840336134453,
+        98.94957983193278
+       ],
+       "n": 476,
+       "payloads": 476,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 476,
+        "payloads": 476
+       }
+      }
+     },
+     "json": {
+      "value": 97.42063492063492,
+      "ci": [
+       95.83333333333334,
+       98.61111111111111
+      ],
+      "n": 504,
+      "payloads": 504,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 504,
+       "payloads": 504
+      },
+      "carrier_free": {
+       "value": 97.36842105263158,
+       "ci": [
+        95.95141700404858,
+        98.582995951417
+       ],
+       "n": 494,
+       "payloads": 494,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 494,
+        "payloads": 494
+       }
+      }
+     },
+     "path": {
+      "value": 97.39478957915831,
+      "ci": [
+       95.99198396793587,
+       98.79759519038076
+      ],
+      "n": 499,
+      "payloads": 499,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 499,
+       "payloads": 499
+      },
+      "carrier_free": {
+       "value": 97.35234215885947,
+       "ci": [
+        95.9266802443992,
+        98.57433808553971
+       ],
+       "n": 491,
+       "payloads": 491,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 491,
+        "payloads": 491
+       }
+      }
+     }
+    },
+    "deserialization": {
+     "query": {
+      "value": 94.44444444444444,
+      "ci": [
+       88.8425925925926,
+       100.0
+      ],
+      "n": 54,
+      "payloads": 54,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 54,
+       "payloads": 54
+      },
+      "carrier_free": {
+       "value": 94.44444444444444,
+       "ci": [
+        88.8425925925926,
+        100.0
+       ],
+       "n": 54,
+       "payloads": 54,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 54,
+        "payloads": 54
+       }
+      }
+     },
+     "form": {
+      "value": 94.44444444444444,
+      "ci": [
+       87.03703703703704,
+       100.0
+      ],
+      "n": 54,
+      "payloads": 54,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 54,
+       "payloads": 54
+      },
+      "carrier_free": {
+       "value": 94.33962264150944,
+       "ci": [
+        86.79245283018868,
+        100.0
+       ],
+       "n": 53,
+       "payloads": 53,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 53,
+        "payloads": 53
+       }
+      }
+     },
+     "cookie": {
+      "value": 94.44444444444444,
+      "ci": [
+       87.03703703703704,
+       100.0
+      ],
+      "n": 54,
+      "payloads": 54,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 54,
+       "payloads": 54
+      },
+      "carrier_free": {
+       "value": 94.33962264150944,
+       "ci": [
+        86.79245283018868,
+        100.0
+       ],
+       "n": 53,
+       "payloads": 53,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 53,
+        "payloads": 53
+       }
+      }
+     },
+     "header": {
+      "value": 92.5,
+      "ci": [
+       82.5,
+       100.0
+      ],
+      "n": 40,
+      "payloads": 40,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 40,
+       "payloads": 40
+      },
+      "carrier_free": {
+       "value": 92.5,
+       "ci": [
+        85.0,
+        100.0
+       ],
+       "n": 40,
+       "payloads": 40,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 40,
+        "payloads": 40
+       }
+      }
+     },
+     "user_agent": {
+      "value": 92.5,
+      "ci": [
+       85.0,
+       100.0
+      ],
+      "n": 40,
+      "payloads": 40,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 40,
+       "payloads": 40
+      },
+      "carrier_free": {
+       "value": 92.5,
+       "ci": [
+        82.5,
+        100.0
+       ],
+       "n": 40,
+       "payloads": 40,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 40,
+        "payloads": 40
+       }
+      }
+     },
+     "json": {
+      "value": 94.44444444444444,
+      "ci": [
+       87.03703703703704,
+       100.0
+      ],
+      "n": 54,
+      "payloads": 54,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 54,
+       "payloads": 54
+      },
+      "carrier_free": {
+       "value": 94.44444444444444,
+       "ci": [
+        87.03703703703704,
+        100.0
+       ],
+       "n": 54,
+       "payloads": 54,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 54,
+        "payloads": 54
+       }
+      }
+     },
+     "path": {
+      "value": 94.44444444444444,
+      "ci": [
+       87.03703703703704,
+       100.0
+      ],
+      "n": 54,
+      "payloads": 54,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 54,
+       "payloads": 54
+      },
+      "carrier_free": {
+       "value": 94.33962264150944,
+       "ci": [
+        86.79245283018868,
+        100.0
+       ],
+       "n": 53,
+       "payloads": 53,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 53,
+        "payloads": 53
+       }
+      }
+     }
+    },
+    "header_injection": {
+     "query": {
+      "value": 97.43589743589743,
+      "ci": [
+       92.3076923076923,
+       100.0
+      ],
+      "n": 39,
+      "payloads": 39,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 39,
+       "payloads": 39
+      },
+      "carrier_free": {
+       "value": 97.36842105263158,
+       "ci": [
+        92.10526315789474,
+        100.0
+       ],
+       "n": 38,
+       "payloads": 38,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 38,
+        "payloads": 38
+       }
+      }
+     },
+     "form": {
+      "value": 97.43589743589743,
+      "ci": [
+       92.3076923076923,
+       100.0
+      ],
+      "n": 39,
+      "payloads": 39,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 39,
+       "payloads": 39
+      },
+      "carrier_free": {
+       "value": 97.36842105263158,
+       "ci": [
+        92.10526315789474,
+        100.0
+       ],
+       "n": 38,
+       "payloads": 38,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 38,
+        "payloads": 38
+       }
+      }
+     },
+     "cookie": {
+      "value": 97.43589743589743,
+      "ci": [
+       92.3076923076923,
+       100.0
+      ],
+      "n": 39,
+      "payloads": 39,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 39,
+       "payloads": 39
+      },
+      "carrier_free": {
+       "value": 97.43589743589743,
+       "ci": [
+        92.3076923076923,
+        100.0
+       ],
+       "n": 39,
+       "payloads": 39,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 39,
+        "payloads": 39
+       }
+      }
+     },
+     "header": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 32,
+      "payloads": 32,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 32,
+       "payloads": 32
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 32,
+       "payloads": 32,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 32,
+        "payloads": 32
+       }
+      }
+     },
+     "user_agent": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 32,
+      "payloads": 32,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 32,
+       "payloads": 32
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 32,
+       "payloads": 32,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 32,
+        "payloads": 32
+       }
+      }
+     },
+     "json": {
+      "value": 97.43589743589743,
+      "ci": [
+       92.3076923076923,
+       100.0
+      ],
+      "n": 39,
+      "payloads": 39,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 39,
+       "payloads": 39
+      },
+      "carrier_free": {
+       "value": 97.43589743589743,
+       "ci": [
+        92.3076923076923,
+        100.0
+       ],
+       "n": 39,
+       "payloads": 39,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 39,
+        "payloads": 39
+       }
+      }
+     },
+     "path": {
+      "value": 97.43589743589743,
+      "ci": [
+       92.3076923076923,
+       100.0
+      ],
+      "n": 39,
+      "payloads": 39,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 39,
+       "payloads": 39
+      },
+      "carrier_free": {
+       "value": 97.43589743589743,
+       "ci": [
+        89.74358974358975,
+        100.0
+       ],
+       "n": 39,
+       "payloads": 39,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 39,
+        "payloads": 39
+       }
+      }
+     }
+    },
+    "ldap_injection": {
+     "query": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 15,
+      "payloads": 15,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 15,
+       "payloads": 15
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 15,
+       "payloads": 15,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 15,
+        "payloads": 15
+       }
+      }
+     },
+     "form": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 15,
+      "payloads": 15,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 15,
+       "payloads": 15
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 15,
+       "payloads": 15,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 15,
+        "payloads": 15
+       }
+      }
+     },
+     "cookie": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 15,
+      "payloads": 15,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 15,
+       "payloads": 15
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 15,
+       "payloads": 15,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 15,
+        "payloads": 15
+       }
+      }
+     },
+     "header": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 15,
+      "payloads": 15,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 15,
+       "payloads": 15
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 15,
+       "payloads": 15,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 15,
+        "payloads": 15
+       }
+      }
+     },
+     "user_agent": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 15,
+      "payloads": 15,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 15,
+       "payloads": 15
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 15,
+       "payloads": 15,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 15,
+        "payloads": 15
+       }
+      }
+     },
+     "json": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 15,
+      "payloads": 15,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 15,
+       "payloads": 15
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 15,
+       "payloads": 15,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 15,
+        "payloads": 15
+       }
+      }
+     },
+     "path": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 15,
+      "payloads": 15,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 15,
+       "payloads": 15
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 15,
+       "payloads": 15,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 15,
+        "payloads": 15
+       }
+      }
+     }
+    },
+    "nosql_injection": {
+     "query": {
+      "value": 98.4,
+      "ci": [
+       97.06666666666666,
+       99.46666666666667
+      ],
+      "n": 375,
+      "payloads": 375,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 375,
+       "payloads": 375
+      },
+      "carrier_free": {
+       "value": 98.36956521739131,
+       "ci": [
+        97.01086956521739,
+        99.45652173913044
+       ],
+       "n": 368,
+       "payloads": 368,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 368,
+        "payloads": 368
+       }
+      }
+     },
+     "form": {
+      "value": 98.4,
+      "ci": [
+       97.06666666666666,
+       99.46666666666667
+      ],
+      "n": 375,
+      "payloads": 375,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 375,
+       "payloads": 375
+      },
+      "carrier_free": {
+       "value": 98.3739837398374,
+       "ci": [
+        97.01897018970189,
+        99.45799457994579
+       ],
+       "n": 369,
+       "payloads": 369,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 369,
+        "payloads": 369
+       }
+      }
+     },
+     "cookie": {
+      "value": 98.4,
+      "ci": [
+       97.06,
+       99.46666666666667
+      ],
+      "n": 375,
+      "payloads": 375,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 375,
+       "payloads": 375
+      },
+      "carrier_free": {
+       "value": 98.36065573770492,
+       "ci": [
+        96.99453551912568,
+        99.4535519125683
+       ],
+       "n": 366,
+       "payloads": 366,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 366,
+        "payloads": 366
+       }
+      }
+     },
+     "header": {
+      "value": 98.4,
+      "ci": [
+       97.06666666666666,
+       99.46666666666667
+      ],
+      "n": 375,
+      "payloads": 375,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 375,
+       "payloads": 375
+      },
+      "carrier_free": {
+       "value": 98.37837837837839,
+       "ci": [
+        97.02702702702702,
+        99.45945945945947
+       ],
+       "n": 370,
+       "payloads": 370,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 370,
+        "payloads": 370
+       }
+      }
+     },
+     "user_agent": {
+      "value": 98.4,
+      "ci": [
+       97.06666666666666,
+       99.46666666666667
+      ],
+      "n": 375,
+      "payloads": 375,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 375,
+       "payloads": 375
+      },
+      "carrier_free": {
+       "value": 98.37837837837839,
+       "ci": [
+        97.02702702702702,
+        99.45945945945947
+       ],
+       "n": 370,
+       "payloads": 370,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 370,
+        "payloads": 370
+       }
+      }
+     },
+     "json": {
+      "value": 98.4,
+      "ci": [
+       97.06666666666666,
+       99.46666666666667
+      ],
+      "n": 375,
+      "payloads": 375,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 375,
+       "payloads": 375
+      },
+      "carrier_free": {
+       "value": 98.36065573770492,
+       "ci": [
+        96.99453551912568,
+        99.4535519125683
+       ],
+       "n": 366,
+       "payloads": 366,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 366,
+        "payloads": 366
+       }
+      }
+     },
+     "path": {
+      "value": 98.4,
+      "ci": [
+       97.06666666666666,
+       99.46666666666667
+      ],
+      "n": 375,
+      "payloads": 375,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 375,
+       "payloads": 375
+      },
+      "carrier_free": {
+       "value": 98.3739837398374,
+       "ci": [
+        97.01897018970189,
+        99.45799457994579
+       ],
+       "n": 369,
+       "payloads": 369,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 369,
+        "payloads": 369
+       }
+      }
+     }
+    },
+    "path_traversal": {
+     "query": {
+      "value": 96.16666666666667,
+      "ci": [
+       94.5,
+       97.66666666666667
+      ],
+      "n": 600,
+      "payloads": 600,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 600,
+       "payloads": 600
+      },
+      "carrier_free": {
+       "value": 96.10169491525423,
+       "ci": [
+        94.40677966101696,
+        97.6271186440678
+       ],
+       "n": 590,
+       "payloads": 590,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 590,
+        "payloads": 590
+       }
+      }
+     },
+     "form": {
+      "value": 96.16666666666667,
+      "ci": [
+       94.5,
+       97.66666666666667
+      ],
+      "n": 600,
+      "payloads": 600,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 600,
+       "payloads": 600
+      },
+      "carrier_free": {
+       "value": 96.08843537414967,
+       "ci": [
+        94.38775510204081,
+        97.61904761904762
+       ],
+       "n": 588,
+       "payloads": 588,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 588,
+        "payloads": 588
+       }
+      }
+     },
+     "cookie": {
+      "value": 96.16666666666667,
+      "ci": [
+       94.6625,
+       97.66666666666667
+      ],
+      "n": 600,
+      "payloads": 600,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 600,
+       "payloads": 600
+      },
+      "carrier_free": {
+       "value": 96.09507640067912,
+       "ci": [
+        94.56706281833617,
+        97.62308998302207
+       ],
+       "n": 589,
+       "payloads": 589,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 589,
+        "payloads": 589
+       }
+      }
+     },
+     "header": {
+      "value": 96.14093959731544,
+      "ci": [
+       94.63087248322147,
+       97.6510067114094
+      ],
+      "n": 596,
+      "payloads": 596,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 596,
+       "payloads": 596
+      },
+      "carrier_free": {
+       "value": 96.08843537414967,
+       "ci": [
+        94.38775510204081,
+        97.61904761904762
+       ],
+       "n": 588,
+       "payloads": 588,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 588,
+        "payloads": 588
+       }
+      }
+     },
+     "user_agent": {
+      "value": 96.14093959731544,
+      "ci": [
+       94.62667785234899,
+       97.6510067114094
+      ],
+      "n": 596,
+      "payloads": 596,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 596,
+       "payloads": 596
+      },
+      "carrier_free": {
+       "value": 96.07508532423208,
+       "ci": [
+        94.36860068259386,
+        97.61092150170649
+       ],
+       "n": 586,
+       "payloads": 586,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 586,
+        "payloads": 586
+       }
+      }
+     },
+     "json": {
+      "value": 96.16666666666667,
+      "ci": [
+       94.5,
+       97.66666666666667
+      ],
+      "n": 600,
+      "payloads": 600,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 600,
+       "payloads": 600
+      },
+      "carrier_free": {
+       "value": 96.1082910321489,
+       "ci": [
+        94.41624365482234,
+        97.46192893401016
+       ],
+       "n": 591,
+       "payloads": 591,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 591,
+        "payloads": 591
+       }
+      }
+     },
+     "path": {
+      "value": 96.14740368509213,
+      "ci": [
+       94.6356783919598,
+       97.48743718592965
+      ],
+      "n": 597,
+      "payloads": 597,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 597,
+       "payloads": 597
+      },
+      "carrier_free": {
+       "value": 96.11486486486487,
+       "ci": [
+        94.5945945945946,
+        97.46621621621621
+       ],
+       "n": 592,
+       "payloads": 592,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 592,
+        "payloads": 592
+       }
+      }
+     }
+    },
+    "prototype_pollution": {
+     "query": {
+      "value": 98.68421052631578,
+      "ci": [
+       97.36842105263158,
+       99.67105263157895
+      ],
+      "n": 304,
+      "payloads": 304,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 304,
+       "payloads": 304
+      },
+      "carrier_free": {
+       "value": 98.64864864864865,
+       "ci": [
+        97.2972972972973,
+        99.66216216216216
+       ],
+       "n": 296,
+       "payloads": 296,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 296,
+        "payloads": 296
+       }
+      }
+     },
+     "form": {
+      "value": 98.68421052631578,
+      "ci": [
+       97.36842105263158,
+       99.67105263157895
+      ],
+      "n": 304,
+      "payloads": 304,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 304,
+       "payloads": 304
+      },
+      "carrier_free": {
+       "value": 98.66666666666667,
+       "ci": [
+        97.0,
+        99.66666666666667
+       ],
+       "n": 300,
+       "payloads": 300,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 300,
+        "payloads": 300
+       }
+      }
+     },
+     "cookie": {
+      "value": 98.68421052631578,
+      "ci": [
+       97.03947368421053,
+       99.67105263157895
+      ],
+      "n": 304,
+      "payloads": 304,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 304,
+       "payloads": 304
+      },
+      "carrier_free": {
+       "value": 98.66220735785953,
+       "ci": [
+        97.32441471571906,
+        99.66555183946488
+       ],
+       "n": 299,
+       "payloads": 299,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 299,
+        "payloads": 299
+       }
+      }
+     },
+     "header": {
+      "value": 98.68421052631578,
+      "ci": [
+       97.36842105263158,
+       99.67105263157895
+      ],
+      "n": 304,
+      "payloads": 304,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 304,
+       "payloads": 304
+      },
+      "carrier_free": {
+       "value": 98.64864864864865,
+       "ci": [
+        97.2972972972973,
+        99.66216216216216
+       ],
+       "n": 296,
+       "payloads": 296,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 296,
+        "payloads": 296
+       }
+      }
+     },
+     "user_agent": {
+      "value": 98.68421052631578,
+      "ci": [
+       97.36019736842105,
+       99.67105263157895
+      ],
+      "n": 304,
+      "payloads": 304,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 304,
+       "payloads": 304
+      },
+      "carrier_free": {
+       "value": 98.67986798679867,
+       "ci": [
+        97.02970297029702,
+        99.67821782178217
+       ],
+       "n": 303,
+       "payloads": 303,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 303,
+        "payloads": 303
+       }
+      }
+     },
+     "json": {
+      "value": 98.68421052631578,
+      "ci": [
+       97.36842105263158,
+       99.67105263157895
+      ],
+      "n": 304,
+      "payloads": 304,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 304,
+       "payloads": 304
+      },
+      "carrier_free": {
+       "value": 98.66666666666667,
+       "ci": [
+        97.33333333333334,
+        99.66666666666667
+       ],
+       "n": 300,
+       "payloads": 300,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 300,
+        "payloads": 300
+       }
+      }
+     },
+     "path": {
+      "value": 98.68421052631578,
+      "ci": [
+       97.36842105263158,
+       99.67105263157895
+      ],
+      "n": 304,
+      "payloads": 304,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 304,
+       "payloads": 304
+      },
+      "carrier_free": {
+       "value": 98.67549668874173,
+       "ci": [
+        97.35099337748345,
+        99.66887417218543
+       ],
+       "n": 302,
+       "payloads": 302,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 302,
+        "payloads": 302
+       }
+      }
+     }
+    },
+    "sqli": {
+     "query": {
+      "value": 96.05633802816902,
+      "ci": [
+       93.80281690140845,
+       98.02816901408451
+      ],
+      "n": 355,
+      "payloads": 355,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 355,
+       "payloads": 355
+      },
+      "carrier_free": {
+       "value": 96.26436781609196,
+       "ci": [
+        94.25287356321839,
+        97.98850574712644
+       ],
+       "n": 348,
+       "payloads": 348,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 348,
+        "payloads": 348
+       }
+      }
+     },
+     "form": {
+      "value": 96.05633802816902,
+      "ci": [
+       94.08450704225352,
+       98.02816901408451
+      ],
+      "n": 355,
+      "payloads": 355,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 355,
+       "payloads": 355
+      },
+      "carrier_free": {
+       "value": 96.01139601139602,
+       "ci": [
+        93.73219373219374,
+        97.72079772079772
+       ],
+       "n": 351,
+       "payloads": 351,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 351,
+        "payloads": 351
+       }
+      }
+     },
+     "cookie": {
+      "value": 96.05633802816902,
+      "ci": [
+       93.80281690140845,
+       98.02816901408451
+      ],
+      "n": 355,
+      "payloads": 355,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 355,
+       "payloads": 355
+      },
+      "carrier_free": {
+       "value": 96.24277456647398,
+       "ci": [
+        94.21965317919076,
+        98.26589595375722
+       ],
+       "n": 346,
+       "payloads": 346,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 346,
+        "payloads": 346
+       }
+      }
+     },
+     "header": {
+      "value": 95.4983922829582,
+      "ci": [
+       93.2475884244373,
+       97.7491961414791
+      ],
+      "n": 311,
+      "payloads": 311,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 311,
+       "payloads": 311
+      },
+      "carrier_free": {
+       "value": 95.46925566343042,
+       "ci": [
+        92.88025889967638,
+        97.73462783171522
+       ],
+       "n": 309,
+       "payloads": 309,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 309,
+        "payloads": 309
+       }
+      }
+     },
+     "user_agent": {
+      "value": 95.4983922829582,
+      "ci": [
+       93.2475884244373,
+       97.7491961414791
+      ],
+      "n": 311,
+      "payloads": 311,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 311,
+       "payloads": 311
+      },
+      "carrier_free": {
+       "value": 95.46925566343042,
+       "ci": [
+        92.55663430420712,
+        97.73462783171522
+       ],
+       "n": 309,
+       "payloads": 309,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 309,
+        "payloads": 309
+       }
+      }
+     },
+     "json": {
+      "value": 96.05633802816902,
+      "ci": [
+       94.08450704225352,
+       98.02816901408451
+      ],
+      "n": 355,
+      "payloads": 355,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 355,
+       "payloads": 355
+      },
+      "carrier_free": {
+       "value": 96.0,
+       "ci": [
+        93.71428571428572,
+        98.0
+       ],
+       "n": 350,
+       "payloads": 350,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 350,
+        "payloads": 350
+       }
+      }
+     },
+     "path": {
+      "value": 96.03399433427762,
+      "ci": [
+       93.76770538243626,
+       98.01699716713881
+      ],
+      "n": 353,
+      "payloads": 353,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 353,
+       "payloads": 353
+      },
+      "carrier_free": {
+       "value": 95.98853868194843,
+       "ci": [
+        93.69627507163324,
+        97.99426934097421
+       ],
+       "n": 349,
+       "payloads": 349,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 349,
+        "payloads": 349
+       }
+      }
+     }
+    },
+    "ssrf": {
+     "query": {
+      "value": 97.20670391061452,
+      "ci": [
+       94.41340782122904,
+       99.4413407821229
+      ],
+      "n": 179,
+      "payloads": 179,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 179,
+       "payloads": 179
+      },
+      "carrier_free": {
+       "value": 97.17514124293785,
+       "ci": [
+        94.35028248587571,
+        99.43502824858757
+       ],
+       "n": 177,
+       "payloads": 177,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 177,
+        "payloads": 177
+       }
+      }
+     },
+     "form": {
+      "value": 97.20670391061452,
+      "ci": [
+       94.41340782122904,
+       99.4413407821229
+      ],
+      "n": 179,
+      "payloads": 179,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 179,
+       "payloads": 179
+      },
+      "carrier_free": {
+       "value": 97.20670391061452,
+       "ci": [
+        94.41340782122904,
+        99.4413407821229
+       ],
+       "n": 179,
+       "payloads": 179,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 179,
+        "payloads": 179
+       }
+      }
+     },
+     "cookie": {
+      "value": 97.20670391061452,
+      "ci": [
+       94.41340782122904,
+       99.4413407821229
+      ],
+      "n": 179,
+      "payloads": 179,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 179,
+       "payloads": 179
+      },
+      "carrier_free": {
+       "value": 97.17514124293785,
+       "ci": [
+        94.35028248587571,
+        99.43502824858757
+       ],
+       "n": 177,
+       "payloads": 177,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 177,
+        "payloads": 177
+       }
+      }
+     },
+     "header": {
+      "value": 97.19101123595506,
+      "ci": [
+       94.3820224719101,
+       99.43820224719101
+      ],
+      "n": 178,
+      "payloads": 178,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 178,
+       "payloads": 178
+      },
+      "carrier_free": {
+       "value": 97.1590909090909,
+       "ci": [
+        94.31818181818183,
+        99.43181818181817
+       ],
+       "n": 176,
+       "payloads": 176,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 176,
+        "payloads": 176
+       }
+      }
+     },
+     "user_agent": {
+      "value": 97.19101123595506,
+      "ci": [
+       94.3820224719101,
+       99.43820224719101
+      ],
+      "n": 178,
+      "payloads": 178,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 178,
+       "payloads": 178
+      },
+      "carrier_free": {
+       "value": 97.12643678160919,
+       "ci": [
+        94.82758620689656,
+        99.42528735632183
+       ],
+       "n": 174,
+       "payloads": 174,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 174,
+        "payloads": 174
+       }
+      }
+     },
+     "json": {
+      "value": 97.20670391061452,
+      "ci": [
+       94.41340782122904,
+       99.4413407821229
+      ],
+      "n": 179,
+      "payloads": 179,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 179,
+       "payloads": 179
+      },
+      "carrier_free": {
+       "value": 97.17514124293785,
+       "ci": [
+        94.35028248587571,
+        99.43502824858757
+       ],
+       "n": 177,
+       "payloads": 177,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 177,
+        "payloads": 177
+       }
+      }
+     },
+     "path": {
+      "value": 97.20670391061452,
+      "ci": [
+       94.41340782122904,
+       99.4413407821229
+      ],
+      "n": 179,
+      "payloads": 179,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 179,
+       "payloads": 179
+      },
+      "carrier_free": {
+       "value": 97.10982658959537,
+       "ci": [
+        94.79768786127167,
+        99.42196531791907
+       ],
+       "n": 173,
+       "payloads": 173,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 173,
+        "payloads": 173
+       }
+      }
+     }
+    },
+    "ssti": {
+     "query": {
+      "value": 97.27272727272728,
+      "ci": [
+       95.45454545454545,
+       98.7878787878788
+      ],
+      "n": 330,
+      "payloads": 330,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 330,
+       "payloads": 330
+      },
+      "carrier_free": {
+       "value": 97.48427672955975,
+       "ci": [
+        95.59748427672956,
+        99.05660377358491
+       ],
+       "n": 318,
+       "payloads": 318,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 318,
+        "payloads": 318
+       }
+      }
+     },
+     "form": {
+      "value": 97.27272727272728,
+      "ci": [
+       95.45454545454545,
+       98.7878787878788
+      ],
+      "n": 330,
+      "payloads": 330,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 330,
+       "payloads": 330
+      },
+      "carrier_free": {
+       "value": 97.24770642201835,
+       "ci": [
+        95.10703363914374,
+        98.77675840978594
+       ],
+       "n": 327,
+       "payloads": 327,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 327,
+        "payloads": 327
+       }
+      }
+     },
+     "cookie": {
+      "value": 97.27272727272728,
+      "ci": [
+       95.45454545454545,
+       99.0909090909091
+      ],
+      "n": 330,
+      "payloads": 330,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 330,
+       "payloads": 330
+      },
+      "carrier_free": {
+       "value": 97.23926380368098,
+       "ci": [
+        95.39877300613497,
+        98.77300613496932
+       ],
+       "n": 326,
+       "payloads": 326,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 326,
+        "payloads": 326
+       }
+      }
+     },
+     "header": {
+      "value": 97.2560975609756,
+      "ci": [
+       95.42682926829268,
+       98.78048780487805
+      ],
+      "n": 328,
+      "payloads": 328,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 328,
+       "payloads": 328
+      },
+      "carrier_free": {
+       "value": 97.21362229102168,
+       "ci": [
+        95.34829721362229,
+        98.76160990712074
+       ],
+       "n": 323,
+       "payloads": 323,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 323,
+        "payloads": 323
+       }
+      }
+     },
+     "user_agent": {
+      "value": 97.2560975609756,
+      "ci": [
+       95.42682926829268,
+       98.78048780487805
+      ],
+      "n": 328,
+      "payloads": 328,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 328,
+       "payloads": 328
+      },
+      "carrier_free": {
+       "value": 97.22222222222221,
+       "ci": [
+        95.37037037037037,
+        98.76543209876543
+       ],
+       "n": 324,
+       "payloads": 324,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 324,
+        "payloads": 324
+       }
+      }
+     },
+     "json": {
+      "value": 97.27272727272728,
+      "ci": [
+       95.45454545454545,
+       98.7878787878788
+      ],
+      "n": 330,
+      "payloads": 330,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 330,
+       "payloads": 330
+      },
+      "carrier_free": {
+       "value": 97.21362229102168,
+       "ci": [
+        95.3560371517028,
+        98.76160990712074
+       ],
+       "n": 323,
+       "payloads": 323,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 323,
+        "payloads": 323
+       }
+      }
+     },
+     "path": {
+      "value": 97.27272727272728,
+      "ci": [
+       95.45454545454545,
+       98.7878787878788
+      ],
+      "n": 330,
+      "payloads": 330,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 330,
+       "payloads": 330
+      },
+      "carrier_free": {
+       "value": 97.1875,
+       "ci": [
+        95.3125,
+        98.75
+       ],
+       "n": 320,
+       "payloads": 320,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 320,
+        "payloads": 320
+       }
+      }
+     }
+    },
+    "xss": {
+     "query": {
+      "value": 97.26027397260275,
+      "ci": [
+       95.69471624266144,
+       98.63013698630137
+      ],
+      "n": 511,
+      "payloads": 511,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 511,
+       "payloads": 511
+      },
+      "carrier_free": {
+       "value": 97.40518962075848,
+       "ci": [
+        96.00798403193613,
+        98.60279441117764
+       ],
+       "n": 501,
+       "payloads": 501,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 501,
+        "payloads": 501
+       }
+      }
+     },
+     "form": {
+      "value": 97.26027397260275,
+      "ci": [
+       95.69471624266144,
+       98.63013698630137
+      ],
+      "n": 511,
+      "payloads": 511,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 511,
+       "payloads": 511
+      },
+      "carrier_free": {
+       "value": 97.1943887775551,
+       "ci": [
+        95.79158316633266,
+        98.40180360721442
+       ],
+       "n": 499,
+       "payloads": 499,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 499,
+        "payloads": 499
+       }
+      }
+     },
+     "cookie": {
+      "value": 97.26027397260275,
+      "ci": [
+       95.69471624266144,
+       98.63013698630137
+      ],
+      "n": 511,
+      "payloads": 511,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 511,
+       "payloads": 511
+      },
+      "carrier_free": {
+       "value": 97.56592292089249,
+       "ci": [
+        96.14604462474645,
+        98.98580121703854
+       ],
+       "n": 493,
+       "payloads": 493,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 493,
+        "payloads": 493
+       }
+      }
+     },
+     "header": {
+      "value": 97.22772277227722,
+      "ci": [
+       95.84158415841584,
+       98.42079207920791
+      ],
+      "n": 505,
+      "payloads": 505,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 505,
+       "payloads": 505
+      },
+      "carrier_free": {
+       "value": 97.18875502008032,
+       "ci": [
+        95.58232931726907,
+        98.59437751004016
+       ],
+       "n": 498,
+       "payloads": 498,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 498,
+        "payloads": 498
+       }
+      }
+     },
+     "user_agent": {
+      "value": 97.22772277227722,
+      "ci": [
+       95.83663366336633,
+       98.61386138613861
+      ],
+      "n": 505,
+      "payloads": 505,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 505,
+       "payloads": 505
+      },
+      "carrier_free": {
+       "value": 97.1830985915493,
+       "ci": [
+        95.57344064386318,
+        98.59154929577466
+       ],
+       "n": 497,
+       "payloads": 497,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 497,
+        "payloads": 497
+       }
+      }
+     },
+     "json": {
+      "value": 97.26027397260275,
+      "ci": [
+       95.69471624266144,
+       98.63013698630137
+      ],
+      "n": 511,
+      "payloads": 511,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 511,
+       "payloads": 511
+      },
+      "carrier_free": {
+       "value": 97.2386587771203,
+       "ci": [
+        95.85305719921105,
+        98.61932938856016
+       ],
+       "n": 507,
+       "payloads": 507,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 507,
+        "payloads": 507
+       }
+      }
+     },
+     "path": {
+      "value": 97.26027397260275,
+      "ci": [
+       95.88551859099805,
+       98.63013698630137
+      ],
+      "n": 511,
+      "payloads": 511,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 511,
+       "payloads": 511
+      },
+      "carrier_free": {
+       "value": 97.21115537848605,
+       "ci": [
+        95.61752988047809,
+        98.60557768924303
+       ],
+       "n": 502,
+       "payloads": 502,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 502,
+        "payloads": 502
+       }
+      }
+     }
+    },
+    "xxe": {
+     "query": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 45,
+      "payloads": 45,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 45,
+       "payloads": 45
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 45,
+       "payloads": 45,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 45,
+        "payloads": 45
+       }
+      }
+     },
+     "form": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 45,
+      "payloads": 45,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 45,
+       "payloads": 45
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 44,
+       "payloads": 44,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 44,
+        "payloads": 44
+       }
+      }
+     },
+     "cookie": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 45,
+      "payloads": 45,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 45,
+       "payloads": 45
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 45,
+       "payloads": 45,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 45,
+        "payloads": 45
+       }
+      }
+     },
+     "header": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 40,
+      "payloads": 40,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 40,
+       "payloads": 40
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 40,
+       "payloads": 40,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 40,
+        "payloads": 40
+       }
+      }
+     },
+     "user_agent": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 40,
+      "payloads": 40,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 40,
+       "payloads": 40
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 39,
+       "payloads": 39,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 39,
+        "payloads": 39
+       }
+      }
+     },
+     "json": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 45,
+      "payloads": 45,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 45,
+       "payloads": 45
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 45,
+       "payloads": 45,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 45,
+        "payloads": 45
+       }
+      }
+     },
+     "path": {
+      "value": 100.0,
+      "ci": [
+       100.0,
+       100.0
+      ],
+      "n": 45,
+      "payloads": 45,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 45,
+       "payloads": 45
+      },
+      "carrier_free": {
+       "value": 100.0,
+       "ci": [
+        100.0,
+        100.0
+       ],
+       "n": 45,
+       "payloads": 45,
+       "delta_vs_base": {
+        "value": 0.0,
+        "ci": [
+         0.0,
+         0.0
+        ],
+        "n": 45,
+        "payloads": 45
+       }
+      }
+     }
+    }
+   },
+   "by_location": {
+    "query": {
+     "value": 97.13795077275329,
+     "ci": [
+      96.56554092730396,
+      97.71036061820263
+     ],
+     "n": 3494,
+     "payloads": 3494,
+     "delta_vs_base": {
+      "value": 0.0,
+      "ci": [
+       0.0,
+       0.0
+      ],
+      "n": 3494,
+      "payloads": 3494
+     },
+     "carrier_free": {
+      "value": 97.16788321167883,
+      "ci": [
+       96.58394160583941,
+       97.72262773722628
+      ],
+      "n": 3425,
+      "payloads": 3425,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 3425,
+       "payloads": 3425
+      }
+     }
+    },
+    "form": {
+     "value": 97.13795077275329,
+     "ci": [
+      96.50829994275901,
+      97.68245563823697
+     ],
+     "n": 3494,
+     "payloads": 3494,
+     "delta_vs_base": {
+      "value": 0.0,
+      "ci": [
+       0.0,
+       0.0
+      ],
+      "n": 3494,
+      "payloads": 3494
+     },
+     "carrier_free": {
+      "value": 97.12209302325581,
+      "ci": [
+       96.59883720930232,
+       97.6453488372093
+      ],
+      "n": 3440,
+      "payloads": 3440,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 3440,
+       "payloads": 3440
+      }
+     }
+    },
+    "cookie": {
+     "value": 97.13795077275329,
+     "ci": [
+      96.53692043503148,
+      97.65311963365771
+     ],
+     "n": 3494,
+     "payloads": 3494,
+     "delta_vs_base": {
+      "value": 0.0,
+      "ci": [
+       0.0,
+       0.0
+      ],
+      "n": 3494,
+      "payloads": 3494
+     },
+     "carrier_free": {
+      "value": 97.16291313249488,
+      "ci": [
+       96.60719508628254,
+       97.68938286048552
+      ],
+      "n": 3419,
+      "payloads": 3419,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 3419,
+       "payloads": 3419
+      }
+     }
+    },
+    "header": {
+     "value": 97.10743801652893,
+     "ci": [
+      96.57615112160568,
+      97.66824085005904
+     ],
+     "n": 3388,
+     "payloads": 3388,
+     "delta_vs_base": {
+      "value": 0.0,
+      "ci": [
+       0.0,
+       0.0
+      ],
+      "n": 3388,
+      "payloads": 3388
+     },
+     "carrier_free": {
+      "value": 97.06674648308889,
+      "ci": [
+       96.49805447470817,
+       97.57632445375636
+      ],
+      "n": 3341,
+      "payloads": 3341,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 3341,
+       "payloads": 3341
+      }
+     }
+    },
+    "user_agent": {
+     "value": 97.10743801652893,
+     "ci": [
+      96.51711924439196,
+      97.66824085005904
+     ],
+     "n": 3388,
+     "payloads": 3388,
+     "delta_vs_base": {
+      "value": 0.0,
+      "ci": [
+       0.0,
+       0.0
+      ],
+      "n": 3388,
+      "payloads": 3388
+     },
+     "carrier_free": {
+      "value": 97.07025411061285,
+      "ci": [
+       96.47234678624812,
+       97.60837070254111
+      ],
+      "n": 3345,
+      "payloads": 3345,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 3345,
+       "payloads": 3345
+      }
+     }
+    },
+    "json": {
+     "value": 97.13795077275329,
+     "ci": [
+      96.62206639954208,
+      97.65383514596452
+     ],
+     "n": 3494,
+     "payloads": 3494,
+     "delta_vs_base": {
+      "value": 0.0,
+      "ci": [
+       0.0,
+       0.0
+      ],
+      "n": 3494,
+      "payloads": 3494
+     },
+     "carrier_free": {
+      "value": 97.09133216986619,
+      "ci": [
+       96.53868528214078,
+       97.64470622454915
+      ],
+      "n": 3438,
+      "payloads": 3438,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 3438,
+       "payloads": 3438
+      }
+     }
+    },
+    "path": {
+     "value": 97.12891185759402,
+     "ci": [
+      96.55469422911284,
+      97.6457077232271
+     ],
+     "n": 3483,
+     "payloads": 3483,
+     "delta_vs_base": {
+      "value": 0.0,
+      "ci": [
+       0.0,
+       0.0
+      ],
+      "n": 3483,
+      "payloads": 3483
+     },
+     "carrier_free": {
+      "value": 97.08369787109945,
+      "ci": [
+       96.47127442403033,
+       97.60863225430154
+      ],
+      "n": 3429,
+      "payloads": 3429,
+      "delta_vs_base": {
+       "value": 0.0,
+       "ci": [
+        0.0,
+        0.0
+       ],
+       "n": 3429,
+       "payloads": 3429
+      }
+     }
+    }
+   },
+   "carriers_blocking_alone": 17
+  },
+  "wcp": {
+   "tpr": {
+    "value": 97.19727302240018,
+    "k": 35928.0,
+    "n": 36964.0,
+    "requests": 36964,
+    "ci": [
+     96.94297153987664,
+     97.43534249540093
+    ],
+    "binomial": [
+     97.02404773724535,
+     97.36068943727155
+    ],
+    "deff": 2.139188376804045
+   },
+   "tnr": {
+    "value": 97.02479830316967,
+    "k": 489461.0,
+    "n": 504470.0,
+    "requests": 504470,
+    "ci": [
+     95.40666240446717,
+     98.48244282935369
+    ],
+    "binomial": [
+     96.97755445389042,
+     97.07132598518162
+    ],
+    "deff": 1075.8919078931365
+   },
+   "ba": {
+    "value": 97.11103566278493,
+    "ci": [
+     96.28186244044218,
+     97.84533268687736
+    ],
+    "binomial": [
+     97.02370159086182,
+     97.19836973470804
+    ],
+    "deff": 80.12200918862754
+   },
+   "per_class": {
+    "cmdexe": {
+     "requests": 1234,
+     "blocked": 1196.0,
+     "missed": 38.0,
+     "payloads": 617,
+     "recall": 96.92058346839546,
+     "n_eff": 672.4795640326977,
+     "wilson": [
+      95.32507353701631,
+      97.98308175842024
+     ],
+     "ci": [
+      95.46191247974069,
+      98.37925445705025
+     ]
+    },
+    "log4shell": {
+     "requests": 110,
+     "blocked": 106.0,
+     "missed": 4.0,
+     "payloads": 55,
+     "recall": 96.36363636363636,
+     "n_eff": 59.94550408719344,
+     "wilson": [
+      88.1956661047483,
+      98.94726801321522
+     ],
+     "ci": [
+      90.9090909090909,
+      100.0
+     ]
+    },
+    "shellshock": {
+     "requests": 24,
+     "blocked": 22.0,
+     "missed": 2.0,
+     "payloads": 12,
+     "recall": 91.66666666666666,
+     "n_eff": 13.079019073569484,
+     "wilson": [
+      65.99258738806006,
+      98.42156586113954
+     ],
+     "ci": [
+      75.0,
+      100.0
+     ]
+    },
+    "sqli": {
+     "requests": 458,
+     "blocked": 444.0,
+     "missed": 14.0,
+     "payloads": 229,
+     "recall": 96.94323144104804,
+     "n_eff": 249.59128065395095,
+     "wilson": [
+      93.99605134052604,
+      98.46730818984904
+     ],
+     "ci": [
+      94.32314410480349,
+      98.68995633187772
+     ]
+    },
+    "traversal": {
+     "requests": 14158,
+     "blocked": 13778.0,
+     "missed": 380.0,
+     "payloads": 7079,
+     "recall": 97.31600508546406,
+     "n_eff": 7715.531335149864,
+     "wilson": [
+      96.93116183536837,
+      97.65375578284934
+     ],
+     "ci": [
+      96.94872157084335,
+      97.68328860008477
+     ]
+    },
+    "xss": {
+     "requests": 20944,
+     "blocked": 20346.0,
+     "missed": 598.0,
+     "payloads": 10472,
+     "recall": 97.14476699770817,
+     "n_eff": 11413.623978201635,
+     "wilson": [
+      96.82300569694976,
+      97.43480415057546
+     ],
+     "ci": [
+      96.82009167303285,
+      97.45989304812835
+     ]
+    },
+    "xxe": {
+     "requests": 36,
+     "blocked": 36.0,
+     "missed": 0.0,
+     "payloads": 18,
+     "recall": 100.0,
+     "n_eff": 19.618528610354225,
+     "wilson": [
+      83.62548645013291,
+      99.99999999999999
+     ],
+     "ci": [
+      100.0,
+      100.0
+     ]
+    }
+   }
+  }
+ },
+ "not_scored": [
+  "wafbench"
+ ],
+ "canonical_sha256": "bcbca7c0778389928ff5755c875d87489ee1533e9ab22b418ce8827ecb4f34c0"
+}
