@@ -106,6 +106,7 @@ pub fn headline(run: &RunSummary) -> Vec<Block> {
             }
         }
     }
+    out.extend(wcp(s));
     out
 }
 
@@ -127,7 +128,7 @@ pub fn plain(s: &Score) -> Vec<Block> {
         }
         rows.push(plain_row(&name, &set.tpr, &set.fpr, &set.tnr, &set.ba));
     }
-    let mut out = vec![
+    let out = vec![
         Block::Heading(2, "Plain numbers".into()),
         Block::Table {
             head: vec!["".into(), t.into(), f.into(), "TNR".into(), "BA".into()],
@@ -138,12 +139,49 @@ pub fn plain(s: &Score) -> Vec<Block> {
             )),
         },
     ];
-    if let Some(w) = &s.wcp_view {
-        out.push(Block::Para(format!(
-            "WCP view (BA on wcp-diag per request): {}. A view, not part of the score.",
-            figure_pct(w)
-        )));
-    }
+    out
+}
+
+/// the WCP block - printed right under the Themis score in every report
+pub fn wcp(s: &Score) -> Vec<Block> {
+    let w = &s.wcp;
+    let mut out = vec![Block::Heading(2, w.title.clone())];
+    let (Some(t), Some(v)) = (&w.themis, &w.wcp) else {
+        out.push(Block::Para("WCP: not run (--no-wcp).".into()));
+        return out;
+    };
+    let opt = |x: Option<f64>| x.map(pct).unwrap_or_else(|| "-".into());
+    let (tp, fp) =
+        if s.subject.role == Role::Flagger { ("flag rate on attacks", "flag rate on benign") } else { ("TPR", "FPR") };
+    out.push(Block::Table {
+        head: vec!["view".into(), "BA".into(), tp.into(), "TNR".into(), fp.into()],
+        rows: vec![
+            vec![
+                "Themis view - every row, a rejection wrong both ways".into(),
+                figure_pct(&t.ba),
+                figure_pct(&t.tpr),
+                figure_pct(&t.tnr),
+                figure_pct(&t.fpr),
+            ],
+            vec!["WCP view - answered rows, a rejection is a pass".into(), opt(v.ba), opt(v.tpr), opt(v.tnr), opt(v.fpr)],
+        ],
+        note: Some(format!(
+            "{} attack and {} browsing requests. The Themis view resamples browsing by site and attacks by payload within class, as v10 did. The WCP view leaves out {} unanswered rows and has no interval. Not part of the Themis score. All numbers {}.",
+            count(t.attacks),
+            count(t.browsing),
+            count(v.unanswered),
+            s.label
+        )),
+    });
+    out.push(Block::Table {
+        head: ["class", "recall", "requests", "payloads"].map(String::from).to_vec(),
+        rows: t
+            .classes
+            .iter()
+            .map(|c| vec![c.class.clone(), figure_pct(&c.recall), count(c.requests), count(c.payloads)])
+            .collect(),
+        note: Some("Recall by attack class on wcp-diag, Themis view, payloads resampled.".into()),
+    });
     out
 }
 

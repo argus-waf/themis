@@ -299,6 +299,59 @@ pub struct BudgetedAggregates {
     pub joint: Option<Joint>,
 }
 
+pub const WCP_TITLE: &str = "WCP, diagnosis half (541,434 requests)";
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct WcpClassRecall {
+    pub class: String,
+    pub requests: u64,
+    pub payloads: u64,
+    pub recall: Figure,
+}
+
+/// wcp-diag under Themis's rules - every row counted, a rejection wrong both ways - with browsing resampled by site
+/// and attacks by payload within class, as v10's metrics.compute did
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct WcpThemisView {
+    pub ba: Figure,
+    pub tpr: Figure,
+    pub tnr: Figure,
+    pub fpr: Figure,
+    pub attacks: u64,
+    pub browsing: u64,
+    pub classes: Vec<WcpClassRecall>,
+}
+
+/// wcp-diag under the WCP's own rule - answered rows only, and anything but a block is a pass
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct WcpView {
+    pub answered: u64,
+    pub unanswered: u64,
+    pub attacks: u64,
+    pub attacks_blocked: u64,
+    pub browsing: u64,
+    pub browsing_blocked: u64,
+    pub tpr: Option<f64>,
+    pub tnr: Option<f64>,
+    pub fpr: Option<f64>,
+    pub ba: Option<f64>,
+}
+
+/// the block every score carries under the Themis score - `run` false when the run left wcp-diag out
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct WcpBlock {
+    pub title: String,
+    pub run: bool,
+    pub themis: Option<WcpThemisView>,
+    pub wcp: Option<WcpView>,
+}
+
+impl Default for WcpBlock {
+    fn default() -> Self {
+        WcpBlock { title: WCP_TITLE.into(), run: false, themis: None, wcp: None }
+    }
+}
+
 /// score.json - everything a report shows, from one run's decisions
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Score {
@@ -320,6 +373,8 @@ pub struct Score {
     pub overall: Option<Overall>,
     /// BA on wcp-diag per request, the reading closest to the WCP's own
     pub wcp_view: Option<Figure>,
+    #[serde(default)]
+    pub wcp: WcpBlock,
     pub sets: Vec<SetScore>,
     pub flagger: Option<FlaggerCard>,
     pub pipeline: Option<PipelineNumbers>,

@@ -226,6 +226,7 @@ fn run_section(run: &RunSummary) -> String {
         s.push_str(r#"<p class="internal">Internal - not for publication</p>"#);
     }
     s.push_str(&hero(run));
+    s.push_str(&render(&doc::wcp(&run.score)));
     s.push_str(&charts(run));
     s.push_str(&render(&doc::detail_body(run)));
     s
