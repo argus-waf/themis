@@ -17,6 +17,9 @@ themis-metrics = { path = "crates/themis-metrics" }
 themis-replay = { path = "crates/themis-replay" }
 themis-subjects = { path = "crates/themis-subjects" }
 themis-results = { path = "crates/themis-results" }
+themis-score = { path = "crates/themis-score" }
+themis-report = { path = "crates/themis-report" }
+themis-speed = { path = "crates/themis-speed" }
 
 anyhow = "1.0.105"
 thiserror = "2.0.21"

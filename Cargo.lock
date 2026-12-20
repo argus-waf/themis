@@ -1023,6 +1023,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "themis-report"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "serde",
+ "serde_json",
+ "themis-core",
+ "themis-score",
+]
+
+[[package]]
 name = "themis-results"
 version = "0.1.0"
 dependencies = [
@@ -1035,6 +1047,39 @@ dependencies = [
  "themis-core",
  "themis-decisions",
  "toml",
+]
+
+[[package]]
+name = "themis-score"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "hex",
+ "rayon",
+ "serde",
+ "serde_json",
+ "sha2",
+ "themis-core",
+ "themis-data",
+ "themis-decisions",
+ "themis-metrics",
+ "thiserror",
+]
+
+[[package]]
+name = "themis-speed"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "hex",
+ "libc",
+ "serde",
+ "serde_json",
+ "sha2",
+ "themis-core",
+ "themis-replay",
+ "thiserror",
 ]
 
 [[package]]
