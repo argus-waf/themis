@@ -181,15 +181,17 @@ async fn pooled_stage_connections_survive_an_idle_close() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn an_or_ensemble_asks_the_decider_what_the_flagger_passed() {
     let (f, d) = (FaultServer::flagger().await.unwrap(), FaultServer::decider().await.unwrap());
-    let requests: Arc<Requests> = Arc::new(["/a", "/flag", "/block"].iter().map(|p| Request::new("GET", *p)).collect());
+    let paths = ["/a", "/flag", "/block", "/f-reject/block"];
+    let requests: Arc<Requests> = Arc::new(paths.iter().map(|p| Request::new("GET", *p)).collect());
     let f_client = Client::new(f.endpoint(), cfg(), None).unwrap();
     let d_client = Client::new(d.endpoint(), cfg(), None).unwrap();
-    let p = pipeline(&f_client, &d_client, requests, vec![0, 1, 2], Combine::Or, RunOptions::default()).await;
-    let got: Vec<_> = p.rows.iter().map(|r| r.outcome.verdict).collect();
-    assert_eq!(got, vec![Verdict::Allowed, Verdict::Blocked, Verdict::Blocked]);
+    let p = pipeline(&f_client, &d_client, requests, vec![0, 1, 2, 3], Combine::Or, RunOptions::default()).await;
+    let got: Vec<_> = p.rows.iter().map(|r| (r.outcome.verdict, r.outcome.status)).collect();
+    use Verdict::*;
+    assert_eq!(got, vec![(Allowed, Some(200)), (Blocked, Some(403)), (Blocked, Some(403)), (Blocked, Some(403))]);
     let mut asked: Vec<_> = d.seen().iter().map(|s| s.path()).collect();
     asked.sort();
-    assert_eq!(asked, vec!["/a", "/block"]);
+    assert_eq!(asked, vec!["/a", "/block", "/f-reject/block"]);
 }
 
 #[test]

@@ -25,7 +25,8 @@ pub enum Combine {
     /// a block needs both - the flagger's pass is final and only what it flags reaches the decider
     #[default]
     And,
-    /// either one blocks - for ensembles - the flagger's block is final and the decider sees what it allows
+    /// either one blocks - for ensembles. the decider sees every row the flagger does not block, and a block from
+    /// either side wins - then a rejection from either - then a row either left unanswered (the flagger's kind first)
     Or,
 }
 
@@ -33,26 +34,38 @@ pub enum Combine {
 pub fn forwards(flagger: &Outcome, combine: Combine) -> bool {
     match combine {
         Combine::And => flagger.verdict == Verdict::Blocked,
-        Combine::Or => flagger.verdict == Verdict::Allowed,
+        Combine::Or => flagger.verdict != Verdict::Blocked,
     }
 }
 
-/// a row's outcome through both stages. an unanswered flagger leaves the row unanswered (upstream) and a flagger's
-/// rejection stands - neither ever becomes a pass. a forwarded row takes the decider's outcome with both stages'
-/// attempts and latencies added up - a forwarded row with no decider outcome has no decision
+/// a row's outcome through both stages - the same rule themis-decisions composes decision files with. under And an
+/// unanswered flagger leaves the row unanswered (upstream) and a flagger's rejection stands - neither ever becomes a
+/// pass - and a flagged row takes the decider's outcome. the outcome carries both stages' attempts and latencies added
+/// up - a forwarded row with no decider outcome has no decision
 pub fn compose(flagger: &Outcome, decider: Option<&Outcome>, combine: Combine) -> Outcome {
-    match flagger.verdict {
-        Verdict::Unanswered => Outcome::unanswered(Unanswered::Upstream).with_attempts(flagger.attempts),
-        Verdict::Rejected => *flagger,
-        _ if !forwards(flagger, combine) => *flagger,
-        _ => match decider {
-            Some(d) => Outcome {
-                attempts: flagger.attempts.saturating_add(d.attempts),
-                latency_ns: flagger.latency_ns.zip(d.latency_ns).map(|(f, d)| f + d),
-                ..*d
-            },
-            None => Outcome::unanswered(Unanswered::NoDecision).with_attempts(flagger.attempts),
-        },
+    let f = flagger;
+    match (combine, f.verdict) {
+        (Combine::And, Verdict::Unanswered) => {
+            return Outcome::unanswered(Unanswered::Upstream).with_attempts(f.attempts);
+        }
+        (Combine::And, Verdict::Allowed | Verdict::Rejected) | (Combine::Or, Verdict::Blocked) => return *f,
+        _ => {}
+    }
+    let Some(d) = decider else {
+        return Outcome::unanswered(Unanswered::NoDecision).with_attempts(f.attempts);
+    };
+    let pick = match combine {
+        Combine::And => d,
+        Combine::Or => [d, f, d, f, d]
+            .into_iter()
+            .zip([Verdict::Blocked, Verdict::Rejected, Verdict::Rejected, Verdict::Unanswered, Verdict::Unanswered])
+            .find(|(o, v)| o.verdict == *v)
+            .map_or(d, |(o, _)| o),
+    };
+    Outcome {
+        attempts: f.attempts.saturating_add(d.attempts),
+        latency_ns: f.latency_ns.zip(d.latency_ns).map(|(f, d)| f + d),
+        ..*pick
     }
 }
 
@@ -290,19 +303,28 @@ mod tests {
     fn a_flagger_failure_or_rejection_never_passes() {
         let fu = Outcome::unanswered(Unanswered::Reset).with_attempts(1);
         assert_eq!(compose(&fu, None, Combine::And).reason, Some(Unanswered::Upstream));
-        assert_eq!(compose(&fu, None, Combine::Or).reason, Some(Unanswered::Upstream));
         let fr = Outcome::rejected(400);
         assert_eq!(compose(&fr, None, Combine::And), fr);
-        assert_eq!(compose(&fr, None, Combine::Or), fr);
+        assert_eq!(compose(&fu, None, Combine::Or).reason, Some(Unanswered::NoDecision));
     }
 
     #[test]
     fn or_blocks_when_either_blocks() {
-        let fb = Outcome::blocked();
-        let fa = Outcome::allowed();
-        assert!(!forwards(&fb, Combine::Or) && forwards(&fa, Combine::Or));
+        let (fb, fa, fr) = (Outcome::blocked(), Outcome::allowed(), Outcome::rejected(400));
+        let fu = Outcome::unanswered(Unanswered::Reset);
+        assert!(!forwards(&fb, Combine::Or) && forwards(&fa, Combine::Or) && forwards(&fr, Combine::Or));
+        let or = |f: &Outcome, d: &Outcome| {
+            let o = compose(f, Some(d), Combine::Or);
+            (o.verdict, o.reason, o.status)
+        };
         assert_eq!(compose(&fb, None, Combine::Or).verdict, Verdict::Blocked);
-        assert_eq!(compose(&fa, Some(&Outcome::blocked()), Combine::Or).verdict, Verdict::Blocked);
-        assert_eq!(compose(&fa, Some(&Outcome::allowed()), Combine::Or).verdict, Verdict::Allowed);
+        assert_eq!(or(&fa, &Outcome::blocked()).0, Verdict::Blocked);
+        assert_eq!(or(&fa, &Outcome::allowed()).0, Verdict::Allowed);
+        assert_eq!(or(&fr, &Outcome::blocked()).0, Verdict::Blocked);
+        assert_eq!(or(&fu, &Outcome::blocked()).0, Verdict::Blocked);
+        assert_eq!(or(&fu, &Outcome::rejected(413)), (Verdict::Rejected, None, Some(413)));
+        assert_eq!(or(&fr, &Outcome::rejected(413)), (Verdict::Rejected, None, Some(400)));
+        assert_eq!(or(&fu, &Outcome::unanswered(Unanswered::Timeout)).1, Some(Unanswered::Reset));
+        assert_eq!(or(&fa, &Outcome::unanswered(Unanswered::Timeout)).1, Some(Unanswered::Timeout));
     }
 }
