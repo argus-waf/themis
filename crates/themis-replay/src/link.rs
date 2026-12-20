@@ -1,0 +1,154 @@
+use std::net::SocketAddr;
+use std::time::{Duration, Instant};
+
+use themis_core::{Outcome, Unanswered};
+use tokio::io::AsyncWriteExt;
+use tokio::net::TcpStream;
+
+use crate::answer::{Answer, AnswerReader, ReadError};
+use crate::classify::Classifier;
+use crate::net;
+use crate::wire::Framing;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Counters {
+    pub connections: usize,
+    pub idle_closed: usize,
+    pub resends: usize,
+    pub bytes_sent: u64,
+    pub bytes_received: u64,
+}
+
+pub(crate) enum Try {
+    Answered { ns: u64 },
+    Failed { kind: Unanswered, wrote: bool },
+}
+
+/// how one write-then-read ended before the answer's verdict is known
+pub(crate) fn failure(read: ReadError, fresh: bool) -> Unanswered {
+    match read {
+        ReadError::TimedOut => Unanswered::Timeout,
+        ReadError::Malformed(_) => Unanswered::BadAnswer,
+        ReadError::Cut => Unanswered::Reset,
+        ReadError::Closed if fresh => Unanswered::Reset,
+        ReadError::Closed => Unanswered::Stale,
+    }
+}
+
+/// one keep-alive connection to one server - dialed when needed and dropped after any error, a close or bytes out
+/// of step
+pub(crate) struct Link {
+    addr: SocketAddr,
+    timeout: Duration,
+    connect_timeout: Duration,
+    conn: Option<TcpStream>,
+    served: u32,
+    reader: AnswerReader,
+    pub answer: Answer,
+    pub counters: Counters,
+}
+
+impl Link {
+    pub(crate) fn new(addr: SocketAddr, timeout: Duration, connect_timeout: Duration) -> Link {
+        Link {
+            addr,
+            timeout,
+            connect_timeout,
+            conn: None,
+            served: 0,
+            reader: AnswerReader::new(),
+            answer: Answer::default(),
+            counters: Counters::default(),
+        }
+    }
+
+    pub(crate) fn close(&mut self) {
+        self.conn = None;
+        self.served = 0;
+        self.reader.clear();
+    }
+
+    /// one write and one read - the connection is dialed before the clock starts
+    pub(crate) async fn try_once(&mut self, bytes: &[u8], framing: Framing, classifier: &Classifier) -> Try {
+        if let Some(conn) = &self.conn
+            && self.served > 0
+            && net::closed_while_idle(conn)
+        {
+            self.counters.idle_closed += 1;
+            self.close();
+        }
+        if self.conn.is_none() {
+            match net::dial(self.addr, self.connect_timeout).await {
+                Ok(s) => {
+                    self.conn = Some(s);
+                    self.counters.connections += 1;
+                }
+                Err(_) => return Try::Failed { kind: Unanswered::Connect, wrote: false },
+            }
+        }
+        let fresh = self.served == 0;
+        let stream = self.conn.as_mut().expect("dialed above");
+        let reader = &mut self.reader;
+        let answer = &mut self.answer;
+        let opts = classifier.read_options(framing);
+        let start = Instant::now();
+        let exchange = async {
+            // a server may answer and hang up before it reads the whole request - its answer still counts
+            let wrote = stream.write_all(bytes).await.is_ok();
+            (wrote, reader.read_async(stream, opts, answer).await)
+        };
+        let result = tokio::time::timeout_at((start + self.timeout).into(), exchange).await;
+        self.counters.bytes_sent += bytes.len() as u64;
+        self.counters.bytes_received += self.answer.wire_len;
+        match result {
+            Ok((wrote, Ok(()))) => {
+                let ns = start.elapsed().as_nanos() as u64;
+                self.served += 1;
+                if self.answer.close || framing.close || !wrote {
+                    self.close();
+                }
+                Try::Answered { ns }
+            }
+            Ok((_, Err(e))) => {
+                self.close();
+                Try::Failed { kind: failure(e, fresh), wrote: true }
+            }
+            Err(_) => {
+                self.close();
+                Try::Failed { kind: Unanswered::Timeout, wrote: true }
+            }
+        }
+    }
+
+    /// sends until an answer - re-sending once in the pass when the subject provably never saw the request
+    pub(crate) async fn send(&mut self, bytes: &[u8], framing: Framing, classifier: &Classifier) -> Outcome {
+        let mut attempts = 0u8;
+        let mut resent = false;
+        loop {
+            match self.try_once(bytes, framing, classifier).await {
+                Try::Answered { ns } => {
+                    attempts += 1;
+                    return classifier.classify(&self.answer).with_attempts(attempts).with_latency_ns(ns);
+                }
+                Try::Failed { kind, wrote } => {
+                    attempts += wrote as u8;
+                    if kind.resendable() && !resent {
+                        resent = true;
+                        self.counters.resends += 1;
+                        continue;
+                    }
+                    return Outcome::unanswered(kind).with_attempts(attempts);
+                }
+            }
+        }
+    }
+
+    /// one try on a fresh connection with no re-send - the repair pass
+    pub(crate) async fn send_fresh_once(&mut self, bytes: &[u8], framing: Framing, classifier: &Classifier) -> Outcome {
+        self.close();
+        match self.try_once(bytes, framing, classifier).await {
+            Try::Answered { ns } => classifier.classify(&self.answer).with_attempts(1).with_latency_ns(ns),
+            Try::Failed { kind, wrote } => Outcome::unanswered(kind).with_attempts(wrote as u8),
+        }
+    }
+}
