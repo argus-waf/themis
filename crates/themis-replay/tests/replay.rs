@@ -316,6 +316,25 @@ async fn proxy_mode_allows_only_what_reached_the_origin() {
     let r = client.replay(gets(&["/anything", "/block"]), vec![0, 1], RunOptions::default()).await;
     assert!(r.outcomes.iter().all(|o| o.verdict == Verdict::Allowed));
 
+    let checked = ReplayConfig { check_origin_digest: true, ..cfg.clone() };
+    let r = Client::new(origin_ep.clone(), checked, Some(&nonce))
+        .unwrap()
+        .replay(gets(&["/a", "/b"]), vec![0, 1], RunOptions::default())
+        .await;
+    assert_eq!((r.stats.allowed, r.stats.origin_changed), (2, 0), "straight to the origin nothing changes");
+    let stamp = nonce.clone();
+    let rewriting = FaultServer::start(move |_: &Seen| {
+        Action::Reply(themis_replay::fault::Reply::new(200).header("X-Themis-Origin", &stamp).body("0".repeat(64)))
+    })
+    .await
+    .unwrap();
+    let checked = ReplayConfig { check_origin_digest: true, ..cfg.clone() };
+    let r = Client::new(rewriting.endpoint(), checked, Some(&nonce))
+        .unwrap()
+        .replay(gets(&["/a"]), vec![0], RunOptions::default())
+        .await;
+    assert_eq!((r.stats.allowed, r.stats.origin_changed), (1, 1));
+
     let other = Client::new(origin_ep, cfg.clone(), Some("another-run")).unwrap();
     let r = other.replay(gets(&["/anything"]), vec![0], RunOptions::default()).await;
     assert_eq!((r.outcomes[0].verdict, r.outcomes[0].status), (Verdict::Rejected, Some(200)));

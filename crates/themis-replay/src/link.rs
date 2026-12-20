@@ -17,6 +17,7 @@ pub(crate) struct Counters {
     pub resends: usize,
     pub bytes_sent: u64,
     pub bytes_received: u64,
+    pub origin_changed: usize,
 }
 
 pub(crate) enum Try {
@@ -46,6 +47,7 @@ pub(crate) struct Link {
     reader: AnswerReader,
     pub answer: Answer,
     pub counters: Counters,
+    check_digest: bool,
 }
 
 impl Link {
@@ -59,6 +61,22 @@ impl Link {
             reader: AnswerReader::new(),
             answer: Answer::default(),
             counters: Counters::default(),
+            check_digest: false,
+        }
+    }
+
+    pub(crate) fn checking_origin_digest(mut self, on: bool) -> Link {
+        self.check_digest = on;
+        self
+    }
+
+    fn note_origin(&mut self, bytes: &[u8], outcome: &Outcome) {
+        if self.check_digest
+            && outcome.verdict == themis_core::Verdict::Allowed
+            && self.answer.origin().is_some()
+            && self.answer.body_prefix() != crate::origin::digest_hex(bytes).as_bytes()
+        {
+            self.counters.origin_changed += 1;
         }
     }
 
@@ -128,7 +146,9 @@ impl Link {
             match self.try_once(bytes, framing, classifier).await {
                 Try::Answered { ns } => {
                     attempts += 1;
-                    return classifier.classify(&self.answer).with_attempts(attempts).with_latency_ns(ns);
+                    let outcome = classifier.classify(&self.answer).with_attempts(attempts).with_latency_ns(ns);
+                    self.note_origin(bytes, &outcome);
+                    return outcome;
                 }
                 Try::Failed { kind, wrote } => {
                     attempts += wrote as u8;
@@ -147,7 +167,11 @@ impl Link {
     pub(crate) async fn send_fresh_once(&mut self, bytes: &[u8], framing: Framing, classifier: &Classifier) -> Outcome {
         self.close();
         match self.try_once(bytes, framing, classifier).await {
-            Try::Answered { ns } => classifier.classify(&self.answer).with_attempts(1).with_latency_ns(ns),
+            Try::Answered { ns } => {
+                let outcome = classifier.classify(&self.answer).with_attempts(1).with_latency_ns(ns);
+                self.note_origin(bytes, &outcome);
+                outcome
+            }
             Try::Failed { kind, wrote } => Outcome::unanswered(kind).with_attempts(wrote as u8),
         }
     }

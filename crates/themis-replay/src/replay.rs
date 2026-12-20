@@ -45,6 +45,8 @@ pub struct ReplayStats {
     pub repair_sent: usize,
     pub repair_recovered: usize,
     pub breaker_trips: usize,
+    /// allowed rows whose bytes reached themis-origin changed - counted only when `check_origin_digest` is on
+    pub origin_changed: usize,
     pub bytes_sent: u64,
     pub bytes_received: u64,
     pub wall_ns: u64,
@@ -93,6 +95,7 @@ impl ReplayStats {
         self.resends += c.resends;
         self.bytes_sent += c.bytes_sent;
         self.bytes_received += c.bytes_received;
+        self.origin_changed += c.origin_changed;
     }
 }
 
@@ -188,6 +191,7 @@ impl Client {
             Duration::from_millis(self.config.timeout_ms),
             Duration::from_millis(self.config.connect_timeout_ms),
         )
+        .checking_origin_digest(self.config.mode == crate::config::Mode::Proxy && self.config.check_origin_digest)
     }
 
     /// one request on its own connection with the in-pass re-send rule

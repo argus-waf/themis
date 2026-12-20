@@ -72,6 +72,9 @@ pub struct ReplayConfig {
     pub breaker_share: f64,
     pub breaker_window: usize,
     pub breaker_pause_ms: u64,
+    /// in proxy mode - compare the digest themis-origin answers with against the bytes sent, to count the requests
+    /// the WAF changed on the way through
+    pub check_origin_digest: bool,
 }
 
 impl Default for ReplayConfig {
@@ -90,6 +93,7 @@ impl Default for ReplayConfig {
             breaker_share: 0.05,
             breaker_window: 1_000,
             breaker_pause_ms: 2_000,
+            check_origin_digest: false,
         }
     }
 }
