@@ -1,0 +1,55 @@
+name: verify
+
+on:
+  pull_request:
+    paths:
+      - "results/**"
+      - "subjects/**"
+      - "sets/**"
+      - "crates/**"
+      - "Cargo.lock"
+      - "rust-toolchain.toml"
+      - ".github/workflows/verify.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install the pinned Rust
+        run: rustup toolchain install "$(sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)" --profile minimal
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build themis
+        run: cargo build --release --locked -p themis
+
+      - name: Fetch data-1
+        run: ./target/release/themis fetch
+
+      # wcp-diag is built on each machine from the WCP tables, so the runner has it only when the release carries it
+      - name: Fetch wcp-diag when the release carries it
+        run: |
+          if gh release view data-1 --json assets --jq '.assets[].name' | grep -qx wcp-diag.parquet; then
+            gh release download data-1 -p wcp-diag.parquet -D data/wcp --clobber
+          else
+            echo "::warning::data-1 carries no wcp-diag.parquet - a run that read wcp-diag cannot be re-scored here"
+          fi
+
+      - name: Check the run folders and the ledger
+        run: ./target/release/themis check
+
+      - name: Re-score every run from its stored decisions
+        run: ./target/release/themis verify
