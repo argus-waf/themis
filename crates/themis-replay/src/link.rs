@@ -152,3 +152,30 @@ impl Link {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use themis_core::Verdict;
+
+    use super::*;
+    use crate::config::ReplayConfig;
+    use crate::fault::{FaultOptions, FaultServer, standard};
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn an_idle_close_is_seen_before_the_next_write() {
+        let options = FaultOptions { idle_close: Some(Duration::from_millis(20)) };
+        let server = FaultServer::start_with(standard, options).await.unwrap();
+        let classifier = Classifier::new(&ReplayConfig::default(), None).unwrap();
+        let mut link = Link::new(server.addr(), Duration::from_secs(2), Duration::from_secs(2));
+        let bytes = b"GET /allow HTTP/1.1\r\nHost: h\r\n\r\n";
+        for _ in 0..3 {
+            let o = link.send(bytes, Framing::default(), &classifier).await;
+            assert_eq!((o.verdict, o.attempts), (Verdict::Allowed, 1));
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+        assert_eq!((link.counters.connections, link.counters.idle_closed, link.counters.resends), (3, 2, 0));
+        assert_eq!(server.seen().len(), 3);
+    }
+}
