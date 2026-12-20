@@ -60,6 +60,10 @@ impl Classifier {
         if answer.stage_error().is_some() {
             return Outcome::unanswered(Unanswered::Stage).with_status(status);
         }
+        // a cascade front passing a stage's odd answer back says so - it must not read as that stage's block or pass
+        if answer.rejected_by().is_some() {
+            return Outcome::rejected(status);
+        }
         let blocks = self.block.contains(&status) && (self.marker.is_none() || answer.marker);
         let reached_origin = || matches!((&self.nonce, answer.origin()), (Some(n), Some(o)) if n.as_slice() == o);
         let outcome = match self.mode {

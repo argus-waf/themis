@@ -4,6 +4,7 @@
 //! cascade front and the fault server tests drive). the contract is docs/study/review-replay-speed.md sections 2 to 8
 
 pub mod answer;
+pub mod cascade;
 pub mod classify;
 pub mod config;
 pub mod fault;
@@ -17,6 +18,7 @@ mod net;
 mod server;
 
 pub use answer::{Answer, AnswerReader, ReadError, ReadOptions};
+pub use cascade::{Combine, Pipeline, PipelineRow, Stage, compose, pipeline};
 pub use classify::Classifier;
 pub use config::{AllowProfile, BlockProfile, ConfigError, Mode, Order, ReplayConfig};
 pub use replay::{Client, ProbeError, ProbeReport, Probes, Replay, ReplayStats, RunOptions, StopReason};
