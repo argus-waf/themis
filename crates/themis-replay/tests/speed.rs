@@ -91,11 +91,32 @@ async fn a_memoizing_server_trips_the_cache_probe() {
     let ratio = |s: &themis_replay::SideReading| s.cache_ratio.iter().map(|x| x.unwrap()).collect::<Vec<_>>();
     assert!(ratio(m).iter().all(|&x| x < 0.6), "memo drops after its warm-up: {:?}", ratio(m));
     assert!(ratio(r).iter().all(|&x| x > 0.7), "the reference does not: {:?}", ratio(r));
+    // a memo the warm-up fills looks like a start-up cost from here - the manifest's memo switch rules it out
+    assert!(m.cache_ratio_first.iter().all(|x| x.unwrap() > 0.5), "{:?}", m.cache_ratio_first);
+
+    let late = FaultServer::memo_after(Duration::from_micros(400), 2).await.unwrap();
+    let sides = [side("reference", &reference), side("late memo", &late)];
+    let reading = tokio::task::block_in_place(|| session(&requests, &rows, &sides, &quick(), |_| Ok(()))).unwrap();
+    let (r, m) = (&reading.sides[0], &reading.sides[1]);
+    assert!(m.cache_ratio_first.iter().all(|x| x.unwrap() < 0.6), "{:?}", m.cache_ratio_first);
     assert!(cache_suspected(m, r));
     assert!(!cache_suspected(r, m));
     assert!(!cache_suspected(r, r));
-    // over the first timed pass a memo filled by the warm-up shows nothing - why the warm-up is the base
-    assert!(m.cache_ratio_first.iter().all(|x| x.unwrap() > 0.5), "{:?}", m.cache_ratio_first);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_trickling_answer_times_out_as_a_whole() {
+    let answer = b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n".to_vec();
+    let trickle =
+        FaultServer::start(move |_s: &Seen| Action::Trickle(answer.clone(), Duration::from_millis(40))).await.unwrap();
+    let sides = [side("trickle", &trickle)];
+    let requests = suite(1);
+    let config = SpeedConfig { timeout_ms: 300, passes: 1, ..quick() };
+    let t0 = std::time::Instant::now();
+    let reading = tokio::task::block_in_place(|| session(&requests, &[0], &sides, &config, |_| Ok(()))).unwrap();
+    let o = &reading.sides[0].warmup.outcomes[0];
+    assert_eq!((o.verdict, o.reason), (Verdict::Unanswered, Some(Unanswered::Timeout)));
+    assert!(t0.elapsed() < Duration::from_secs(2), "{:?}", t0.elapsed());
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

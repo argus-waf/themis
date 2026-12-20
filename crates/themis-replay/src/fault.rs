@@ -2,7 +2,7 @@
 //! request's bytes exactly as they arrived - counts connections - and answers by a handler ([`standard`] answers by
 //! path)
 
-use std::collections::HashSet;
+use std::collections::HashMap;
 use std::io;
 use std::net::SocketAddr;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -213,6 +213,9 @@ pub enum Action {
     Delay(Duration, Box<Action>),
     /// blocks the server's thread and then does the rest - sub-millisecond work a timer cannot time
     Busy(Duration, Box<Action>),
+    /// writes these bytes one at a time with a pause before each - every read gets something, the answer never ends
+    /// in time
+    Trickle(Vec<u8>, Duration),
     /// hangs up without an answer
     Close,
     /// hangs up with a reset
@@ -364,17 +367,22 @@ impl FaultServer {
         Self::start(move |s| Action::Busy(cost, Box::new(standard(s)))).await
     }
 
-    /// the path table behind `cost` of work paid only the first time a request's exact bytes arrive - the cache a
-    /// speed reading must catch
+    /// the path table behind `cost` of work paid only the first time a request's exact bytes arrive - a memo the
+    /// warm-up fills
     pub async fn memo(cost: Duration) -> io::Result<FaultServer> {
-        let known: Mutex<HashSet<[u8; 32]>> = Mutex::new(HashSet::new());
+        Self::memo_after(cost, 1).await
+    }
+
+    /// the path table behind `cost` of work paid until a request's exact bytes have arrived `sightings` times - the
+    /// cache a speed reading must catch across its timed passes
+    pub async fn memo_after(cost: Duration, sightings: usize) -> io::Result<FaultServer> {
+        let known: Mutex<HashMap<[u8; 32], usize>> = Mutex::new(HashMap::new());
         Self::start(move |s| {
             let key: [u8; 32] = Sha256::digest(&s.raw).into();
-            if known.lock().expect("memo poisoned").insert(key) {
-                Action::Busy(cost, Box::new(standard(s)))
-            } else {
-                standard(s)
-            }
+            let mut known = known.lock().expect("memo poisoned");
+            let seen = known.entry(key).or_insert(0);
+            *seen += 1;
+            if *seen <= sightings { Action::Busy(cost, Box::new(standard(s))) } else { standard(s) }
         })
         .await
     }
@@ -455,6 +463,15 @@ async fn serve_conn(
                         return;
                     }
                     break !close;
+                }
+                Action::Trickle(bytes, pause) => {
+                    for b in bytes {
+                        tokio::time::sleep(pause).await;
+                        if stream.write_all(&[b]).await.is_err() {
+                            return;
+                        }
+                    }
+                    break true;
                 }
                 Action::Close => {
                     let _ = stream.shutdown().await;

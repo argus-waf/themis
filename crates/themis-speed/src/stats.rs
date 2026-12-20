@@ -279,7 +279,7 @@ pub fn summarize(
     let mut notes = Vec::new();
     if cache {
         notes.push(
-            "the subject's timed passes drop against its warm-up further than the reference's - a cache is suspected"
+            "the subject's later timed passes drop against its first further than the reference's - a cache is suspected"
                 .into(),
         );
     }

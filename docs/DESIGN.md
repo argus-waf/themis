@@ -85,11 +85,12 @@ fixtures. Seeds include the formula's id and version, so a new formula draws new
 
 ## Speed
 
-Speed is measured, never folded into the score. One blocking connection with one request in flight times the subject
-and a reference (CRS PL1 by default) on the same requests: an untimed warm-up each, then timed passes interleaved
-forward and backward so drift cancels. The quiet gate reads the machine before every pass. A reading is flagged busy,
-as served (not held to one core), translated, or cache-suspected (when the subject speeds up after its warm-up more than
-the reference does), and a flagged reading can never be a headline.
+Speed is measured, never folded into the score. One blocking connection with one request in flight times the subject and
+a reference (CRS PL1 by default) on the same requests: an untimed warm-up each, then timed passes interleaved forward
+and backward so drift cancels. The quiet gate reads the machine before every pass. A reading is flagged busy, as served
+(not held to one core), translated, or cache-suspected (when the subject's later timed passes speed up against its first
+more than the reference's do - the first timed pass is the base so a one-off start-up cost, a GPU capturing graphs on
+first sight of a shape, is never read as a cache), and a flagged reading can never be a headline.
 
 ## The environment
 

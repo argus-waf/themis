@@ -188,10 +188,17 @@ fn what_keeps_a_reading_from_a_headline() {
 }
 
 #[test]
-fn a_warmup_memo_marks_the_cache_and_a_missing_kind_has_no_summary() {
+fn a_memo_across_passes_marks_the_cache_and_a_missing_kind_has_no_summary() {
     let rows: Vec<Option<u64>> = (1..=50).map(ms).collect();
-    let r = reading(vec![side("ref", &rows, 1.05), side("memo", &rows, 4.0)]);
     let labels = vec![BENIGN; 50];
+    // a slow warm-up alone is a start-up cost - a gpu capturing graphs - and never a cache
+    let r = reading(vec![side("ref", &rows, 1.05), side("gpu", &rows, 4.0)]);
+    let report = summarize(&r, Roles::default(), &labels, &info(), &StatsOptions::default()).unwrap();
+    assert!(!report.cache_suspected);
+
+    let mut memo = side("memo", &rows, 1.05);
+    memo.cache_ratio_first = vec![Some(0.25), Some(0.25)];
+    let r = reading(vec![side("ref", &rows, 1.05), memo]);
     let report = summarize(&r, Roles::default(), &labels, &info(), &StatsOptions::default()).unwrap();
     assert!(report.cache_suspected);
     let browsing = report.summary(Kind::Browsing).unwrap();
@@ -268,7 +275,7 @@ fn quick() -> SpeedConfig {
 async fn a_memoizing_server_is_caught_and_a_plain_one_is_not() {
     let reference = FaultServer::costly(Duration::from_micros(400)).await.unwrap();
     let plain = FaultServer::costly(Duration::from_micros(400)).await.unwrap();
-    let memo = FaultServer::memo(Duration::from_micros(400)).await.unwrap();
+    let memo = FaultServer::memo_after(Duration::from_micros(400), 2).await.unwrap();
     let requests = suite(150);
     let rows: Vec<u32> = (0..150).collect();
     let labels: Vec<Label> = (0..150).map(|i| if i % 4 == 0 { ATTACK } else { BENIGN }).collect();

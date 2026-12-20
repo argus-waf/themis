@@ -2,7 +2,7 @@
 //! sockets. a session times a reference and a subject (and the origin floor when asked) on the same rows - one untimed
 //! warm-up pass each - then R timed passes each interleaved ABBA so drift cancels. statistics are the caller's
 
-use std::io::Write;
+use std::io::{self, Read, Write};
 use std::net::{SocketAddr, TcpStream};
 use std::time::{Duration, Instant};
 
@@ -140,14 +140,16 @@ pub fn decisions_digest(outcomes: &[Outcome]) -> String {
     hex::encode(h.finalize())
 }
 
-/// whether the subject's timed passes drop against their warm-up more than 10% further than the reference's do - a
-/// reading flagged so can never be a headline
+/// whether the subject's later timed passes drop against its first more than 10% further than the reference's do - a
+/// reading flagged so can never be a headline. the first timed pass is the base, not the warm-up, so a subject's one-off
+/// start-up cost (a gpu capturing graphs on first sight of a shape) is never read as a cache - a memo the warm-up fills
+/// is the manifest's to rule out, with its memo switch and the /info record
 pub fn cache_suspected(subject: &SideReading, reference: &SideReading) -> bool {
     let mean = |r: &[Option<f64>]| {
         let v: Vec<f64> = r.iter().flatten().copied().collect();
         (!v.is_empty()).then(|| v.iter().sum::<f64>() / v.len() as f64)
     };
-    match (mean(&subject.cache_ratio), mean(&reference.cache_ratio)) {
+    match (mean(&subject.cache_ratio_first), mean(&reference.cache_ratio_first)) {
         (Some(s), Some(r)) => s < 0.9 * r,
         _ => false,
     }
@@ -320,6 +322,28 @@ fn place_thread(_pin: Option<usize>) -> String {
     "default".into()
 }
 
+/// holds a whole answer to one deadline - the socket's own timeout covers one read at a time, so a subject that
+/// trickles bytes would never time out. the first read keeps the timeout set at dial to spare a syscall per request
+struct Deadline<'a> {
+    stream: &'a mut TcpStream,
+    until: Instant,
+    reads: u32,
+}
+
+impl Read for Deadline<'_> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        if self.reads > 0 {
+            let left = self.until.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                return Err(io::ErrorKind::TimedOut.into());
+            }
+            self.stream.set_read_timeout(Some(left))?;
+        }
+        self.reads += 1;
+        self.stream.read(buf)
+    }
+}
+
 /// the blocking twin of the async link - a dial goes on its own clock and a failure is never re-sent
 struct SyncLink {
     addr: SocketAddr,
@@ -404,12 +428,14 @@ impl SyncLink {
         let opts = classifier.read_options(framing);
         let start = Instant::now();
         let wrote = stream.write_all(bytes).is_ok();
-        let read = self.reader.read(stream, opts, &mut self.answer);
+        let mut held = Deadline { stream, until: start + self.timeout, reads: 0 };
+        let read = self.reader.read(&mut held, opts, &mut self.answer);
         let ns = start.elapsed().as_nanos() as u64;
+        let unreset = held.reads > 1 && held.stream.set_read_timeout(Some(self.timeout)).is_err();
         match read {
             Ok(()) => {
                 self.served += 1;
-                if self.answer.close || framing.close || !wrote {
+                if self.answer.close || framing.close || !wrote || unreset {
                     self.close();
                 }
                 classifier.classify(&self.answer).with_attempts(1).with_latency_ns(ns)
