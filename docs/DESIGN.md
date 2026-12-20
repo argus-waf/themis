@@ -50,8 +50,10 @@ A WAF's answer to each request is allowed, blocked, rejected (any other status) 
 - **Pipeline** (Argus): Hermes then Titan. A request is blocked only when Hermes flags it and Titan blocks it. The
   headline is Argus's.
 
-Each role has its own start-up probes. A decider must allow a benign carrier and block a known attack. A flagger only
-has to answer the benign carrier. The pipeline is judged on its combined answer.
+Each role has its own start-up probe rule, on the same two fixed rows of placed-eval (`placed-eval:carrier:224` and
+`placed-eval:native:sqli:200`, picked on 12-20 as the plainest carrier and the shortest native every reference answers
+correctly). A decider must allow the carrier and block the attack. A flagger run alone has to answer the carrier and flag
+the attack. The pipeline is judged on its combined answer. No subject is exempt.
 
 ## Argus live and composed
 

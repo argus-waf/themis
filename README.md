@@ -121,6 +121,8 @@ This creates `results/open-appsec/WAF.toml` from the matching template in `templ
 
 **Check:** all three probes pass: the benign request is allowed, the known attack is blocked, and the origin's nonce comes back on the allowed one.
 
+The two requests are fixed rows of placed-eval, `placed-eval:carrier:224` and `placed-eval:native:sqli:200`, the same for every WAF. Every reference (CRS PL1 to PL4, libinjection, Titan and Hermes) answered both correctly when they were picked, so a failed probe points at the WAF's setup.
+
 ### Step 5. Run the benchmark
 
 ```

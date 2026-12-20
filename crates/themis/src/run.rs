@@ -7,8 +7,8 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail, ensure};
 use themis_core::{
-    Declared, Environment, LookPermit, Outcome, Policy, Requests, Role, SetClass, SetTable, SubjectEnv, Unanswered,
-    Verdict,
+    Declared, Environment, Ids, LookPermit, Outcome, Policy, Requests, Role, SetClass, SetTable, SubjectEnv,
+    Unanswered, Verdict,
 };
 use themis_data::{Manifest, SetEntry, read_table_entry, read_wire};
 use themis_decisions::{CascadeBreakdown, Keep, SetDecisions, compose};
@@ -115,22 +115,51 @@ pub(crate) fn rt() -> Result<tokio::runtime::Runtime> {
     Ok(tokio::runtime::Builder::new_multi_thread().enable_all().build()?)
 }
 
-/// the start-up probes, picked by id from placed-eval - a carrier alone and an attack's own request
+// the plainest carrier and the shortest native that every reference answered correctly on 12-20 - crs pl1 to pl4,
+// libinjection, titan v9 and v10 and hermes at 55 - so a failed probe points at the waf's setup, not at the pick
+pub(crate) const BENIGN_PROBE: &str = "placed-eval:carrier:224";
+pub(crate) const ATTACK_PROBE: &str = "placed-eval:native:sqli:200";
+
+fn probe_rows(ids: &Ids) -> Result<[usize; 2]> {
+    let at = |id: &str| {
+        (0..ids.len()).find(|&i| ids.get(i) == id).with_context(|| {
+            format!(
+                "placed-eval has no row {id} - the start-up probes are fixed by id, so this is not data-1's placed-eval"
+            )
+        })
+    };
+    Ok([at(BENIGN_PROBE)?, at(ATTACK_PROBE)?])
+}
+
 pub(crate) fn probes(repo: &Path, m: &Manifest) -> Result<(Probes, [String; 2])> {
     let entry = m.set("placed-eval").context("data-1 has no placed-eval")?;
     let w = read_wire(&entry.path(repo)?, entry, None)?;
-    let role = w.table.require("role")?;
-    let class = w.table.require("attack_class")?;
-    let carrier = (0..w.rows()).find(|&i| role.get(i) == Some("carrier")).context("no carrier in placed-eval")?;
-    let natives: Vec<usize> = (0..w.rows()).filter(|&i| role.get(i) == Some("native")).collect();
-    let native = natives
-        .iter()
-        .copied()
-        .find(|&i| class.get(i) == Some("sqli"))
-        .or_else(|| natives.first().copied())
-        .context("no native attack in placed-eval")?;
-    let ids = [w.table.ids.get(carrier).to_string(), w.table.ids.get(native).to_string()];
-    Ok((Probes { benign: w.requests.get(carrier).to_owned(), blocked: w.requests.get(native).to_owned() }, ids))
+    let [benign, attack] = probe_rows(&w.table.ids)?;
+    let ids = [BENIGN_PROBE.to_string(), ATTACK_PROBE.to_string()];
+    Ok((Probes { benign: w.requests.get(benign).to_owned(), blocked: w.requests.get(attack).to_owned() }, ids))
+}
+
+/// the same rule for every subject of a role - a flagger run alone may flag the benign probe, nothing else may, and
+/// everyone must block or flag the known attack
+pub(crate) fn probe_check(name: &str, flagger_alone: bool, benign: &Outcome, attack: &Outcome) -> Result<()> {
+    let (benign_ok, rule) = if flagger_alone {
+        (benign.is_answered(), "answered - a flagger may flag it")
+    } else {
+        (benign.verdict == Verdict::Allowed, "allowed")
+    };
+    ensure!(
+        benign_ok,
+        "{name}: the benign probe ({BENIGN_PROBE}) came back {} and must come back {rule} - fix the WAF or its manifest \
+         before a run",
+        describe(benign)
+    );
+    ensure!(
+        attack.verdict == Verdict::Blocked,
+        "{name}: the known-attack probe ({ATTACK_PROBE}) came back {} and must come back {} - is the WAF in blocking mode?",
+        describe(attack),
+        if flagger_alone { "flagged" } else { "blocked" }
+    );
+    Ok(())
 }
 
 pub(crate) fn describe(o: &Outcome) -> String {
@@ -158,7 +187,13 @@ pub fn probe(repo: &Path, t: &Target) -> Result<ExitCode> {
         if nonce.is_some() {
             println!("origin nonce on the allowed probe: {}", if nonce_ok { "came back" } else { "missing" });
         }
-        let pass = b.verdict == Verdict::Allowed && a.verdict == Verdict::Blocked;
+        let pass = match probe_check(&l.subject.name, l.subject.role == Role::Flagger, &b, &a) {
+            Ok(()) => true,
+            Err(e) => {
+                println!("{e}");
+                false
+            }
+        };
         println!("{}", if pass { "probes: pass" } else { "probes: FAIL" });
         anyhow::Ok(pass)
     })?;
@@ -539,31 +574,7 @@ pub fn run(repo: &Path, a: &RunArgs) -> Result<ExitCode> {
         probe_rec.insert("benign".into(), describe(&benign).into());
         probe_rec.insert("attack_id".into(), probe_ids[1].clone().into());
         probe_rec.insert("attack".into(), describe(&attack).into());
-        let flagger_alone = stages.is_none() && s.role == Role::Flagger;
-        let (benign_ok, rule) = if flagger_alone {
-            (benign.is_answered(), "answered - a flagger may flag it")
-        } else {
-            (benign.verdict == Verdict::Allowed, "allowed")
-        };
-        ensure!(
-            benign_ok,
-            "{}: the benign probe came back {} and must come back {rule} - fix the WAF or its manifest before a run",
-            s.name,
-            describe(&benign)
-        );
-        if attack.verdict != Verdict::Blocked {
-            if !ours {
-                bail!("{}: the known-attack probe came back {} - is the WAF in blocking mode?", s.name, describe(&attack));
-            }
-            let note = format!(
-                "the known-attack probe ({}) came back {} - the Argus family is exempt from this check until a fixed \
-                 probe every reference blocks is chosen",
-                probe_ids[1],
-                describe(&attack)
-            );
-            println!("note: {note}");
-            record.notes.push(note);
-        }
+        probe_check(&s.name, stages.is_none() && s.role == Role::Flagger, &benign, &attack)?;
         let probe_json = serde_json::Value::Object(probe_rec);
         if prior.is_none() {
             record.probes = probe_json.clone();
@@ -1080,6 +1091,37 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn the_probes_are_fixed_ids_and_a_missing_one_stops_the_run() {
+        let mut ids = Ids::new();
+        for id in ["placed-eval:carrier:0", ATTACK_PROBE, "placed-eval:native:sqli:3", BENIGN_PROBE] {
+            ids.push(id);
+        }
+        assert_eq!(probe_rows(&ids).unwrap(), [3, 1]);
+        let mut short = Ids::new();
+        for id in ["placed-eval:carrier:0", ATTACK_PROBE, "placed-eval:native:sqli:3"] {
+            short.push(id);
+        }
+        let err = probe_rows(&short).unwrap_err().to_string();
+        assert!(err.contains(BENIGN_PROBE), "{err}");
+    }
+
+    #[test]
+    fn every_subject_of_a_role_meets_the_same_probe_rule() {
+        let (allowed, blocked) = (Outcome::allowed(), Outcome::blocked());
+        let gone = Outcome::unanswered(Unanswered::Timeout);
+        assert!(probe_check("argus", false, &allowed, &blocked).is_ok());
+        let err = probe_check("argus", false, &allowed, &allowed).unwrap_err().to_string();
+        assert!(err.contains(ATTACK_PROBE) && err.contains("must come back blocked"), "{err}");
+        assert!(probe_check("titan", false, &allowed, &allowed).is_err());
+        assert!(probe_check("titan", false, &blocked, &blocked).is_err());
+        assert!(probe_check("hermes", true, &blocked, &blocked).is_ok());
+        assert!(probe_check("hermes", true, &gone, &blocked).is_err());
+        let err = probe_check("hermes", true, &allowed, &allowed).unwrap_err().to_string();
+        assert!(err.contains("must come back flagged"), "{err}");
+        assert!(probe_check("crs-pl1", false, &allowed, &gone).is_err());
+    }
 
     #[test]
     fn info_mismatches_name_each_differing_pin() {
