@@ -1,0 +1,298 @@
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
+
+use anyhow::{Context, Result, bail, ensure};
+use themis_data::wcp::{ImportOptions, import};
+use themis_results::{Ledger, RunDir, RunRecord};
+use themis_score::Score;
+use themis_subjects::Loaded;
+
+use crate::{repo, run};
+
+pub const RELEASE_REPO: &str = "argus-waf/argus-themis";
+
+pub fn convert(repo: &Path, from: &Path) -> Result<ExitCode> {
+    let from = if from.is_absolute() { from.to_path_buf() } else { repo.join(from) };
+    let r = themis_data::convert(&from, repo)?;
+    for s in &r.sets {
+        println!("{}: {} of {} rows, sha256 {}", s.name, s.rows, s.rows_in, s.sha256);
+    }
+    println!("manifest sha256 {} - {}", r.manifest.sha256, if r.pinned { "pinned" } else { "NOT the pinned one" });
+    Ok(if r.pinned { ExitCode::SUCCESS } else { ExitCode::from(1) })
+}
+
+/// the files data-1's release carries - every built set the converter makes
+pub fn release_files(m: &themis_data::Manifest) -> Vec<&themis_data::SetEntry> {
+    m.sets.iter().filter(|s| s.built && !s.external && s.class != themis_core::SetClass::Sealed).collect()
+}
+
+pub fn fetch(repo: &Path, tag: &str) -> Result<ExitCode> {
+    let m = repo::manifest(repo)?;
+    let mut bad = 0;
+    for e in release_files(&m) {
+        let path = e.path(repo)?;
+        if path.exists() && themis_data::file_sha256(&path)? == e.sha256 {
+            println!("{}: already here", e.name);
+            continue;
+        }
+        let dir = path.parent().context("a set file has a folder")?;
+        std::fs::create_dir_all(dir)?;
+        let name = path.file_name().and_then(|s| s.to_str()).context("a set file has a name")?;
+        let st = std::process::Command::new("gh")
+            .args(["release", "download", tag, "-R", RELEASE_REPO, "-p", name, "-D"])
+            .arg(dir)
+            .arg("--clobber")
+            .status()
+            .context("running gh - install the GitHub CLI and sign in with access to argus-waf")?;
+        ensure!(st.success(), "gh could not download {name} from {RELEASE_REPO} {tag}");
+        let got = themis_data::file_sha256(&path)?;
+        if got == e.sha256 {
+            println!("{}: sha256 checked", e.name);
+        } else {
+            println!("{}: sha256 {got} is not the manifest's {}", e.name, e.sha256);
+            bad += 1;
+        }
+    }
+    if bad > 0 {
+        bail!("{bad} files failed their sha256 - delete them and fetch again");
+    }
+    println!("data-1 is here - the WCP's diagnosis half is built on this machine with `themis wcp import`");
+    Ok(ExitCode::SUCCESS)
+}
+
+pub fn wcp_import(repo: &Path, from: Option<PathBuf>, python: Option<PathBuf>) -> Result<ExitCode> {
+    let mut opts = ImportOptions::new(repo.to_path_buf());
+    opts.from = from;
+    opts.python = python;
+    let r = import(&opts)?;
+    println!(
+        "wcp-diag: {} rows, content {} - checked against data-1's manifest",
+        r.wcp_diag.rows, r.wcp_diag.content_sha256
+    );
+    println!("themis-speed-1: {} rows, content {}", r.speed.rows, r.speed.content_sha256);
+    println!("built in {:.0} s with python {}", r.millis as f64 / 1000.0, r.python);
+    Ok(ExitCode::SUCCESS)
+}
+
+pub fn init(repo: &Path, waf: &str) -> Result<ExitCode> {
+    ensure!(themis_subjects::is_slug(waf), "{waf:?} must be lowercase letters, digits and '-'");
+    let dst = repo.join("results").join(waf).join("WAF.toml");
+    ensure!(!dst.exists(), "{} already exists", repo::rel(repo, &dst));
+    let dir = repo.join("templates").join("waf");
+    let own = dir.join(format!("{waf}.toml"));
+    let src = if own.exists() { own } else { dir.join("generic.toml") };
+    let text = std::fs::read_to_string(&src).with_context(|| format!("reading {}", src.display()))?;
+    let text = text.replacen("name = \"generic\"", &format!("name = \"{waf}\""), 1);
+    std::fs::create_dir_all(dst.parent().expect("a parent"))?;
+    std::fs::write(&dst, text)?;
+    println!("wrote {} from {} - fill in every field marked required", repo::rel(repo, &dst), repo::rel(repo, &src));
+    Ok(ExitCode::SUCCESS)
+}
+
+fn check_waf(repo: &Path, path: &Path) -> Result<()> {
+    let l = Loaded::read(path)?;
+    l.subject.check().with_context(|| repo::rel(repo, path))?;
+    let unfilled: Vec<_> = l.text.lines().filter(|x| x.contains("REQUIRED")).collect();
+    ensure!(unfilled.is_empty(), "{}: {} fields still read REQUIRED", repo::rel(repo, path), unfilled.len());
+    Ok(())
+}
+
+pub fn check(repo: &Path, waf: Option<&str>) -> Result<ExitCode> {
+    if let Some(w) = waf {
+        let p = repo.join("results").join(w).join("WAF.toml");
+        check_waf(repo, &p)?;
+        println!("{}: ok", repo::rel(repo, &p));
+        return Ok(ExitCode::SUCCESS);
+    }
+    let mut bad = 0;
+    let root = repo.join("results");
+    if root.exists() {
+        for e in std::fs::read_dir(&root)? {
+            let p = e?.path().join("WAF.toml");
+            if p.exists()
+                && let Err(err) = check_waf(repo, &p)
+            {
+                println!("{err:#}");
+                bad += 1;
+            }
+        }
+    }
+    for p in themis_results::runs(repo)? {
+        let dir = RunDir::open(&p)?;
+        let r = dir.check_sealed().and_then(|_| {
+            let _: RunRecord = dir.read_record()?;
+            let _: Score = serde_json::from_slice(&std::fs::read(p.join("score.json"))?).context("score.json")?;
+            Ok(())
+        });
+        if let Err(err) = r {
+            println!("{}: {err:#}", repo::rel(repo, &p));
+            bad += 1;
+        }
+    }
+    let l = Ledger::load(&root.join("ledger.jsonl"))?;
+    println!("ledger: {} lines, chain holds", l.entries.len());
+    println!("{}", if bad == 0 { "check: ok" } else { "check: FAILED" });
+    Ok(if bad == 0 { ExitCode::SUCCESS } else { ExitCode::from(1) })
+}
+
+pub fn verify(repo: &Path, data_only: bool) -> Result<ExitCode> {
+    let m = repo::manifest(repo)?;
+    let mut bad = 0;
+    let r = themis_data::verify(repo, &m)?;
+    for s in &r.sets {
+        println!("{}: {:?}", s.name, s.status);
+    }
+    if !r.passed() {
+        bad += 1;
+    }
+    Ledger::load(&repo.join("results").join("ledger.jsonl"))?;
+    if !data_only {
+        for p in themis_results::runs(repo)? {
+            let rel = repo::rel(repo, &p);
+            let old: Score = serde_json::from_slice(&std::fs::read(p.join("score.json"))?)?;
+            match run::rescore_run(repo, &p) {
+                Ok((_, _, new)) if new == old => println!("{rel}: re-scored, same"),
+                Ok(_) => {
+                    println!("{rel}: re-scored, DIFFERENT from score.json");
+                    bad += 1;
+                }
+                Err(e) => {
+                    println!("{rel}: {e:#}");
+                    bad += 1;
+                }
+            }
+        }
+    }
+    println!("{}", if bad == 0 { "verify: ok" } else { "verify: FAILED" });
+    Ok(if bad == 0 { ExitCode::SUCCESS } else { ExitCode::from(1) })
+}
+
+pub fn origin(listen: &str) -> Result<ExitCode> {
+    let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build()?;
+    rt.block_on(async {
+        let l = tokio::net::TcpListener::bind(listen).await.with_context(|| format!("listening on {listen}"))?;
+        let nonce = themis_replay::origin::fresh_nonce();
+        println!("themis-origin on {listen}");
+        themis_replay::origin::serve(l, nonce).await;
+        anyhow::Ok(())
+    })?;
+    Ok(ExitCode::SUCCESS)
+}
+
+fn load_summary(repo: &Path, path: &Path) -> Result<themis_report::RunSummary> {
+    let dir = RunDir::open(path)?;
+    let record = dir.read_record()?;
+    let l = Loaded::read(&repo.join(&record.subject.manifest_path))
+        .or_else(|_| themis_subjects::find(repo, &record.waf))
+        .context("the run's subject manifest")?;
+    let score: Score =
+        serde_json::from_slice(&std::fs::read(path.join("score.json"))?).context("reading score.json")?;
+    let mut s = run::summary(&record, &l, &score);
+    let sp = path.join("speed").join("speed.json");
+    if sp.exists() {
+        s.speed = serde_json::from_slice(&std::fs::read(&sp)?).ok();
+    }
+    Ok(s)
+}
+
+pub fn report(repo: &Path, path: Option<&Path>, all: bool, pdf: bool, out: Option<PathBuf>) -> Result<ExitCode> {
+    if all {
+        let mut sums = Vec::new();
+        for p in themis_results::runs(repo)? {
+            sums.push(load_summary(repo, &p)?);
+        }
+        ensure!(!sums.is_empty(), "results/ holds no runs");
+        let out = out.unwrap_or_else(|| repo.join("results").join("report.pdf"));
+        std::fs::write(out.with_extension("md"), themis_report::comparison_md(&sums))?;
+        std::fs::write(out.with_extension("html"), themis_report::comparison_html(&sums))?;
+        if pdf {
+            print_pdf(themis_report::pdf(&sums, &out)?);
+        }
+        return Ok(ExitCode::SUCCESS);
+    }
+    let path = path.context("pass --run PATH, or --all")?;
+    let path = if path.is_absolute() { path.to_path_buf() } else { std::env::current_dir()?.join(path) };
+    let s = load_summary(repo, &path)?;
+    let dir = RunDir::open(&path)?;
+    dir.write("scorecard.md", themis_report::scorecard_md(&s).as_bytes())?;
+    dir.write("report.md", themis_report::detailed_md(&s).as_bytes())?;
+    dir.write("report.html", themis_report::report_html(&s).as_bytes())?;
+    if pdf {
+        print_pdf(themis_report::pdf(std::slice::from_ref(&s), &path.join("report.pdf"))?);
+    }
+    dir.seal()?;
+    println!("{}", repo::rel(repo, &path));
+    Ok(ExitCode::SUCCESS)
+}
+
+fn print_pdf(o: themis_report::PdfOutcome) {
+    match o {
+        themis_report::PdfOutcome::Pdf(p) => println!("pdf: {}", p.display()),
+        themis_report::PdfOutcome::HtmlOnly(p, why) => println!("no pdf ({why}) - the html is at {}", p.display()),
+    }
+}
+
+pub fn index(repo: &Path) -> Result<ExitCode> {
+    let rows = themis_results::build_index(repo)?;
+    let root = repo.join("results");
+    std::fs::create_dir_all(&root)?;
+    let mut bytes = serde_json::to_vec_pretty(&rows)?;
+    bytes.push(b'\n');
+    std::fs::write(root.join("index.json"), bytes)?;
+    let mut md = String::from(
+        "# Leaderboard\n\nRebuilt by `themis index` from every run's score.json. Every number is open: the sets are \
+         public, and our own models were developed on the attack sets.\n\n| WAF | run | status | Themis score | 95% \
+         interval |\n|---|---|---|---|---|\n",
+    );
+    let mut sorted = rows.clone();
+    sorted.sort_by(|a, b| b.ts.partial_cmp(&a.ts).unwrap_or(std::cmp::Ordering::Equal));
+    for r in &sorted {
+        let f = |x: Option<f64>| x.map_or("-".to_string(), |v| format!("{v:.1}"));
+        md.push_str(&format!(
+            "| {} | [{}]({}) | {} | {} | [{}, {}] |\n",
+            r.waf,
+            r.run_id,
+            r.path,
+            r.status,
+            f(r.ts),
+            f(r.ts_lo),
+            f(r.ts_hi)
+        ));
+    }
+    std::fs::write(root.join("LEADERBOARD.md"), md)?;
+    println!("results/index.json and results/LEADERBOARD.md: {} runs", rows.len());
+    Ok(ExitCode::SUCCESS)
+}
+
+pub fn ledger_verify(repo: &Path) -> Result<ExitCode> {
+    let l = Ledger::load(&repo.join("results").join("ledger.jsonl"))?;
+    println!("{} lines, the chain holds", l.entries.len());
+    let m = repo::manifest(repo)?;
+    for s in m.sets.iter().filter(|s| s.class.needs_look()) {
+        println!("{}: {} of {} looks spent", s.name, l.looks(&s.name), s.max_looks.unwrap_or(0));
+    }
+    Ok(ExitCode::SUCCESS)
+}
+
+pub fn ledger_seed(repo: &Path) -> Result<ExitCode> {
+    let l = Ledger::seed(&repo.join("results").join("ledger.jsonl"), themis_data::convert::CRAWL3_FROZEN_SHA256)?;
+    println!("results/ledger.jsonl: {} imported looks", l.entries.len());
+    Ok(ExitCode::SUCCESS)
+}
+
+pub fn cascade(listen: &str, flagger: &str, decider: &str) -> Result<ExitCode> {
+    let cfg = themis_replay::ReplayConfig::default();
+    let stage = |url: &str| -> Result<themis_replay::Stage> {
+        let e = themis_replay::Endpoint::parse(url).map_err(|e| anyhow::anyhow!("{url}: {e}"))?;
+        themis_replay::Stage::new(&e, &cfg).map_err(|e| anyhow::anyhow!("{url}: {e}"))
+    };
+    let (f, d) = (stage(flagger)?, stage(decider)?);
+    let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build()?;
+    rt.block_on(async {
+        let l = tokio::net::TcpListener::bind(listen).await.with_context(|| format!("listening on {listen}"))?;
+        println!("themis-cascade on {listen} - {flagger} then {decider}");
+        themis_replay::cascade::serve(l, f, d).await;
+        anyhow::Ok(())
+    })?;
+    Ok(ExitCode::SUCCESS)
+}

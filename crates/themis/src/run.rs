@@ -1,0 +1,684 @@
+use std::collections::BTreeMap;
+use std::path::Path;
+use std::process::ExitCode;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::{Duration, Instant};
+
+use anyhow::{Context, Result, bail, ensure};
+use themis_core::{
+    Declared, Environment, LookPermit, Outcome, Policy, Requests, Role, SetClass, SetTable, SubjectEnv, Verdict,
+};
+use themis_data::{Manifest, SetEntry, read_table_entry, read_wire};
+use themis_decisions::{CascadeBreakdown, Keep, SetDecisions, compose};
+use themis_replay::{Client, Combine, Endpoint, Mode, Probes, RunOptions, pipeline};
+use themis_results::{EntryKind, Ledger, LookRequest, RunDir, RunRecord, RunSet, SubjectRecord, budgeted_bits};
+use themis_score::{Components, RunInput, Score, SetInput, SubjectRef};
+use themis_subjects::{Kind, Loaded};
+
+use crate::repo;
+
+pub const DEFAULT_SETS: [&str; 5] = ["placed-eval", "crawl3-check", "gate", "placed-twin", "wcp-diag"];
+
+#[derive(clap::Args, Clone, Debug)]
+pub struct Target {
+    /// the WAF's slug - results/<waf>/WAF.toml, else subjects/<waf>.toml
+    #[arg(long)]
+    pub waf: String,
+    /// where the WAF listens, when it differs from its manifest
+    #[arg(long)]
+    pub url: Option<String>,
+    /// where themis-origin listens for a proxy-mode WAF - each command starts its own
+    #[arg(long)]
+    pub origin: Option<String>,
+}
+
+#[derive(clap::Args, Clone, Debug)]
+pub struct RunArgs {
+    #[command(flatten)]
+    pub target: Target,
+    /// names this configuration - part of the run folder's name
+    #[arg(long, default_value = "run")]
+    pub label: String,
+    /// who ran it - a name or handle, never an email. defaults to git's user.name
+    #[arg(long)]
+    pub runner: Option<String>,
+    /// the sets to send, comma separated - placed-eval, crawl3-check, gate, placed-twin and wcp-diag by default
+    #[arg(long, value_delimiter = ',')]
+    pub sets: Option<Vec<String>>,
+    /// leave the WCP's diagnosis half out
+    #[arg(long)]
+    pub no_wcp: bool,
+    /// spend one look at crawl3-check for one of our own subjects, giving the reason - written to the ledger first
+    #[arg(long)]
+    pub look: Option<String>,
+    /// for a pipeline - the flagger's url instead of its manifest's
+    #[arg(long)]
+    pub flagger_url: Option<String>,
+    /// for a pipeline - the decider's url instead of its manifest's
+    #[arg(long)]
+    pub decider_url: Option<String>,
+    /// connections per subject - the logical CPUs by default
+    #[arg(long)]
+    pub concurrency: Option<usize>,
+}
+
+struct Live {
+    loaded: Loaded,
+    client: Client,
+}
+
+fn client(l: &Loaded, url: Option<&str>, nonce: Option<&str>, concurrency: Option<usize>) -> Result<Client> {
+    let mut cfg = l.subject.replay_config()?;
+    if concurrency.is_some() {
+        cfg.concurrency = concurrency;
+    }
+    let url = url.map(str::to_string).or_else(|| l.subject.http.as_ref().map(|h| h.url.clone())).unwrap_or_default();
+    let endpoint = Endpoint::parse(&url).map_err(|e| anyhow::anyhow!("{}: {url}: {e}", l.subject.name))?;
+    Client::new(endpoint, cfg, nonce).map_err(|e| anyhow::anyhow!("{}: {e}", l.subject.name))
+}
+
+/// starts themis-origin for a proxy-mode subject and returns its nonce
+async fn origin_for(l: &Loaded, origin: Option<&str>) -> Result<Option<String>> {
+    let proxy = l.subject.http.as_ref().is_some_and(|h| h.mode == Mode::Proxy);
+    if !proxy {
+        return Ok(None);
+    }
+    let addr = origin.context("a proxy-mode WAF needs --origin ADDR, the address its upstream points at")?;
+    let listener =
+        tokio::net::TcpListener::bind(addr).await.with_context(|| format!("themis-origin cannot listen on {addr}"))?;
+    let nonce = themis_replay::origin::fresh_nonce();
+    tokio::spawn(themis_replay::origin::serve(listener, nonce.clone()));
+    Ok(Some(nonce))
+}
+
+fn rt() -> Result<tokio::runtime::Runtime> {
+    Ok(tokio::runtime::Builder::new_multi_thread().enable_all().build()?)
+}
+
+/// the start-up probes, picked by id from placed-eval - a carrier alone and an attack's own request
+fn probes(repo: &Path, m: &Manifest) -> Result<(Probes, [String; 2])> {
+    let entry = m.set("placed-eval").context("data-1 has no placed-eval")?;
+    let w = read_wire(&entry.path(repo)?, entry, None)?;
+    let role = w.table.require("role")?;
+    let class = w.table.require("attack_class")?;
+    let carrier = (0..w.rows()).find(|&i| role.get(i) == Some("carrier")).context("no carrier in placed-eval")?;
+    let natives: Vec<usize> = (0..w.rows()).filter(|&i| role.get(i) == Some("native")).collect();
+    let native = natives
+        .iter()
+        .copied()
+        .find(|&i| class.get(i) == Some("sqli"))
+        .or_else(|| natives.first().copied())
+        .context("no native attack in placed-eval")?;
+    let ids = [w.table.ids.get(carrier).to_string(), w.table.ids.get(native).to_string()];
+    Ok((Probes { benign: w.requests.get(carrier).to_owned(), blocked: w.requests.get(native).to_owned() }, ids))
+}
+
+fn describe(o: &Outcome) -> String {
+    match (o.verdict, o.status, o.reason) {
+        (Verdict::Unanswered, _, Some(r)) => format!("unanswered ({r})"),
+        (v, Some(s), _) => format!("{v} ({s})"),
+        (v, None, _) => v.to_string(),
+    }
+}
+
+pub fn probe(repo: &Path, t: &Target) -> Result<ExitCode> {
+    let m = repo::manifest(repo)?;
+    let l = themis_subjects::find(repo, &t.waf)?;
+    ensure!(l.subject.kind == Kind::Http, "{} is not reached over http - probe its stages", l.subject.name);
+    let (p, ids) = probes(repo, &m)?;
+    let rt = rt()?;
+    let ok = rt.block_on(async {
+        let nonce = origin_for(&l, t.origin.as_deref()).await?;
+        let c = client(&l, t.url.as_deref(), nonce.as_deref(), Some(1))?;
+        let b = c.send(&p.benign.as_ref()).await?;
+        let a = c.send(&p.blocked.as_ref()).await?;
+        let nonce_ok = nonce.is_none() || b.verdict == Verdict::Allowed;
+        println!("benign probe ({}): {}", ids[0], describe(&b));
+        println!("known-attack probe ({}): {}", ids[1], describe(&a));
+        if nonce.is_some() {
+            println!("origin nonce on the allowed probe: {}", if nonce_ok { "came back" } else { "missing" });
+        }
+        let pass = b.verdict == Verdict::Allowed && a.verdict == Verdict::Blocked;
+        println!("{}", if pass { "probes: pass" } else { "probes: FAIL" });
+        anyhow::Ok(pass)
+    })?;
+    Ok(if ok { ExitCode::SUCCESS } else { ExitCode::from(1) })
+}
+
+fn env_of(l: &Loaded) -> SubjectEnv {
+    SubjectEnv {
+        name: l.subject.name.clone(),
+        version: l.subject.version.clone(),
+        manifest_sha256: l.sha256.clone(),
+        facts: l.subject.facts.clone(),
+    }
+}
+
+fn record_of(repo: &Path, l: &Loaded, url: Option<&str>) -> SubjectRecord {
+    SubjectRecord {
+        name: l.subject.name.clone(),
+        version: l.subject.version.clone(),
+        role: Some(l.subject.role),
+        manifest_sha256: l.sha256.clone(),
+        manifest_path: repo::rel(repo, &l.path),
+        url: url.map(str::to_string).or_else(|| l.subject.http.as_ref().map(|h| h.url.clone())).unwrap_or_default(),
+    }
+}
+
+fn subject_ref(l: &Loaded) -> SubjectRef {
+    SubjectRef {
+        name: l.subject.name.clone(),
+        version: l.subject.version.clone(),
+        role: l.subject.role,
+        family: l.subject.family.clone(),
+    }
+}
+
+pub fn environment(subjects: &[&Loaded]) -> Environment {
+    let gate = themis_speed::quiet_gate(&[]);
+    Environment {
+        captured_at: chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
+        themis_version: themis_core::THEMIS_VERSION.into(),
+        themis_commit: Some(crate::COMMIT.into()),
+        machine: themis_speed::machine(),
+        quiet_gate: serde_json::to_value(&gate).ok(),
+        subjects: subjects.iter().map(|l| env_of(l)).collect(),
+        tools: BTreeMap::new(),
+    }
+}
+
+/// one set's decisions as a run keeps them in memory for the score
+struct Done {
+    entry: SetEntry,
+    table: SetTable,
+    decisions: SetDecisions,
+    stage1: Option<SetDecisions>,
+    breakdown: Option<CascadeBreakdown>,
+}
+
+fn progress(label: String, total: usize) -> (Arc<AtomicUsize>, tokio::task::JoinHandle<()>) {
+    let n = Arc::new(AtomicUsize::new(0));
+    let c = n.clone();
+    let t0 = Instant::now();
+    let h = tokio::spawn(async move {
+        loop {
+            tokio::time::sleep(Duration::from_secs(10)).await;
+            let k = c.load(Ordering::Relaxed);
+            let s = t0.elapsed().as_secs_f64();
+            eprintln!("  {label}: {k} of {total} ({:.0} a second)", k as f64 / s.max(0.001));
+        }
+    });
+    (n, h)
+}
+
+/// a stage's declared answers read as the blocks they are before the stages combine - so titan's 414 is a block
+/// inside argus even though argus declares nothing
+fn resolve(o: Outcome, d: &Declared) -> Outcome {
+    if o.verdict != Verdict::Blocked && d.is_block(&o) { Outcome { verdict: Verdict::Blocked, ..o } } else { o }
+}
+
+fn write_tdec(d: &SetDecisions, path: &Path) -> Result<()> {
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    d.write(path).with_context(|| format!("writing {}", path.display()))
+}
+
+fn decisions_of(set: &str, sha: &str, table: &SetTable, outcomes: &[Outcome]) -> SetDecisions {
+    SetDecisions::from_outcomes(set, &table.ids.digest(), outcomes, Keep { latency: true, score: false })
+        .with_set_sha256(sha)
+}
+
+pub fn run(repo: &Path, a: &RunArgs) -> Result<ExitCode> {
+    let m = repo::manifest(repo)?;
+    let l = themis_subjects::find(repo, &a.target.waf)?;
+    let s = &l.subject;
+    ensure!(s.kind != Kind::Decisions, "{} is scored from a decisions file, not run", s.name);
+    let live_pipeline = s.kind == Kind::Compose;
+    let stages = if live_pipeline {
+        let c = s.compose.as_ref().expect("checked");
+        ensure!(c.combine.is_empty() || c.combine == "and", "{}: only combine = \"and\" runs live", s.name);
+        let f = themis_subjects::find(repo, &c.flagger)?;
+        ensure!(
+            f.subject.declared == Declared::default(),
+            "{}: a live cascade forwards on the flagger's block profile alone - {} declares more",
+            s.name,
+            f.subject.name
+        );
+        Some((f, themis_subjects::find(repo, &c.decider)?))
+    } else {
+        None
+    };
+    let ours = !s.third_party;
+    let mut names: Vec<String> = a.sets.clone().unwrap_or_else(|| DEFAULT_SETS.iter().map(|s| s.to_string()).collect());
+    if a.no_wcp {
+        names.retain(|n| n != "wcp-diag");
+    }
+    let mut entries = Vec::new();
+    for n in &names {
+        let e = m.set(n).with_context(|| format!("data-1 has no set {n:?}"))?.clone();
+        ensure!(e.class != SetClass::Sealed, "{n} is sealed - it is read only at a milestone look");
+        let p = e.path(repo)?;
+        if !p.exists() {
+            if n == "wcp-diag" {
+                bail!(
+                    "the WCP's diagnosis half isn't built - run `themis wcp import`, or pass --no-wcp to leave it out"
+                );
+            }
+            bail!("{} is missing - run `themis fetch`", p.display());
+        }
+        if e.class == SetClass::Budgeted && ours && a.look.is_none() {
+            bail!(
+                "{n} is budgeted for our own subjects - pass --look \"<reason>\" to spend one of its looks, or leave it \
+                 out with --sets"
+            );
+        }
+        entries.push(e);
+    }
+    ensure!(!entries.is_empty(), "no sets to send");
+    let ledger = Ledger::load(&repo.join("results").join("ledger.jsonl"))?;
+    for e in entries.iter().filter(|e| e.class.needs_look() && ours) {
+        ensure!(
+            e.name != "crawl3-check" || ledger.entries.iter().any(|x| x.set == e.name && x.kind == EntryKind::Import),
+            "the ledger holds none of crawl3-check's six looks from before Themis - run `themis ledger seed` first"
+        );
+        if let Some(x) = ledger.looked(&e.name, &s.name, &s.version) {
+            bail!(
+                "{} {} already looked at {} (look {}) - one look per subject version",
+                s.name,
+                s.version,
+                e.name,
+                x.look.unwrap_or(0)
+            );
+        }
+        if let Some(max) = e.max_looks {
+            ensure!(ledger.looks(&e.name) < max, "{} has spent all {max} of its looks", e.name);
+        }
+    }
+    if a.look.is_some() && !entries.iter().any(|e| e.class.needs_look()) {
+        bail!("--look was given but no budgeted set is in the run - leave --look out");
+    }
+    let runner = repo::runner(a.runner.as_deref());
+    let date = chrono::Local::now().format("%Y-%m-%d").to_string();
+    let dir = RunDir::create(repo, &s.name, &date, &a.label)?;
+    let started = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
+    println!("run folder: {}", repo::rel(repo, &dir.path));
+    let out = (|| -> Result<ExitCode> {
+        let loaded_all: Vec<&Loaded> = match &stages {
+            Some((f, d)) => vec![&l, f, d],
+            None => vec![&l],
+        };
+        let env = environment(&loaded_all);
+        let (probe_set, probe_ids) = probes(repo, &m)?;
+        let mut record = RunRecord {
+            schema: themis_results::RUN_SCHEMA,
+            run_id: dir.id.clone(),
+            waf: s.name.clone(),
+            label: a.label.clone(),
+            runner: runner.clone(),
+            transport: if live_pipeline { "live".into() } else { "http".into() },
+            started,
+            themis_version: themis_core::THEMIS_VERSION.into(),
+            themis_commit: crate::COMMIT.into(),
+            subject: record_of(repo, &l, a.target.url.as_deref()),
+            components: stages
+                .as_ref()
+                .map(|(f, d)| {
+                    vec![record_of(repo, f, a.flagger_url.as_deref()), record_of(repo, d, a.decider_url.as_deref())]
+                })
+                .unwrap_or_default(),
+            data_version: m.version.clone(),
+            data_manifest_sha256: m.sha256.clone(),
+            wcp: if names.iter().any(|n| n == "wcp-diag") { "run".into() } else { "not_run".into() },
+            environment: env.clone(),
+            ..Default::default()
+        };
+        let rt = rt()?;
+        let mut ledger = ledger;
+        let mut done: Vec<Done> = Vec::new();
+        let mut subject_down = None;
+        rt.block_on(async {
+        let (single, flagger, decider) = match &stages {
+            None => {
+                let nonce = origin_for(&l, a.target.origin.as_deref()).await?;
+                (Some(Live { client: client(&l, a.target.url.as_deref(), nonce.as_deref(), a.concurrency)?, loaded: l.clone() }), None, None)
+            }
+            Some((f, d)) => {
+                let nf = origin_for(f, a.target.origin.as_deref()).await?;
+                let fc = client(f, a.flagger_url.as_deref(), nf.as_deref(), a.concurrency)?;
+                let dc = client(d, a.decider_url.as_deref(), None, a.concurrency)?;
+                (None, Some(Live { client: fc, loaded: f.clone() }), Some(Live { client: dc, loaded: d.clone() }))
+            }
+        };
+        let mut probe_rec = serde_json::Map::new();
+        for live in [&single, &flagger, &decider].into_iter().flatten() {
+            let b = live.client.send(&probe_set.benign.as_ref()).await?;
+            let k = live.client.send(&probe_set.blocked.as_ref()).await?;
+            println!(
+                "probes on {}: benign {} - known attack {}",
+                live.loaded.subject.name,
+                describe(&b),
+                describe(&k)
+            );
+            probe_rec.insert(
+                live.loaded.subject.name.clone(),
+                serde_json::json!({"benign_id": probe_ids[0], "benign": describe(&b), "attack_id": probe_ids[1], "attack": describe(&k)}),
+            );
+            ensure!(
+                b.verdict == Verdict::Allowed,
+                "{}: the benign probe came back {} - fix the WAF or its manifest before a run",
+                live.loaded.subject.name,
+                describe(&b)
+            );
+            let flagger_ok = live.loaded.subject.role == Role::Flagger;
+            if k.verdict != Verdict::Blocked && !ours && !flagger_ok {
+                bail!("{}: the known-attack probe came back {} - is the WAF in blocking mode?", live.loaded.subject.name, describe(&k));
+            }
+        }
+        record.probes = serde_json::Value::Object(probe_rec);
+        let breaker = Some(probe_set.benign.clone());
+        for entry in &entries {
+            let t0 = Instant::now();
+            let mut permit: Option<LookPermit> = None;
+            let mut look = None;
+            let mut ledger_entry = String::new();
+            if entry.class.needs_look() {
+                if ours {
+                    let req = LookRequest {
+                        set: &entry.name,
+                        set_sha256: &entry.sha256,
+                        max_looks: entry.max_looks,
+                        subject: &s.name,
+                        subject_version: &s.version,
+                        manifest_sha256: &l.sha256,
+                        reason: a.look.as_deref().unwrap_or_default(),
+                        runner: &runner,
+                        run: &repo::rel(repo, &dir.path),
+                    };
+                    let (e, p) = ledger.look(&req)?;
+                    println!("ledger: look {} of {} at {} written before the set is opened", e.look.unwrap_or(0), entry.max_looks.unwrap_or(0), entry.name);
+                    look = e.look;
+                    ledger_entry = e.hash.clone();
+                    permit = Some(p);
+                } else {
+                    permit = Some(LookPermit { set: entry.name.clone(), sha256: entry.sha256.clone(), entry: "outside-run".into() });
+                }
+            }
+            let w = read_wire(&entry.path(repo)?, entry, permit.as_ref())?;
+            let table = w.table;
+            let requests: Arc<Requests> = Arc::new(w.requests);
+            let rows: Vec<u32> = (0..table.rows() as u32).collect();
+            println!("{}: sending {} requests", entry.name, rows.len());
+            let (counter, ticker) = progress(entry.name.clone(), rows.len());
+            let opts = RunOptions { progress: Some(counter), breaker_probe: breaker.clone() };
+            let (decisions, stage1, breakdown, replay_json, stopped) = match (&single, &flagger, &decider) {
+                (Some(live), _, _) => {
+                    let r = live.client.replay(requests.clone(), rows, opts).await;
+                    let stopped = r.stats.stop.clone().map(|x| format!("{x:?}"));
+                    let d = decisions_of(&entry.name, &entry.sha256, &table, &r.outcomes);
+                    (d, None, None, serde_json::to_value(&r.stats)?, stopped)
+                }
+                (_, Some(f), Some(dd)) => {
+                    let p = pipeline(&f.client, &dd.client, requests.clone(), rows, Combine::And, opts).await;
+                    let stopped = p.flagger.stop.clone().or(p.decider.stop.clone()).map(|x| format!("{x:?}"));
+                    let (fd, dd_) = (&f.loaded.subject.declared, &dd.loaded.subject.declared);
+                    let first: Vec<Outcome> = p.rows.iter().map(|r| resolve(r.flagger, fd)).collect();
+                    let decided: Vec<Option<Outcome>> = p.rows.iter().map(|r| r.decider.map(|o| resolve(o, dd_))).collect();
+                    let argus: Vec<Outcome> = first
+                        .iter()
+                        .zip(&decided)
+                        .map(|(f, d)| themis_replay::compose(f, d.as_ref(), Combine::And))
+                        .collect();
+                    let second: Vec<Outcome> = decided.iter().map(|d| d.unwrap_or_else(Outcome::allowed)).collect();
+                    let d = decisions_of(&entry.name, &entry.sha256, &table, &argus);
+                    let f1 = decisions_of(&entry.name, &entry.sha256, &table, &first);
+                    let d2 = decisions_of(&entry.name, &entry.sha256, &table, &second);
+                    let bd = compose(&f1, &d2, &table.labels, themis_decisions::Combine::And)
+                        .map(|c| c.breakdown)
+                        .ok();
+                    let stats = serde_json::json!({"flagger": p.flagger, "decider": p.decider, "forwarded": p.forwarded});
+                    (d, Some(f1), bd, stats, stopped)
+                }
+                _ => unreachable!(),
+            };
+            ticker.abort();
+            drop(requests);
+            let secs = t0.elapsed().as_secs_f64();
+            println!("{}: done in {secs:.1} s", entry.name);
+            let kept = if entry.class.needs_look() {
+                if ours {
+                    write_tdec(&decisions, &budgeted_bits(repo, &entry.name, &s.name, &s.version))?;
+                    if let (Some(st), Some((f, _))) = (&stage1, &stages) {
+                        let v = format!("{}-in-{}", f.subject.version, s.name);
+                        write_tdec(st, &budgeted_bits(repo, &entry.name, &f.subject.name, &v))?;
+                    }
+                }
+                "aggregates"
+            } else {
+                let rel = format!("decisions/{}.tdec", entry.name);
+                write_tdec(&decisions, &dir.path.join(&rel))?;
+                if let (Some(st), Some((f, _))) = (&stage1, &stages) {
+                    write_tdec(st, &dir.path.join(format!("stages/{}/decisions/{}.tdec", f.subject.name, entry.name)))?;
+                }
+                "decisions"
+            };
+            record.sets.push(RunSet {
+                name: entry.name.clone(),
+                class: entry.class,
+                sha256: entry.sha256.clone(),
+                rows: table.rows() as u64,
+                kept: kept.into(),
+                decisions_sha256: decisions.digest(),
+                look,
+                ledger_entry,
+                seconds: secs,
+                replay: replay_json,
+            });
+            done.push(Done { entry: entry.clone(), table, decisions, stage1, breakdown });
+            if let Some(why) = stopped {
+                subject_down = Some(format!("{}: {why}", entry.name));
+                break;
+            }
+        }
+        anyhow::Ok(())
+    })?;
+        let stage_refs = stages.as_ref().map(|(f, d)| (subject_ref(f), subject_ref(d)));
+        let score = score_done(&l, &m, &done, stage_refs.clone(), false)?;
+        let stage1 = match &stages {
+            Some((f, _)) => Some(score_done(f, &m, &done, None, true)?),
+            None => None,
+        };
+        record.finished = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
+        record.status = match (&subject_down, score.status) {
+            (Some(_), _) => "subject_down".into(),
+            (None, themis_score::Status::Degraded) => "degraded".into(),
+            _ => "complete".into(),
+        };
+        if let Some(why) = &subject_down {
+            record.notes.push(format!("the subject stopped answering - {why}"));
+        }
+        if record.wcp == "not_run" {
+            record.notes.push("WCP: not run (--no-wcp)".into());
+        }
+        write_outputs(
+            repo,
+            &dir,
+            &record,
+            &l,
+            &score,
+            stage1.as_ref().map(|s| (stages.as_ref().unwrap().0.clone(), s)),
+        )?;
+        println!("{}", repo::rel(repo, &dir.path));
+        println!("status: {}", record.status);
+        if let Some(ts) = score.headline.as_ref().and_then(|h| h.ts.value) {
+            println!("Themis score: {ts:.1}");
+        }
+        Ok(if record.status == "complete" { ExitCode::SUCCESS } else { ExitCode::from(1) })
+    })();
+    if out.is_err() {
+        abandon(repo, &dir);
+    }
+    out
+}
+
+/// a run that failed before it finished leaves no folder - unless it spent a look, whose folder stays as the ledger's
+/// evidence with a note saying why it ended
+fn abandon(repo: &Path, dir: &RunDir) {
+    let rel = repo::rel(repo, &dir.path);
+    let looked = Ledger::load(&repo.join("results").join("ledger.jsonl"))
+        .map(|l| l.entries.iter().any(|e| e.run == rel))
+        .unwrap_or(true);
+    if looked {
+        let _ = dir
+            .write("FAILED.txt", b"the run failed after it spent a look - see the ledger entry naming this folder\n");
+        eprintln!("{rel} stays: it spent a look before it failed");
+    } else {
+        let _ = std::fs::remove_dir_all(&dir.path);
+    }
+}
+
+fn score_done(
+    l: &Loaded,
+    m: &Manifest,
+    done: &[Done],
+    components: Option<(SubjectRef, SubjectRef)>,
+    stage1: bool,
+) -> Result<Score> {
+    let sets: Vec<SetInput<'_>> = done
+        .iter()
+        .map(|d| SetInput {
+            name: &d.entry.name,
+            class: d.entry.class,
+            sha256: &d.entry.sha256,
+            table: &d.table,
+            decisions: if stage1 { d.stage1.as_ref().expect("a pipeline keeps its first stage") } else { &d.decisions },
+        })
+        .collect();
+    let mut breakdown: Option<CascadeBreakdown> = None;
+    if !stage1 {
+        for b in done.iter().filter_map(|d| d.breakdown.as_ref()) {
+            breakdown = Some(match breakdown {
+                None => b.clone(),
+                Some(mut acc) => {
+                    acc.rows += b.rows;
+                    for (x, y) in [
+                        (&mut acc.forwarded, &b.forwarded),
+                        (&mut acc.forwarded_benign, &b.forwarded_benign),
+                        (&mut acc.forwarded_attack, &b.forwarded_attack),
+                        (&mut acc.flagger_misses, &b.flagger_misses),
+                        (&mut acc.decider_saves, &b.decider_saves),
+                        (&mut acc.decider_misses, &b.decider_misses),
+                        (&mut acc.flagger_unanswered, &b.flagger_unanswered),
+                        (&mut acc.flagger_rejected, &b.flagger_rejected),
+                        (&mut acc.decider_unanswered, &b.decider_unanswered),
+                    ] {
+                        x.merge(*y);
+                    }
+                    acc
+                }
+            });
+        }
+    }
+    let input = RunInput {
+        subject: subject_ref(l),
+        data_version: &m.version,
+        policy: Policy::default(),
+        declared: l.subject.declared.clone(),
+        sets,
+        stored: vec![],
+        pipeline: breakdown,
+        components: components.map(|(flagger, decider)| Components { flagger, decider }),
+    };
+    Ok(themis_score::score(&input)?)
+}
+
+pub fn summary(record: &RunRecord, l: &Loaded, score: &Score) -> themis_report::RunSummary {
+    themis_report::RunSummary {
+        waf: record.waf.clone(),
+        display: l.subject.display_name().to_string(),
+        run_id: record.run_id.clone(),
+        owner: if l.subject.owner.is_empty() { record.runner.clone() } else { l.subject.owner.clone() },
+        third_party: l.subject.third_party,
+        score: score.clone(),
+        speed: None,
+        environment: record.environment.clone(),
+    }
+}
+
+fn write_outputs(
+    repo: &Path,
+    dir: &RunDir,
+    record: &RunRecord,
+    l: &Loaded,
+    score: &Score,
+    stage1: Option<(Loaded, &Score)>,
+) -> Result<()> {
+    let _ = repo;
+    dir.write_json("run.json", record)?;
+    dir.write_json("score.json", score)?;
+    let sum = summary(record, l, score);
+    dir.write("scorecard.md", themis_report::scorecard_md(&sum).as_bytes())?;
+    dir.write("report.md", themis_report::detailed_md(&sum).as_bytes())?;
+    dir.write("report.html", themis_report::report_html(&sum).as_bytes())?;
+    if let Some((f, s1)) = stage1 {
+        let rel = format!("stages/{}", f.subject.name);
+        dir.write_json(&format!("{rel}/score.json"), s1)?;
+        let mut r1 = record.clone();
+        r1.waf = f.subject.name.clone();
+        let sum1 = summary(&r1, &f, s1);
+        dir.write(&format!("{rel}/scorecard.md"), themis_report::scorecard_md(&sum1).as_bytes())?;
+    }
+    dir.seal()
+}
+
+/// re-scores a run from its stored decisions - budgeted sets from the aggregates kept at their look
+pub fn rescore_run(repo: &Path, path: &Path) -> Result<(RunRecord, Loaded, Score)> {
+    let dir = RunDir::open(path)?;
+    let record = dir.read_record()?;
+    let m = repo::manifest(repo)?;
+    ensure!(
+        record.data_version == m.version,
+        "the run read {} and this checkout holds {}",
+        record.data_version,
+        m.version
+    );
+    let manifest_path = repo.join(&record.subject.manifest_path);
+    let l = Loaded::read(&manifest_path)
+        .or_else(|_| themis_subjects::find(repo, &record.waf))
+        .context("the run's subject manifest")?;
+    let old: Score = serde_json::from_slice(&std::fs::read(path.join("score.json"))?).context("reading score.json")?;
+    let mut tables = Vec::new();
+    for s in record.sets.iter().filter(|s| s.kept == "decisions") {
+        let entry = m.set(&s.name).with_context(|| format!("data-1 has no {}", s.name))?;
+        ensure!(entry.sha256 == s.sha256, "{}: the run read a different file than this checkout holds", s.name);
+        let table = read_table_entry(repo, entry, None)?;
+        let d = SetDecisions::read(&path.join(format!("decisions/{}.tdec", s.name)))?;
+        ensure!(d.digest() == s.decisions_sha256, "{}: the stored decisions don't match run.json", s.name);
+        tables.push((entry.clone(), table, d));
+    }
+    let sets = tables
+        .iter()
+        .map(|(e, t, d)| SetInput { name: &e.name, class: e.class, sha256: &e.sha256, table: t, decisions: d })
+        .collect();
+    let input = RunInput {
+        subject: old.subject.clone(),
+        data_version: &m.version,
+        policy: old.policy,
+        declared: old.declared.clone(),
+        sets,
+        stored: old.stored.clone(),
+        pipeline: old.pipeline.as_ref().and_then(|p| p.breakdown.clone()),
+        components: old.pipeline.as_ref().and_then(|p| p.components.clone()),
+    };
+    let score = themis_score::score(&input)?;
+    Ok((record, l, score))
+}
+
+pub fn rescore(repo: &Path, path: &Path) -> Result<ExitCode> {
+    let (record, l, score) = rescore_run(repo, path)?;
+    let dir = RunDir::open(path)?;
+    write_outputs(repo, &dir, &record, &l, &score, None)?;
+    println!("{}: {}", repo::rel(repo, path), score.status.as_str());
+    Ok(ExitCode::SUCCESS)
+}
