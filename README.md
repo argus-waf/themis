@@ -1,6 +1,6 @@
 # Themis, the Argus benchmark
 
-Themis measures how well a web application firewall (WAF) stops attacks without blocking real customers. It sends every WAF the same 188,145 HTTP requests, records each answer, and turns the answers into one accuracy number, **the Themis score**, with the plain rates beside it: TPR, FPR and balanced accuracy. A second figure, kept apart from the score, says how fast the WAF is next to CRS PL1 timed on the same machine.
+Themis measures how well a web application firewall (WAF) stops attacks without blocking real customers. It sends every WAF the same 729,579 HTTP requests, among them half of open-appsec's well-known WAF Comparison Project, records each answer, and turns the answers into one accuracy number, **the Themis score**, with the plain rates beside it: TPR, FPR and balanced accuracy. A second figure, kept apart from the score, says how fast the WAF is next to CRS PL1 timed on the same machine.
 
 It was built for Argus's two models and the pipeline they form (Titan, Hermes and Argus), and it tests any other WAF the same way. Every run is written into this repo under `results/`, so one report can put every WAF side by side.
 
@@ -46,10 +46,12 @@ A request the WAF lets through reaches the origin, which answers 200 with a head
 | Rust, installed with [rustup](https://rustup.rs) | builds Themis. `rust-toolchain.toml` pins the version, and rustup installs it on the first build | `cargo --version` prints a version |
 | a C compiler: the Visual Studio C++ build tools on Windows (rustup's installer offers them), the Xcode command line tools on macOS, `gcc` or `clang` on Linux | some of Themis's libraries compile C code | step 1 builds |
 | the WAF under test, installed, with an upstream you can point at an address you choose | the subject | its own docs |
+| for the WCP, which every run includes by default: Python 3.12, exactly that version | builds the WCP's requests with the WCP's own HTTP client, so they match what the WCP sends byte for byte | `python3.12 --version`, or `py -3.12 --version` on Windows |
+| for the WCP: about 10 GB of free disk | the WCP's data | `themis wcp import` checks it |
 | Chrome or Edge | prints the PDF report | step 7 |
 | only for step 6: Go, and a machine you can leave idle | builds the CRS PL1 reference, and timing needs a quiet machine | `go version` |
 
-**Check:** every row's check passes, except step 6's when you will skip it.
+**Check:** every row's check passes. The exceptions: step 6's row when you will skip that step, and the two WCP rows when you will run with `--no-wcp`.
 
 ### Step 1. Build Themis
 
@@ -72,6 +74,18 @@ themis fetch
 It downloads data 1, the sets every run reads, into `data/` (git ignores it) and checks each file's sha256.
 
 **Check:** it ends by reporting that every file matches.
+
+Then build the WCP's half, which every run includes by default:
+
+```
+themis wcp import
+```
+
+It downloads the WCP's data from open-appsec's own servers, then builds the 541,434 requests exactly as the WCP's client sends them, in a Python environment it creates with the WCP's pinned libraries. It takes a while: the download is several gigabytes. Themis never ships this data itself; every machine builds its own copy from the source, and the check proves all the copies are identical.
+
+**Check:** it ends by reporting that the built set's digest matches the one in data 1's manifest.
+
+Skip `themis wcp import` only when your human has decided to leave the WCP out. Then add `--no-wcp` to step 5's command.
 
 ### Step 3. Describe your WAF
 
@@ -114,7 +128,8 @@ themis run --waf open-appsec --url http://127.0.0.1:8080 --origin 0.0.0.0:9000 -
 ```
 
 - **`--label`** names this configuration, such as the profile, and becomes part of the run's folder name.
-- It runs the probes, then sends all four sets: 188,145 requests. At 1,000 requests a second that is about 3 minutes; a slower WAF takes longer. Leave the machine and the WAF alone while it runs.
+- It runs the probes, then sends all five sets: 729,579 requests. At 1,000 requests a second that is about 12 minutes; a slower WAF takes longer.
+- **`--no-wcp`** leaves the WCP out: 188,145 requests, about 3 minutes at that rate. The run is still valid, and its report says the WCP wasn't run. Leave the machine and the WAF alone while it runs.
 - It writes `results/open-appsec/<date>-critical/`.
 
 **Check:** the last lines print the run folder and `status: complete`. Any other status is in [When something fails](#when-something-fails).
@@ -169,7 +184,12 @@ Stage only your WAF's folder. Files outside it (`results/index.json`, the leader
 - **F, real requests blocked,** is the share of crawl3-check's real browsing requests the WAF blocks.
 - **Reading it:** 100 means every attack stopped and no customer blocked. Blocking 1 customer request in 1,000 costs 1% of the score, 1 in 100 costs 9%, and 1 in 10 costs half.
 
-**Beside it**, never folded in: TPR, FPR, TNR and balanced accuracy overall and per set, R by location and by attack class, the number of sites with any false alarm, and each set's own breakdowns.
+**The WCP block** sits right under the score in every run that included the WCP. The WAF Comparison Project is open-appsec's public benchmark, which open-appsec publishes results on for many WAFs. Themis runs the half of it Argus's models are developed on and prints balanced accuracy, TPR and FPR with recall per attack class, in two views:
+
+- **Themis view:** the score's rules. Unanswered requests and undeclared rejections count as wrong.
+- **WCP view:** answered requests only, with a rejection counted as a pass, the way the WCP counts. Use this view beside the WCP's published table. That table covers the whole WCP, so the two are close relatives, not the same measurement.
+
+**Beside them**, never folded in: TPR, FPR, TNR and balanced accuracy overall and per set, R by location and by attack class, the number of sites with any false alarm, and each set's own breakdowns.
 
 **Intervals** are 95%, from seeded bootstraps that redraw sites and payloads, so the same answers give the same interval on any machine.
 
@@ -195,7 +215,7 @@ Stage only your WAF's folder. Files outside it (`results/index.json`, the leader
 | crawl3-check | 124,984 | real browsing traffic from 446 sites that Argus's models never trained or calibrated on, recorded 2026-11-28 and frozen the next day | F, in the score. Totals only |
 | gate | 10,538 | one benign or attack value per request, by attack family. 16 rows hold a byte no HTTP client can send and count as missed for every WAF | beside the score |
 | placed-twin | 28,729 | Argus's own test attacks placed into its own crawl, the mirror of placed-eval. It favours Argus's models, and the report says so | beside the score |
-| wcp-diag | 541,434 | the half of the WCP that Argus develops on, built locally from the WCP's public repo. Optional, and not needed for a submission: see [docs/RUNBOOK.md](docs/RUNBOOK.md#import-the-wcp) | beside the score |
+| wcp-diag | 541,434 | the half of the WCP that Argus's models are developed on, built on each machine by `themis wcp import`. The other half is sealed | the WCP block, in every run unless `--no-wcp` |
 | themis-speed-1 | 3,000 | 2,000 browsing and 1,000 attack requests | speed only |
 
 ## When something fails
@@ -203,10 +223,13 @@ Stage only your WAF's folder. Files outside it (`results/index.json`, the leader
 | symptom | likely cause | what to do |
 |---|---|---|
 | `cargo install` fails compiling a C library | no C compiler | install the one for your system from step 0, then rerun step 1 |
+| `themis wcp import` refuses the Python | it isn't 3.12, or an extra compression library would change the requests' headers | install Python 3.12 and point at it with `--python <path>`, then rerun |
+| `themis wcp import` reports a digest or sha256 mismatch | a download was cut short, or the WCP's published files changed | rerun it once; if it still differs, stop and report it. A mismatched copy can't be used |
 | `themis fetch` can't reach the release | `gh` isn't signed in, or the account can't read `argus-hq/argus-themis` | `gh auth status`; ask your human for access |
 | the benign probe is blocked | the WAF blocks everything from this client, or the block statuses in `WAF.toml` include the origin's 200 | check the WAF's log for why, fix its configuration (rule 2: before any run), rerun step 4 |
 | the attack probe is allowed | the WAF is in a detect-only or learning-only mode, or isn't in the path | switch it to its blocking mode, record that in `WAF.toml`, rerun step 4 |
 | the nonce doesn't come back | the WAF's upstream isn't Themis's origin, or the WAF serves cached or synthetic answers | fix the upstream address, turn off response caching, rerun step 4 |
+| `themis run` stops before sending, saying the WCP isn't built | step 2's `themis wcp import` didn't run or didn't finish | run it, or pass `--no-wcp` if your human chose to leave the WCP out |
 | `status: degraded` | the WAF dropped or stalled requests: usually rate limiting, a connection limit, or the WAF running out of resources | check the run's unanswered counts by kind in `report.md`, turn off volume-based features (and record it), give the WAF more resources, then run again with a new label. Keep the degraded run |
 | `status: subject_down` | the WAF stopped answering mid-run | bring it back, then run again with a new label |
 | `themis speed` refuses a busy machine | something else is using the CPU | close it and retry. Use `--allow-busy` only if your human says so; that reading never counts |
