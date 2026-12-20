@@ -7,7 +7,8 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail, ensure};
 use themis_core::{
-    Declared, Environment, LookPermit, Outcome, Policy, Requests, Role, SetClass, SetTable, SubjectEnv, Verdict,
+    Declared, Environment, LookPermit, Outcome, Policy, Requests, Role, SetClass, SetTable, SubjectEnv, Unanswered,
+    Verdict,
 };
 use themis_data::{Manifest, SetEntry, read_table_entry, read_wire};
 use themis_decisions::{CascadeBreakdown, Keep, SetDecisions, compose};
@@ -677,6 +678,13 @@ pub fn run(repo: &Path, a: &RunArgs) -> Result<ExitCode> {
                 seconds: secs,
                 replay: replay_json,
             });
+            let unsendable = decisions.unanswered.iter().filter(|(_, k)| *k == Unanswered::Unsendable).count();
+            if unsendable > 0 {
+                record.notes.push(format!(
+                    "{}: {unsendable} requests could not be put on the wire and count as unanswered",
+                    entry.name
+                ));
+            }
             done.push(Done { entry: entry.clone(), table, decisions, stage1, breakdown });
             if let Some(why) = stopped {
                 subject_down = Some(format!("{}: {why}", entry.name));
