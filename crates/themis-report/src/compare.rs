@@ -154,13 +154,11 @@ pub(crate) fn short_machine(machine: &str) -> String {
 /// a published WAF's name short enough to sit beside its dot - "open-appsec critical", "ModSecurity CRS"
 pub(crate) fn short_name(name: &str) -> String {
     let setting = name.rsplit(" - ").next().and_then(|t| t.split_whitespace().next()).unwrap_or("").to_lowercase();
-    if name.contains("open-appsec") {
-        format!("open-appsec {setting}")
-    } else if name.contains("ModSecurity") && name.contains("CRS") {
-        "ModSecurity CRS".into()
-    } else {
-        name.split(" - ").next().unwrap_or(name).to_string()
+    if name.contains("ModSecurity") && name.contains("CRS") {
+        return "ModSecurity CRS".into();
     }
+    let product = if name.contains("open-appsec") { "open-appsec" } else { name.split(" - ").next().unwrap_or(name) };
+    if setting.is_empty() || !name.contains(" - ") { product.to_string() } else { format!("{product} {setting}") }
 }
 
 fn has_set(run: &RunSummary, name: &str) -> bool {
@@ -541,10 +539,12 @@ impl Comparison {
         if dots.len() < 2 {
             return None;
         }
-        let mut by_ba: Vec<usize> = (0..dots.len()).collect();
-        by_ba.sort_by(|&a, &b| dots[b].0.total_cmp(&dots[a].0));
-        for &i in by_ba.iter().take(3) {
-            dots[i].1.labelled = true;
+        for hollow in [false, true] {
+            let mut by_ba: Vec<usize> = (0..dots.len()).filter(|&i| dots[i].1.hollow == hollow).collect();
+            by_ba.sort_by(|&a, &b| dots[b].0.total_cmp(&dots[a].0));
+            for &i in by_ba.iter().take(3) {
+                dots[i].1.labelled = true;
+            }
         }
         let dots: Vec<Dot> = dots.into_iter().map(|(_, d)| d).collect();
         Some(Block::Chart {

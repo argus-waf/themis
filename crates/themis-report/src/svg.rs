@@ -560,7 +560,7 @@ pub fn rate_scatter(title: &str, dots: &[Dot], legend: &[(bool, &str)]) -> Strin
     }
     let mut unplaced = Vec::new();
     for dot in dots.iter().filter(|d| d.labelled) {
-        if !place_label(&mut s, &mut taken, (x(dot.x), y(dot.y)), &dot.name, (width, top - 20.0, top + ph)) {
+        if !place_label(&mut s, &mut taken, (x(dot.x), y(dot.y)), &dot.name, (width, top - 26.0, top + ph)) {
             unplaced.push(dot.name.clone());
         }
     }
@@ -605,9 +605,9 @@ fn place_label(
         spots.extend([
             (px + 9.0 + d, py + 4.0, "start"),
             (px - 9.0 - d, py + 4.0, "end"),
-            (px + 8.0, py - 8.0 - d, "start"),
+            (px + 8.0, py - 9.0 - d, "start"),
             (px + 8.0, py + 17.0 + d, "start"),
-            (px - 8.0, py - 8.0 - d, "end"),
+            (px - 8.0, py - 9.0 - d, "end"),
             (px - 8.0, py + 17.0 + d, "end"),
         ]);
     }
@@ -619,10 +619,20 @@ fn place_label(
     let clear = |b: &(f64, f64, f64, f64), taken: &[(f64, f64, f64, f64)]| {
         taken.iter().all(|t| b.2 < t.0 || b.0 > t.2 || b.3 < t.1 || b.1 > t.3)
     };
-    let Some(spot) = spots.iter().find(|sp| inside(&boxed(sp)) && clear(&boxed(sp), taken)) else {
+    let Some(at) = spots.iter().position(|sp| inside(&boxed(sp)) && clear(&boxed(sp), taken)) else {
         return false;
     };
-    taken.push(boxed(spot));
+    let spot = &spots[at];
+    let b = boxed(spot);
+    taken.push(b);
+    // a name pushed off its dot gets a leader line, so it never reads as the label of a nearer dot
+    if at >= 6 {
+        let (lx, ly) = (px.clamp(b.0, b.2), py.clamp(b.1, b.3));
+        let _ = write!(
+            s,
+            r#"<line x1="{px:.1}" y1="{py:.1}" x2="{lx:.1}" y2="{ly:.1}" stroke="{MUTED}" stroke-width="0.75"/>"#
+        );
+    }
     let _ = write!(
         s,
         r#"<text x="{:.1}" y="{:.1}" fill="{INK}" stroke="{SURFACE}" stroke-width="3" stroke-linejoin="round" paint-order="stroke" text-anchor="{}">{}</text>"#,
