@@ -311,6 +311,8 @@ pub fn index(repo: &Path) -> Result<ExitCode> {
          developed on the attack sets. `themis compare` sets the newest runs side by side.\n",
     );
     let f = |x: Option<f64>| x.map_or("-".to_string(), |v| format!("{v:.1}"));
+    let references: Vec<String> =
+        sorted.iter().filter_map(|r| crate::speed::speed_of(&repo.join(&r.path)).map(|sp| sp.reference)).collect();
     let mut group = None;
     for r in &sorted {
         let g = lineup.iter().find(|s| s.waf == r.waf).map_or("Other", |s| s.group.as_str());
@@ -320,26 +322,60 @@ pub fn index(repo: &Path) -> Result<ExitCode> {
             ));
             group = Some(g);
         }
-        let speed = crate::speed::speed_of(&repo.join(&r.path))
-            .map_or_else(|| "-".to_string(), |sp| themis_report::pace_vs(sp.ratio.p50.value, &sp.reference));
+        let speed = match crate::speed::speed_of(&repo.join(&r.path)) {
+            Some(sp) => themis_report::pace_vs(sp.ratio.p50.value, &sp.reference),
+            None if references.contains(&r.waf) => "reference".into(),
+            None => "-".into(),
+        };
+        let interval = match (r.ts_lo, r.ts_hi) {
+            (Some(lo), Some(hi)) => format!("[{lo:.1}, {hi:.1}]"),
+            _ => "-".into(),
+        };
         md.push_str(&format!(
-            "| {} | [{}]({}) | {} | {} | [{}, {}] | {speed} |\n",
+            "| {} | [{}]({}) | {} | {} | {interval} | {speed} |\n",
             lineup
                 .iter()
                 .find(|s| s.waf == r.waf)
                 .filter(|s| !s.label.is_empty())
                 .map_or(r.waf.as_str(), |s| s.label.as_str()),
             r.run_id,
-            r.path,
-            r.status,
+            r.path.strip_prefix("results/").unwrap_or(&r.path),
+            scoring_status(&repo.join(&r.path), &r.status),
             f(r.ts),
-            f(r.ts_lo),
-            f(r.ts_hi)
         ));
     }
     std::fs::write(root.join("LEADERBOARD.md"), md)?;
     println!("results/index.json and results/LEADERBOARD.md: {} runs", rows.len());
     Ok(ExitCode::SUCCESS)
+}
+
+/// what the score made of a run - "scored", "partial - no crawl3-check read", "flagger - no score" - read off its
+/// score.json, with the run's own status when there is none
+fn scoring_status(run: &Path, run_status: &str) -> String {
+    let Some(s) =
+        std::fs::read(run.join("score.json")).ok().and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok())
+    else {
+        return run_status.to_string();
+    };
+    if s.pointer("/subject/role").and_then(|v| v.as_str()) == Some("flagger") {
+        return "flagger - no score".into();
+    }
+    let read: Vec<&str> = s
+        .get("sets")
+        .and_then(|v| v.as_array())
+        .map(|a| a.iter().filter_map(|x| x.get("name").and_then(|n| n.as_str())).collect())
+        .unwrap_or_default();
+    let beside = run_status.strip_prefix("complete").unwrap_or("");
+    match s.get("status").and_then(|v| v.as_str()) {
+        Some("scored") => format!("scored{beside}"),
+        Some("partial") => {
+            let missing: Vec<&str> =
+                ["placed-eval", "crawl3-check"].into_iter().filter(|n| !read.contains(n)).collect();
+            format!("partial - no {} read", missing.join(" or "))
+        }
+        Some("degraded") => "degraded - no score".into(),
+        _ => run_status.to_string(),
+    }
 }
 
 pub fn ledger_verify(repo: &Path) -> Result<ExitCode> {
@@ -373,4 +409,28 @@ pub fn cascade(listen: &str, flagger: &str, decider: &str) -> Result<ExitCode> {
         anyhow::Ok(())
     })?;
     Ok(ExitCode::SUCCESS)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_leaderboard_says_what_the_score_made_of_a_run() {
+        let dir = std::env::temp_dir().join(format!("themis-status-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let status = |score: serde_json::Value, run: &str| {
+            std::fs::write(dir.join("score.json"), score.to_string()).unwrap();
+            scoring_status(&dir, run)
+        };
+        let set = |n: &str| serde_json::json!({ "name": n });
+        let decider = serde_json::json!({ "role": "decider" });
+        let partial = serde_json::json!({ "subject": decider, "status": "partial", "sets": [set("placed-eval")] });
+        assert_eq!(status(partial, "complete"), "partial - no crawl3-check read");
+        let flagger = serde_json::json!({ "subject": { "role": "flagger" }, "status": "partial", "sets": [] });
+        assert_eq!(status(flagger, "complete"), "flagger - no score");
+        let scored = serde_json::json!({ "subject": decider, "status": "scored", "sets": [] });
+        assert_eq!(status(scored, "complete, wcp-diag degraded"), "scored, wcp-diag degraded");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 }
