@@ -225,8 +225,8 @@ pub struct Submitted {
 }
 
 /// pushes the run folder to run/<waf>/<run-id> - a new branch from origin/main, or a commit on top of the branch when
-/// it is already there, as `themis speed` does after `themis run`. The ledger never rides along: the look door puts
-/// every line on main itself, and a branch's older copy would conflict with it
+/// it is already there, as `themis speed` does after `themis run`. An outside WAF's WAF.toml goes with it. The ledger
+/// never rides along: the look door puts every line on main itself, and a branch's older copy would conflict with it
 pub fn push_run(p: &Places, run: &Path) -> Result<Submitted> {
     let root = &p.root;
     let _lock = Lock::take(root)?;
@@ -266,6 +266,10 @@ pub fn push_run(p: &Places, run: &Path) -> Result<Submitted> {
     let built = (|| -> Result<String> {
         git_env(root, &env, &["read-tree", &parent])?;
         git_env(root, &env, &["add", "-A", "-f", "--", &rel])?;
+        let waf_toml = format!("results/{}/WAF.toml", record.waf);
+        if root.join(&waf_toml).is_file() {
+            git_env(root, &env, &["add", "-f", "--", &waf_toml])?;
+        }
         git_env(root, &env, &["write-tree"])
     })();
     let _ = std::fs::remove_file(&index);
@@ -509,6 +513,7 @@ mod tests {
         let p = &c[0];
         let main = sh(&p.root, &["rev-parse", "HEAD"]);
         let dir = sealed_run(p, "alpha");
+        std::fs::write(p.results().join("alpha").join("WAF.toml"), "name = \"alpha\"\n").unwrap();
         let s = push_run(p, &dir.path).unwrap();
         let branch = format!("run/alpha/{}", dir.id);
         assert_eq!(s.branch, branch);
@@ -517,6 +522,7 @@ mod tests {
         assert!(on(&branch).starts_with(s.commit.as_deref().unwrap()));
         let rel = format!("results/alpha/{}", dir.id);
         let files = sh(&p.root, &["ls-tree", "-r", "--name-only", s.commit.as_deref().unwrap()]);
+        assert!(files.contains("results/alpha/WAF.toml"), "{files}");
         assert!(files.contains(&format!("{rel}/run.json")) && files.contains("results/ledger.jsonl"), "{files}");
         assert_eq!(sh(&p.root, &["rev-parse", "HEAD"]), main, "the clone's own branch never moves");
         assert_eq!(

@@ -176,7 +176,8 @@ pub fn verify(p: &Places, data_only: bool, only: &[PathBuf], skip_missing: bool)
         let runs = if only.is_empty() {
             themis_results::runs(&p.root)?
         } else {
-            only.iter().map(|r| if r.is_absolute() { r.clone() } else { p.root.join(r) }).collect()
+            let here = std::env::current_dir()?;
+            only.iter().map(|r| if r.is_absolute() { r.clone() } else { here.join(r) }).collect()
         };
         for run in runs {
             let rel = p.rel(&run);

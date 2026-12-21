@@ -4,3 +4,5 @@
 .DS_Store
 *.swp
 __pycache__/
+# a machine with no results repo keeps its runs here - ours go to the results repo's clone
+/results/
