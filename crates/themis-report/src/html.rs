@@ -59,6 +59,7 @@ h3 {{ font-size: 18px; }}
 p {{ margin: 0.5em 0; }}
 .kicker {{ color: var(--accent); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; font-size: 12px; margin: 0 0 4px; }}
 .byline {{ color: var(--muted); }}
+.lead {{ font-size: 17px; margin: 4px 0 10px; }}
 .meta {{ color: var(--muted); font-size: 13px; }}
 .callout {{ background: var(--card); border-left: 3px solid var(--accent); padding: 10px 14px; font-weight: 600; }}
 .hero {{ display: grid; grid-template-columns: 1.3fr 1fr 1fr 1fr; gap: 10px; margin: 18px 0; }}

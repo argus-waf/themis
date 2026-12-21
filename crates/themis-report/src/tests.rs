@@ -104,7 +104,8 @@ fn the_comparison_ranks_by_score_and_prices_the_flagger() {
     assert!(md.contains(&format!("Hermes {verb} {gap:.1} points against Titan alone")), "{md}");
     assert!(md.contains("## Flaggers") && md.contains("| Hermes |"), "a flagger gets its own table");
     assert!(md.contains("## Not run yet") && md.contains("| CRS PL4 | results/crs-pl4 |"));
-    assert!(md.contains("not run by Themis"));
+    assert!(md.contains("are never ranked with them"));
+    assert!(!md.contains("> Published by"), "the caveat is said once, under the table");
 }
 
 #[test]
@@ -174,7 +175,12 @@ fn the_runs_table_is_short_and_the_reference_names_itself() {
     runs[0].environment.machine.cpu = "Intel(R) Core(TM) i7-8700K CPU @ 3.70GHz".into();
     let c = lineup(&runs);
     let md = c.markdown();
-    assert!(md.contains("| WAF | run | runner | machine | Themis |\n"), "no started column");
+    assert!(md.contains("| WAF | run | runner | started | machine | Themis |\n"), "{md}");
+    let html = c.html();
+    assert!(
+        html.contains("first\u{2060}-\u{2060}read") || !html.contains("first-read"),
+        "a run breaks only at a slash"
+    );
     assert!(md.contains("| Intel Core i7-8700K CPU @ 3.70GHz, a test GPU |"), "{md}");
     assert!(!md.contains("threads |"));
     let row = md.lines().find(|l| l.contains("| CRS PL1 |") && l.contains("%")).unwrap();
@@ -329,4 +335,24 @@ fn a_group_header_keeps_its_first_rows_and_notes_print_once() {
     assert_eq!(crate::fmt::key("user_agent"), "user-agent");
     assert_eq!(crate::fmt::key("user agent"), "user-agent");
     assert_eq!(crate::fmt::key("code_injection"), "code injection");
+}
+
+#[test]
+fn the_comparison_leads_with_one_line_and_bolds_only_two_sided_tables() {
+    let runs = runs();
+    let c = lineup(&runs);
+    let lead = c.lead().unwrap();
+    assert!(lead.contains(" at ") && lead.contains("The best outside WAF"), "{lead}");
+    let md = c.markdown();
+    let ba = md.find("### Balanced accuracy (BA) by set").unwrap();
+    let tpr = md.find("### Attacks blocked (TPR) by set").unwrap();
+    let fpr = md.find("### False alarms (FPR) by set").unwrap();
+    let r = md.find("### R by attack class").unwrap();
+    assert!(ba < tpr && tpr < fpr && fpr < r);
+    assert!(md[ba..tpr].contains("**"), "BA keeps bold-best");
+    assert!(!md[tpr..r].contains("**"), "one-sided tables have no bold");
+    assert!(md[r..].contains("**"));
+    assert!(!md.contains("Degraded: over 0.1% of wcp-diag"), "the caption only with a marked row");
+    let one = Comparison::new(vec!["Argus".into()], vec![entry(&runs[1], "argus", "Argus")], None, "x".into());
+    assert!(one.lead().is_none());
 }

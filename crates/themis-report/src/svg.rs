@@ -385,7 +385,7 @@ pub fn scatter(title: &str, points: &[Point]) -> String {
                 taken.push(boxed(spot));
                 let _ = write!(
                     s,
-                    r#"<text x="{:.1}" y="{:.1}" fill="{INK}" text-anchor="{}">{}</text>"#,
+                    r#"<text x="{:.1}" y="{:.1}" fill="{INK}" stroke="{SURFACE}" stroke-width="3" stroke-linejoin="round" paint-order="stroke" text-anchor="{}">{}</text>"#,
                     spot.0,
                     spot.1,
                     spot.2,

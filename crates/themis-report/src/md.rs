@@ -2,7 +2,7 @@ use crate::RunSummary;
 use crate::doc::{self, Block, byline};
 
 fn cell(s: &str) -> String {
-    s.replace('|', "\\|").replace('\n', " ")
+    s.replace('|', "\\|").replace('\n', " ").replace(['\u{2060}', '\u{200b}'], "").replace('\u{a0}', " ")
 }
 
 fn table(out: &mut String, head: &[String], rows: &[Vec<String>], note: &Option<String>) {

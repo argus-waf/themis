@@ -7,7 +7,7 @@ use std::fmt::Write;
 use serde::{Deserialize, Serialize};
 use themis_core::Role;
 use themis_metrics::Rate;
-use themis_score::{SetScore, Status};
+use themis_score::{Figure, SetScore, Status};
 
 use crate::RunSummary;
 use crate::doc::{Block, Shaded, counted, short_hashes};
@@ -93,6 +93,8 @@ pub fn balanced(n: usize, max: usize) -> Vec<(usize, usize)> {
 /// the headline's speed cell - against CRS PL1 it needs no name, against any other reference it says which
 /// the WAF every speed column is read against - its own row says so rather than showing no reading
 const SPEED_REFERENCE: &str = "crs-pl1";
+/// the subjects Argus builds - every other family is an outside WAF
+const ARGUS_FAMILY: [&str; 4] = ["argus", "argus-served", "titan", "hermes"];
 
 fn speed_cell(e: &Entry, r: &RunSummary) -> String {
     match &r.speed {
@@ -109,6 +111,25 @@ fn most_common<'a>(values: impl Iterator<Item = &'a str>) -> Option<&'a str> {
         *n.entry(v).or_default() += 1;
     }
     n.into_iter().max_by_key(|(_, c)| *c).map(|(v, _)| v)
+}
+
+/// a run's start as a utc date and minute that never wraps - "2026-12-20 22:01Z"
+fn started(at: &str) -> String {
+    match at.get(..16) {
+        _ if at.is_empty() => "-".into(),
+        Some(t) if at.ends_with('Z') => unbroken(&format!("{}Z", t.replacen('T', " ", 1))),
+        _ => unbroken(at),
+    }
+}
+
+/// no line break inside - word joiners hold every hyphen and the space turns non-breaking
+fn unbroken(text: &str) -> String {
+    text.replace('-', "\u{2060}-\u{2060}").replace(' ', "\u{a0}")
+}
+
+/// a folder path that breaks only after a slash
+fn breaks_at_slash(path: &str) -> String {
+    path.split('/').map(unbroken).collect::<Vec<_>>().join("/\u{200b}")
 }
 
 fn has_set(run: &RunSummary, name: &str) -> bool {
@@ -209,16 +230,18 @@ pub fn flag(entries: &mut [Entry]) {
             if sp.cache_suspected {
                 why.push("cache suspected");
             }
-            if !sp.one_core {
-                why.push("as served, not one core");
-            }
             if sp.translated {
                 why.push("translated binary");
             }
-            if why.is_empty() {
+            if !sp.one_core {
+                let on = if s.subject.version.contains("cuda") { " on the GPU" } else { "" };
+                f.push(format!("speed timed as served{on} - {} on one core", reference_name(&sp.reference)));
+            } else if why.is_empty() {
                 why.push("see its notes");
             }
-            f.push(format!("speed not a headline reading - {}", why.join(", ")));
+            if !why.is_empty() {
+                f.push(format!("speed not a headline reading - {}", why.join(", ")));
+            }
         }
         e.flags = f;
     }
@@ -313,6 +336,17 @@ impl Comparison {
         )
     }
 
+    /// every TS-1 interval is approximate, so the tag tells no row apart and the note says it once
+    fn all_approximate(&self) -> bool {
+        let scored: Vec<bool> =
+            self.ranked().iter().filter_map(|(_, r)| r.score.headline.as_ref().map(|h| h.ts.approximate)).collect();
+        !scored.is_empty() && scored.iter().all(|&a| a)
+    }
+
+    fn ts(&self, f: &Figure) -> String {
+        if self.all_approximate() { points(&Figure { approximate: false, ..f.clone() }) } else { points(f) }
+    }
+
     fn headline(&self) -> Vec<Block> {
         let rows: Vec<Vec<String>> = self
             .ranked()
@@ -326,7 +360,7 @@ impl Comparison {
                     if s.headline.is_some() { (i + 1).to_string() } else { "-".into() },
                     e.label.clone(),
                     match &s.headline {
-                        Some(h) => points(&h.ts),
+                        Some(h) => self.ts(&h.ts),
                         None => format!("none - {}", s.status.as_str()),
                     },
                     s.recall.as_ref().and_then(|x| x.value.value).map(pct).unwrap_or_else(|| "-".into()),
@@ -339,12 +373,18 @@ impl Comparison {
             })
             .collect();
         vec![Block::Table {
-            head: ["#", "WAF", "TS-1 [95%]", "R", "F", "TPR", "FPR", "BA", "speed vs CRS PL1"].map(String::from).to_vec(),
+            head: ["#", "WAF", "TS-1 [95%]", "R", "F", "TPR", "FPR", "BA", "speed vs CRS PL1"]
+                .map(String::from)
+                .to_vec(),
             rows,
-            note: Some(
-                "Ranked by TS-1 = 100 R / (1 + 10 F). R is placed-eval's paired recall and F crawl3-check's false alarms per distinct request. TPR, FPR and BA pool placed-eval and crawl3-check per request. Speed compares p50 times with CRS PL1's on the same requests and machine: 4x slower takes four times as long, 2x faster half as long."
-                    .into(),
-            ),
+            note: Some(format!(
+                "Ranked by TS-1 = 100 R / (1 + 10 F). R is placed-eval's paired recall and F crawl3-check's false alarms per distinct request. TPR, FPR and BA pool placed-eval and crawl3-check per request.{} Speed compares p50 times with CRS PL1's on the same requests and machine: 4x slower takes four times as long, 2x faster half as long.",
+                if self.all_approximate() {
+                    " Every TS-1 interval here is approximate - fewer than 20 clusters carry an error."
+                } else {
+                    ""
+                }
+            )),
         }]
     }
 
@@ -358,7 +398,7 @@ impl Comparison {
                 Some(Bar {
                     label: e.label.clone(),
                     value: v,
-                    tip: points(&h.ts),
+                    tip: self.ts(&h.ts),
                     interval: h.ts.lo.zip(h.ts.hi),
                     color: Some(self.color(e)),
                 })
@@ -473,6 +513,7 @@ impl Comparison {
         rows: &[String],
         value: impl Fn(&RunSummary, &str) -> Option<f64>,
         up: bool,
+        bold: bool,
         note: &str,
     ) -> Vec<Block> {
         let cols: Vec<(&Entry, &RunSummary)> = self.deciders();
@@ -516,7 +557,7 @@ impl Comparison {
                             Some(v) => Shaded {
                                 text: if marked(r, key) { format!("{}*", pct(*v)) } else { pct(*v) },
                                 fill: Some(fill(if up { shade_up(*v) } else { shade_down(*v) }, up)),
-                                best: best.is_some_and(|b| (b - (v * 1e4).round() / 1e4).abs() < 1e-12),
+                                best: bold && best.is_some_and(|b| (b - (v * 1e4).round() / 1e4).abs() < 1e-12),
                             },
                         })
                         .collect();
@@ -535,6 +576,12 @@ impl Comparison {
     fn matrices(&self) -> Vec<Block> {
         let sets: Vec<String> = OPEN_SETS.iter().chain([&WCP_SET]).map(|s| s.to_string()).collect();
         let with_overall: Vec<String> = std::iter::once("overall".to_string()).chain(sets.iter().cloned()).collect();
+        let set_ba = |r: &RunSummary, key: &str| -> Option<f64> {
+            if key == "overall" {
+                return r.score.overall.as_ref()?.ba.value;
+            }
+            set_of(r, key)?.ba.value
+        };
         let set_rate = |r: &RunSummary, key: &str, tpr: bool| -> Option<f64> {
             if key == "overall" {
                 let o = r.score.overall.as_ref()?;
@@ -562,18 +609,28 @@ impl Comparison {
             r.score.recall.as_ref().map(|x| x.by_location.iter().map(|c| c.key.clone()).collect()).unwrap_or_default()
         });
         let mut out = vec![Block::Heading(2, "Side by side".into())];
-        out.push(Block::Para("Each column is one WAF in the lineup's order. Shading follows the value - darker is more attacks stopped in the first three tables and more false alarms in the second - on a log scale, so 99% and 99.9% look apart. The best of each row is bold. Intervals are in each run's own report.".into()));
+        out.push(Block::Para("Each column is one WAF in the lineup's order. Shading follows the value on a log scale, so 99% and 99.9% look apart - darker is better everywhere but in the false-alarm table, where darker is more false alarms. In the BA and R tables the best of each row is bold. Intervals are in each run's own report.".into()));
+        out.extend(self.matrix(
+            "Balanced accuracy (BA) by set",
+            &with_overall,
+            set_ba,
+            true,
+            true,
+            "BA is the mean of TPR and TNR on each set. A set with only benign rows has none.",
+        ));
         out.extend(self.matrix(
             "Attacks blocked (TPR) by set",
             &with_overall,
             |r, k| set_rate(r, k, true),
             true,
+            false,
             "overall pools placed-eval and crawl3-check per request. A set with no attack rows is left out.",
         ));
         out.extend(self.matrix(
             "False alarms (FPR) by set",
             &with_overall,
             |r, k| set_rate(r, k, false),
+            false,
             false,
             "Benign rows blocked, each row on its own. crawl3-check here counts every request, repeats included - F counts each distinct request once per site.",
         ));
@@ -582,12 +639,14 @@ impl Comparison {
             &classes,
             |r, k| r.score.recall.as_ref()?.by_class.iter().find(|c| c.key == k)?.rate.value,
             true,
+            true,
             "A placement counts as stopped only when it is blocked and its carrier sent alone is not.",
         ));
         out.extend(self.matrix(
             "R by location - placed-eval, paired",
             &locations,
             |r, k| r.score.recall.as_ref()?.by_location.iter().find(|c| c.key == k)?.rate.value,
+            true,
             true,
             "R is the plain mean of these seven.",
         ));
@@ -598,12 +657,9 @@ impl Comparison {
         let mut out = vec![Block::Heading(2, "The WCP".into())];
         let ran: Vec<(&Entry, &RunSummary)> =
             self.deciders().into_iter().filter(|(_, r)| r.score.wcp.themis.is_some()).collect();
+        let degraded = |r: &RunSummary| set_of(r, WCP_SET).is_some_and(|s| s.answers.degraded);
         let named = |e: &Entry, r: &RunSummary| {
-            if set_of(r, WCP_SET).is_some_and(|s| s.answers.degraded) {
-                format!("{} (degraded)", e.label)
-            } else {
-                e.label.clone()
-            }
+            if degraded(r) { format!("{} (degraded)", e.label) } else { e.label.clone() }
         };
         if ran.is_empty() {
             out.push(Block::Para(
@@ -644,17 +700,16 @@ impl Comparison {
                         ]
                     })
                     .collect(),
-                note: Some("Themis view: every row counts, an unanswered row or a rejection is wrong both ways. The WCP view leaves unanswered rows out and counts a rejection as a pass, as the WCP's own harness does. Not part of the Themis score. Degraded: over 0.1% of wcp-diag's rows unanswered.".into()),
+                note: Some(format!(
+                    "Themis view: every row counts, an unanswered row or a rejection is wrong both ways. The WCP view leaves unanswered rows out and counts a rejection as a pass, as the WCP's own harness does. Not part of the Themis score.{}",
+                    if ran.iter().any(|(_, r)| degraded(r)) { " Degraded: over 0.1% of wcp-diag's rows unanswered." } else { "" }
+                )),
             });
         }
         if let Some(p) = &self.published {
             let mut wafs = p.wafs.clone();
             wafs.sort_by(|a, b| b.ba.total_cmp(&a.ba));
             out.push(Block::Heading(3, format!("Published by the WCP's authors, {} edition", p.edition)));
-            out.push(Block::Callout(format!(
-                "Published by the WCP's authors - whole WCP, their harness, {} edition - not run by Themis.",
-                p.edition
-            )));
             out.push(Block::Chart {
                 svg: svg::bars(
                     "Balanced accuracy as the WCP's authors published it - not run by Themis",
@@ -801,10 +856,11 @@ impl Comparison {
                     e.label.clone(),
                     format!(
                         "{}{}",
-                        r.run.path.trim_start_matches("results/"),
+                        breaks_at_slash(r.run.path.trim_start_matches("results/")),
                         e.pinned.as_ref().map(|_| " (pinned)").unwrap_or("")
                     ),
                     if r.run.runner.is_empty() { "-".into() } else { r.run.runner.clone() },
+                    started(&r.run.started),
                     format!("{}{gpu}", m.cpu.replace("(R)", "").replace("(TM)", "")),
                     format!(
                         "{}{}",
@@ -824,7 +880,7 @@ impl Comparison {
         vec![
             Block::Heading(2, "The runs".into()),
             Block::Table {
-                head: ["WAF", "run", "runner", "machine", "Themis"].map(String::from).to_vec(),
+                head: ["WAF", "run", "runner", "started", "machine", "Themis"].map(String::from).to_vec(),
                 rows,
                 note: Some("Every number comes from the run folder's score.json and speed.json, read as stored. Each run's own report holds its full environment.".into()),
             },
@@ -859,14 +915,47 @@ impl Comparison {
         out
     }
 
+    /// one line under the title, from the data - the top Argus row, the best outside WAF and CRS PL1
+    pub fn lead(&self) -> Option<String> {
+        if self.ran().len() < 2 {
+            return None;
+        }
+        let scored: Vec<(&Entry, f64)> =
+            self.ranked().into_iter().filter_map(|(e, r)| Some((e, r.score.headline.as_ref()?.ts.value?))).collect();
+        let ours = |e: &Entry| e.run.as_ref().is_some_and(|r| ARGUS_FAMILY.contains(&r.score.subject.family.as_str()));
+        let top = scored.iter().find(|(e, _)| ours(e));
+        let outside = scored.iter().find(|(e, _)| !ours(e));
+        let crs = scored
+            .iter()
+            .find(|(e, _)| e.waf == SPEED_REFERENCE)
+            .filter(|(c, _)| outside.is_none_or(|(o, _)| o.waf != c.waf));
+        let mut parts = Vec::new();
+        if let Some((e, v)) = top {
+            let verb = if scored.first().is_some_and(|(f, _)| f.waf == e.waf) { "leads at" } else { "scores" };
+            parts.push(format!("{} {verb} {v:.1}.", e.label));
+        }
+        match (outside, crs) {
+            (Some((o, ov)), Some((c, cv))) => {
+                parts.push(format!("The best outside WAF, {}, scores {ov:.1}, and {} {cv:.1}.", o.label, c.label))
+            }
+            (Some((o, ov)), None) => parts.push(format!("The best outside WAF, {}, scores {ov:.1}.", o.label)),
+            _ => {}
+        }
+        (!parts.is_empty()).then(|| parts.join(" "))
+    }
+
     pub fn markdown(&self) -> String {
-        format!("# Themis comparison\n\n{}", crate::md::render(&self.blocks()))
+        let lead = self.lead().map(|l| format!("{l}\n\n")).unwrap_or_default();
+        format!("# Themis comparison\n\n{lead}{}", crate::md::render(&self.blocks()))
     }
 
     pub fn html(&self) -> String {
         let mut body = String::from(
             r#"<section class="cover"><p class="kicker">Argus - Themis benchmark</p><h1>How the WAFs compare</h1>"#,
         );
+        if let Some(l) = self.lead() {
+            let _ = write!(body, r#"<p class="lead">{}</p>"#, esc(&l));
+        }
         let _ = write!(
             body,
             "<p>Every WAF read on the same requests and scored by one number, with the plain rates beside it. {}.</p>",
