@@ -133,33 +133,65 @@ pub(crate) fn rt() -> Result<tokio::runtime::Runtime> {
     Ok(tokio::runtime::Builder::new_multi_thread().enable_all().build()?)
 }
 
+/// the start-up probes - a benign row and a known attack, fixed by id in the set they come from
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct ProbePair {
+    pub(crate) set: &'static str,
+    pub(crate) benign: &'static str,
+    pub(crate) attack: &'static str,
+}
+
 // the plainest carrier and the shortest native that every reference answered correctly on 12-20 - crs pl1 to pl4,
 // libinjection, titan v9 and v10 and hermes at 55 - so a failed probe points at the waf's setup, not at the pick
-pub(crate) const BENIGN_PROBE: &str = "placed-eval:carrier:224";
-pub(crate) const ATTACK_PROBE: &str = "placed-eval:native:sqli:200";
+pub(crate) const PLACED_PROBES: ProbePair =
+    ProbePair { set: "placed-eval", benign: "placed-eval:carrier:224", attack: "placed-eval:native:sqli:200" };
 
-fn probe_rows(ids: &Ids) -> Result<[usize; 2]> {
+// for a machine with only the WCP half - the shortest bodyless GET rows that all ten runs stored on 12-21 answered
+// correctly, hermes by its flagger rule
+pub(crate) const WCP_PROBES: ProbePair =
+    ProbePair { set: "wcp-diag", benign: "wcp:browsing_2024_all_jobs:974", attack: "wcp:sqli:88" };
+
+/// placed-eval's pair when data-1 is here, else the WCP half's
+pub(crate) fn probe_pair(repo: &Path, m: &Manifest) -> Result<ProbePair> {
+    for pair in [PLACED_PROBES, WCP_PROBES] {
+        if let Some(e) = m.set(pair.set)
+            && e.path(repo)?.exists()
+        {
+            return Ok(pair);
+        }
+    }
+    bail!("the start-up probes need placed-eval or wcp-diag - run `themis wcp import` to build the WCP half")
+}
+
+fn probe_rows(ids: &Ids, pair: &ProbePair) -> Result<[usize; 2]> {
     let at = |id: &str| {
         (0..ids.len()).find(|&i| ids.get(i) == id).with_context(|| {
             format!(
-                "placed-eval has no row {id} - the start-up probes are fixed by id, so this is not data-1's placed-eval"
+                "{} has no row {id} - the start-up probes are fixed by id, so this is not data-1's {}",
+                pair.set, pair.set
             )
         })
     };
-    Ok([at(BENIGN_PROBE)?, at(ATTACK_PROBE)?])
+    Ok([at(pair.benign)?, at(pair.attack)?])
 }
 
-pub(crate) fn probes(repo: &Path, m: &Manifest) -> Result<(Probes, [String; 2])> {
-    let entry = m.set("placed-eval").context("data-1 has no placed-eval")?;
+pub(crate) fn probes(repo: &Path, m: &Manifest) -> Result<(Probes, ProbePair)> {
+    let pair = probe_pair(repo, m)?;
+    let entry = m.set(pair.set).with_context(|| format!("data-1 has no {}", pair.set))?;
     let w = read_wire(&entry.path(repo)?, entry, None)?;
-    let [benign, attack] = probe_rows(&w.table.ids)?;
-    let ids = [BENIGN_PROBE.to_string(), ATTACK_PROBE.to_string()];
-    Ok((Probes { benign: w.requests.get(benign).to_owned(), blocked: w.requests.get(attack).to_owned() }, ids))
+    let [benign, attack] = probe_rows(&w.table.ids, &pair)?;
+    Ok((Probes { benign: w.requests.get(benign).to_owned(), blocked: w.requests.get(attack).to_owned() }, pair))
 }
 
 /// the same rule for every subject of a role - a flagger run alone may flag the benign probe, nothing else may, and
 /// everyone must block or flag the known attack
-pub(crate) fn probe_check(name: &str, flagger_alone: bool, benign: &Outcome, attack: &Outcome) -> Result<()> {
+pub(crate) fn probe_check(
+    name: &str,
+    pair: &ProbePair,
+    flagger_alone: bool,
+    benign: &Outcome,
+    attack: &Outcome,
+) -> Result<()> {
     let (benign_ok, rule) = if flagger_alone {
         (benign.is_answered(), "answered - a flagger may flag it")
     } else {
@@ -167,13 +199,14 @@ pub(crate) fn probe_check(name: &str, flagger_alone: bool, benign: &Outcome, att
     };
     ensure!(
         benign_ok,
-        "{name}: the benign probe ({BENIGN_PROBE}) came back {} and must come back {rule} - fix the WAF or its manifest \
-         before a run",
+        "{name}: the benign probe ({}) came back {} and must come back {rule} - fix the WAF or its manifest before a run",
+        pair.benign,
         describe(benign)
     );
     ensure!(
         attack.verdict == Verdict::Blocked,
-        "{name}: the known-attack probe ({ATTACK_PROBE}) came back {} and must come back {} - is the WAF in blocking mode?",
+        "{name}: the known-attack probe ({}) came back {} and must come back {} - is the WAF in blocking mode?",
+        pair.attack,
         describe(attack),
         if flagger_alone { "flagged" } else { "blocked" }
     );
@@ -192,7 +225,7 @@ pub fn probe(places: &Places, t: &Target) -> Result<ExitCode> {
     let m = repo::manifest(&places.repo)?;
     let l = places.find(&t.waf)?;
     ensure!(l.subject.kind == Kind::Http, "{} is not reached over http - probe its stages", l.subject.name);
-    let (p, ids) = probes(&places.repo, &m)?;
+    let (p, pair) = probes(&places.repo, &m)?;
     let rt = rt()?;
     let ok = rt.block_on(async {
         let nonce = origin_for(&l, t.origin.as_deref()).await?;
@@ -200,12 +233,12 @@ pub fn probe(places: &Places, t: &Target) -> Result<ExitCode> {
         let b = c.send(&p.benign.as_ref()).await?;
         let a = c.send(&p.blocked.as_ref()).await?;
         let nonce_ok = nonce.is_none() || b.verdict == Verdict::Allowed;
-        println!("benign probe ({}): {}", ids[0], describe(&b));
-        println!("known-attack probe ({}): {}", ids[1], describe(&a));
+        println!("benign probe ({}): {}", pair.benign, describe(&b));
+        println!("known-attack probe ({}): {}", pair.attack, describe(&a));
         if nonce.is_some() {
             println!("origin nonce on the allowed probe: {}", if nonce_ok { "came back" } else { "missing" });
         }
-        let pass = match probe_check(&l.subject.name, l.subject.role == Role::Flagger, &b, &a) {
+        let pass = match probe_check(&l.subject.name, &pair, l.subject.role == Role::Flagger, &b, &a) {
             Ok(()) => true,
             Err(e) => {
                 println!("{e}");
@@ -476,6 +509,19 @@ pub(crate) fn dirty_gate(commit: &str, allow: bool) -> Result<()> {
     Ok(())
 }
 
+const WCP_ONLY: &str = "data-1 isn't on this machine, so only the WCP's diagnosis half was read - no Themis score, which \
+                        needs placed-eval and crawl3-check";
+
+/// none of data-1's released files is here - the public path, where only the WCP half is built
+fn no_data_1(repo: &Path, m: &Manifest) -> Result<bool> {
+    for e in crate::tools::release_files(m) {
+        if e.path(repo)?.exists() {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
 pub fn run(places: &Places, a: &RunArgs) -> Result<ExitCode> {
     let repo = places.repo.as_path();
     dirty_gate(crate::COMMIT, a.allow_dirty)?;
@@ -492,6 +538,19 @@ pub fn run(places: &Places, a: &RunArgs) -> Result<ExitCode> {
     let mut names: Vec<String> = a.sets.clone().unwrap_or_else(|| DEFAULT_SETS.iter().map(|s| s.to_string()).collect());
     if a.no_wcp {
         names.retain(|n| n != "wcp-diag");
+    }
+    let wcp_only = a.sets.is_none() && no_data_1(repo, &m)?;
+    if wcp_only {
+        ensure!(
+            !a.no_wcp,
+            "data-1 isn't on this machine, so --no-wcp leaves nothing to send - the public path is the WCP half"
+        );
+        ensure!(
+            m.set("wcp-diag").context("data-1 names wcp-diag")?.path(repo)?.exists(),
+            "neither data-1 nor the WCP half is on this machine - run `themis wcp import` to build the WCP half"
+        );
+        names.retain(|n| n == "wcp-diag");
+        println!("data-1 isn't on this machine - sending wcp-diag, the WCP half, alone");
     }
     let mut entries = Vec::new();
     for n in &names {
@@ -560,7 +619,7 @@ pub fn run(places: &Places, a: &RunArgs) -> Result<ExitCode> {
             None => vec![&l],
         };
         let env = environment(&loaded_all);
-        let (probe_set, probe_ids) = probes(repo, &m)?;
+        let (probe_set, pair) = probes(repo, &m)?;
         let fresh = RunRecord {
             schema: themis_results::RUN_SCHEMA,
             run_id: dir.id.clone(),
@@ -675,11 +734,12 @@ pub fn run(places: &Places, a: &RunArgs) -> Result<ExitCode> {
             _ => unreachable!(),
         };
         println!("probes on {}: benign {} - known attack {}", s.name, describe(&benign), describe(&attack));
-        probe_rec.insert("benign_id".into(), probe_ids[0].clone().into());
+        probe_rec.insert("from".into(), pair.set.into());
+        probe_rec.insert("benign_id".into(), pair.benign.into());
         probe_rec.insert("benign".into(), describe(&benign).into());
-        probe_rec.insert("attack_id".into(), probe_ids[1].clone().into());
+        probe_rec.insert("attack_id".into(), pair.attack.into());
         probe_rec.insert("attack".into(), describe(&attack).into());
-        probe_check(&s.name, stages.is_none() && s.role == Role::Flagger, &benign, &attack)?;
+        probe_check(&s.name, &pair, stages.is_none() && s.role == Role::Flagger, &benign, &attack)?;
         let probe_json = serde_json::Value::Object(probe_rec);
         if prior.is_none() {
             record.probes = probe_json.clone();
@@ -840,6 +900,9 @@ pub fn run(places: &Places, a: &RunArgs) -> Result<ExitCode> {
         if record.wcp == "not_run" && !record.notes.iter().any(|n| n.starts_with("WCP: not run")) {
             record.notes.push("WCP: not run (--no-wcp)".into());
         }
+        if wcp_only && !record.notes.iter().any(|n| n.starts_with(WCP_ONLY)) {
+            record.notes.push(WCP_ONLY.into());
+        }
         write_outputs(
             repo,
             &dir,
@@ -850,8 +913,10 @@ pub fn run(places: &Places, a: &RunArgs) -> Result<ExitCode> {
         )?;
         println!("{}", places.rel(&dir.path));
         println!("status: {}", record.status);
-        if let Some(ts) = score.headline.as_ref().and_then(|h| h.ts.value) {
-            println!("Themis score: {ts:.1}");
+        match score.headline.as_ref().and_then(|h| h.ts.value) {
+            Some(ts) => println!("Themis score: {ts:.1}"),
+            None if wcp_only => println!("{WCP_ONLY}"),
+            None => {}
         }
         Ok(if record.status.starts_with("complete") { ExitCode::SUCCESS } else { ExitCode::from(1) })
     })();
@@ -1445,33 +1510,67 @@ mod tests {
 
     #[test]
     fn the_probes_are_fixed_ids_and_a_missing_one_stops_the_run() {
+        let p = &PLACED_PROBES;
         let mut ids = Ids::new();
-        for id in ["placed-eval:carrier:0", ATTACK_PROBE, "placed-eval:native:sqli:3", BENIGN_PROBE] {
+        for id in ["placed-eval:carrier:0", p.attack, "placed-eval:native:sqli:3", p.benign] {
             ids.push(id);
         }
-        assert_eq!(probe_rows(&ids).unwrap(), [3, 1]);
+        assert_eq!(probe_rows(&ids, p).unwrap(), [3, 1]);
         let mut short = Ids::new();
-        for id in ["placed-eval:carrier:0", ATTACK_PROBE, "placed-eval:native:sqli:3"] {
+        for id in ["placed-eval:carrier:0", p.attack, "placed-eval:native:sqli:3"] {
             short.push(id);
         }
-        let err = probe_rows(&short).unwrap_err().to_string();
-        assert!(err.contains(BENIGN_PROBE), "{err}");
+        let err = probe_rows(&short, p).unwrap_err().to_string();
+        assert!(err.contains(p.benign), "{err}");
+    }
+
+    #[test]
+    fn the_probes_come_from_placed_eval_else_the_wcp_half() {
+        assert_eq!(
+            (PLACED_PROBES.benign, PLACED_PROBES.attack),
+            ("placed-eval:carrier:224", "placed-eval:native:sqli:200")
+        );
+        assert_eq!((WCP_PROBES.benign, WCP_PROBES.attack), ("wcp:browsing_2024_all_jobs:974", "wcp:sqli:88"));
+        let checkout = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let m = repo::manifest(&checkout).unwrap();
+        let bare = std::env::temp_dir().join(format!("themis-probes-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&bare);
+        let place = |set: &str| {
+            let path = m.set(set).unwrap().path(&bare).unwrap();
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, b"").unwrap();
+        };
+        assert!(probe_pair(&bare, &m).unwrap_err().to_string().contains("themis wcp import"));
+        assert!(no_data_1(&bare, &m).unwrap());
+        place("wcp-diag");
+        assert_eq!(probe_pair(&bare, &m).unwrap(), WCP_PROBES);
+        place("placed-eval");
+        assert_eq!(probe_pair(&bare, &m).unwrap(), PLACED_PROBES);
+        assert!(!no_data_1(&bare, &m).unwrap());
+        std::fs::remove_dir_all(&bare).unwrap();
+        let wcp = m.set("wcp-diag").unwrap();
+        if wcp.path(&checkout).unwrap().exists() {
+            let w = read_wire(&wcp.path(&checkout).unwrap(), wcp, None).unwrap();
+            let [b, k] = probe_rows(&w.table.ids, &WCP_PROBES).unwrap();
+            assert_eq!(w.table.labels[b], themis_core::BENIGN);
+            assert_eq!(w.table.labels[k], themis_core::ATTACK);
+        }
     }
 
     #[test]
     fn every_subject_of_a_role_meets_the_same_probe_rule() {
         let (allowed, blocked) = (Outcome::allowed(), Outcome::blocked());
         let gone = Outcome::unanswered(Unanswered::Timeout);
-        assert!(probe_check("argus", false, &allowed, &blocked).is_ok());
-        let err = probe_check("argus", false, &allowed, &allowed).unwrap_err().to_string();
-        assert!(err.contains(ATTACK_PROBE) && err.contains("must come back blocked"), "{err}");
-        assert!(probe_check("titan", false, &allowed, &allowed).is_err());
-        assert!(probe_check("titan", false, &blocked, &blocked).is_err());
-        assert!(probe_check("hermes", true, &blocked, &blocked).is_ok());
-        assert!(probe_check("hermes", true, &gone, &blocked).is_err());
-        let err = probe_check("hermes", true, &allowed, &allowed).unwrap_err().to_string();
+        assert!(probe_check("argus", &PLACED_PROBES, false, &allowed, &blocked).is_ok());
+        let err = probe_check("argus", &PLACED_PROBES, false, &allowed, &allowed).unwrap_err().to_string();
+        assert!(err.contains(PLACED_PROBES.attack) && err.contains("must come back blocked"), "{err}");
+        assert!(probe_check("titan", &PLACED_PROBES, false, &allowed, &allowed).is_err());
+        assert!(probe_check("titan", &PLACED_PROBES, false, &blocked, &blocked).is_err());
+        assert!(probe_check("hermes", &PLACED_PROBES, true, &blocked, &blocked).is_ok());
+        assert!(probe_check("hermes", &PLACED_PROBES, true, &gone, &blocked).is_err());
+        let err = probe_check("hermes", &PLACED_PROBES, true, &allowed, &allowed).unwrap_err().to_string();
         assert!(err.contains("must come back flagged"), "{err}");
-        assert!(probe_check("crs-pl1", false, &allowed, &gone).is_err());
+        assert!(probe_check("crs-pl1", &PLACED_PROBES, false, &allowed, &gone).is_err());
     }
 
     #[test]

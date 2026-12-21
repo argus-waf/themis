@@ -37,15 +37,17 @@ pub fn fetch(repo: &Path, tag: &str, release: &str) -> Result<ExitCode> {
         let dir = path.parent().context("a set file has a folder")?;
         std::fs::create_dir_all(dir)?;
         let name = path.file_name().and_then(|s| s.to_str()).context("a set file has a name")?;
-        let st = std::process::Command::new("gh")
+        let got = std::process::Command::new("gh")
             .args(["release", "download", tag, "-R", release, "-p", name, "-D"])
             .arg(dir)
             .arg("--clobber")
-            .status()
-            .context("running gh - install the GitHub CLI and sign in with access to the release's repo")?;
+            .env("GH_PROMPT_DISABLED", "1")
+            .output()
+            .context("running gh - install the GitHub CLI and sign in")?;
         ensure!(
-            st.success(),
-            "gh could not download {name} from {release} {tag} - pass --from owner/repo when it lives elsewhere"
+            got.status.success(),
+            "could not download {tag} from {release} - data-1's sets beyond the WCP half are shared with Argus's \
+             partners only, and the public path is the WCP half: `themis wcp import`, then `themis run`"
         );
         let got = themis_data::file_sha256(&path)?;
         if got == e.sha256 {
