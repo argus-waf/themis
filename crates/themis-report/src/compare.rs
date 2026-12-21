@@ -132,6 +132,25 @@ fn breaks_at_slash(path: &str) -> String {
     path.split('/').map(unbroken).collect::<Vec<_>>().join("/\u{200b}")
 }
 
+/// "Intel(R) Core(TM) i7-8700K CPU @ 3.70GHz" as "Intel Core i7-8700K"
+fn short_cpu(cpu: &str) -> String {
+    let cpu = cpu.replace("(R)", "").replace("(TM)", "");
+    let cut = cpu.find(" CPU").or_else(|| cpu.find(" @")).unwrap_or(cpu.len());
+    cpu[..cut].split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+fn short_gpu(gpu: &str) -> String {
+    gpu.replace("NVIDIA ", "").replace("GeForce ", "").trim().to_string()
+}
+
+/// a speed reading's machine line cut to its processor and graphics card
+pub(crate) fn short_machine(machine: &str) -> String {
+    let mut parts = machine.split(", ");
+    let cpu = short_cpu(parts.next().unwrap_or(machine));
+    let gpu = parts.find(|p| ["NVIDIA", "GeForce", "Radeon", "GPU"].iter().any(|k| p.contains(k))).map(short_gpu);
+    std::iter::once(cpu).chain(gpu).collect::<Vec<_>>().join(", ")
+}
+
 /// a published WAF's name short enough to sit beside its dot - "open-appsec critical", "ModSecurity CRS"
 pub(crate) fn short_name(name: &str) -> String {
     let setting = name.rsplit(" - ").next().and_then(|t| t.split_whitespace().next()).unwrap_or("").to_lowercase();
@@ -887,8 +906,17 @@ impl Comparison {
                 table: None,
             });
         }
+        let mut machines: Vec<&str> =
+            timed.iter().map(|(_, r)| r.speed.as_ref().expect("filtered").machine.as_str()).collect();
+        machines.sort();
+        machines.dedup();
+        let one_machine = (machines.len() == 1).then(|| machines[0].to_string());
+        let mut head = vec!["WAF", "p50", "reference p50", "speed [95%]", "machine", "reading"];
+        if one_machine.is_some() {
+            head.remove(4);
+        }
         out.push(Block::Table {
-            head: ["WAF", "p50", "reference p50", "speed [95%]", "machine", "reading"].map(String::from).to_vec(),
+            head: head.into_iter().map(String::from).collect(),
             rows: timed
                 .iter()
                 .map(|(e, r)| {
@@ -910,17 +938,23 @@ impl Comparison {
                     if sp.cache_suspected {
                         how.push("cache suspected");
                     }
-                    vec![
+                    let mut row = vec![
                         e.label.clone(),
-                        ms(sp.subject_latency.p50_ms),
-                        format!("{} {}", ms(sp.reference_latency.p50_ms), reference_name(&sp.reference)),
+                        unbroken(&ms(sp.subject_latency.p50_ms)),
+                        unbroken(&format!("{} {}", ms(sp.reference_latency.p50_ms), reference_name(&sp.reference))),
                         ratio,
-                        sp.machine.clone(),
                         how.join(", "),
-                    ]
+                    ];
+                    if one_machine.is_none() {
+                        row.insert(4, short_machine(&sp.machine));
+                    }
+                    row
                 })
                 .collect(),
-            note: Some("Each WAF is timed against the reference on its own machine in the same session, on themis-speed-1's 3,000 requests over one connection. Faster or slower is against the reference on the same machine, so it compares across machines; a time in ms does not. A faster WAF's interval is turned the same way: [1/hi, 1/lo] times faster.".into()),
+            note: Some(format!(
+                "Each WAF is timed against the reference on its own machine in the same session, on themis-speed-1's 3,000 requests over one connection.{} Faster or slower is against the reference on the same machine, so it compares across machines; a time in ms does not. A faster WAF's interval is turned the same way: [1/hi, 1/lo] times faster.",
+                one_machine.map(|m| format!(" All on {m}.")).unwrap_or_default()
+            )),
         });
         out
     }
@@ -956,7 +990,7 @@ impl Comparison {
             .map(|e| {
                 let r = e.run.as_ref().expect("ran");
                 let m = &r.environment.machine;
-                let gpu = m.gpus.first().map(|g| format!(", {}", g.name)).unwrap_or_default();
+                let gpu = m.gpus.first().map(|g| short_gpu(&g.name)).filter(|g| !g.is_empty());
                 vec![
                     e.label.clone(),
                     format!(
@@ -966,7 +1000,7 @@ impl Comparison {
                     ),
                     if r.run.runner.is_empty() { "-".into() } else { r.run.runner.clone() },
                     started(&r.run.started),
-                    format!("{}{gpu}", m.cpu.replace("(R)", "").replace("(TM)", "")),
+                    std::iter::once(short_cpu(&m.cpu)).chain(gpu).collect::<Vec<_>>().join(", "),
                     format!(
                         "{}{}",
                         r.score.themis_version,

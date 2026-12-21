@@ -181,7 +181,13 @@ fn the_runs_table_is_short_and_the_reference_names_itself() {
         html.contains("first\u{2060}-\u{2060}read") || !html.contains("first-read"),
         "a run breaks only at a slash"
     );
-    assert!(md.contains("| Intel Core i7-8700K CPU @ 3.70GHz, a test GPU |"), "{md}");
+    assert!(md.contains("| Intel Core i7-8700K, a test GPU |"), "{md}");
+    assert_eq!(
+        super::compare::short_machine(
+            "Intel(R) Core(TM) i7-8700K CPU @ 3.70GHz, 6 cores, 32 GB, windows 11, NVIDIA GeForce RTX 4060 Ti"
+        ),
+        "Intel Core i7-8700K, RTX 4060 Ti"
+    );
     assert!(!md.contains("threads |"));
     let row = md.lines().find(|l| l.contains("| CRS PL1 |") && l.contains("%")).unwrap();
     assert!(row.ends_with("| reference |"), "{row}");
@@ -389,7 +395,8 @@ fn the_comparison_draws_the_butterfly_and_the_wcp_scatter() {
 #[test]
 fn a_run_without_crawl3_check_has_no_overall_row_anywhere() {
     let runs = runs();
-    let partial = runs.iter().find(|r| r.score.overall.is_some() && r.score.pooled().is_none()).expect("a partial sample");
+    let partial =
+        runs.iter().find(|r| r.score.overall.is_some() && r.score.pooled().is_none()).expect("a partial sample");
     let md = detailed_md(partial);
     assert!(!md.contains("| overall |"), "{md}");
     assert!(md.contains("No overall row - it needs both placed-eval and crawl3-check."));
