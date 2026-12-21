@@ -1225,6 +1225,8 @@ pub struct Rescored {
     pub carried: Vec<String>,
     /// a live pipeline's first stage, scored again from its own stored decisions
     pub stage1: Option<Stage1>,
+    /// sets the run read whose tables aren't on this machine - left out of the re-score and of the comparison
+    pub skipped: Vec<String>,
 }
 
 pub struct Stage1 {
@@ -1235,8 +1237,27 @@ pub struct Stage1 {
 
 impl Rescored {
     pub fn same(&self) -> bool {
-        self.score == self.old && self.stage1.as_ref().is_none_or(|s| s.score == s.old)
+        if self.skipped.is_empty() {
+            return self.score == self.old && self.stage1.as_ref().is_none_or(|s| s.score == s.old);
+        }
+        let same = |a: &Score, b: &Score| without(a, &self.skipped) == without(b, &self.skipped);
+        same(&self.score, &self.old) && self.stage1.as_ref().is_none_or(|s| same(&s.score, &s.old))
     }
+}
+
+/// a score with the skipped sets' own rows taken out - and the WCP block with wcp-diag, which it is read from
+pub fn without(s: &Score, skipped: &[String]) -> serde_json::Value {
+    let mut v = serde_json::to_value(s).unwrap_or_default();
+    if let Some(sets) = v.get_mut("sets").and_then(|x| x.as_array_mut()) {
+        sets.retain(|x| !x.get("name").and_then(|n| n.as_str()).is_some_and(|n| skipped.iter().any(|k| k == n)));
+    }
+    if skipped.iter().any(|k| k == "wcp-diag")
+        && let Some(o) = v.as_object_mut()
+    {
+        o.remove("wcp_view");
+        o.remove("wcp");
+    }
+    v
 }
 
 fn read_score(p: &Path) -> Result<Score> {
@@ -1250,6 +1271,11 @@ fn loaded_of(p: &Places, rec: &SubjectRecord) -> Result<Loaded> {
 }
 
 pub fn rescore_run(places: &Places, path: &Path) -> Result<Rescored> {
+    rescore_run_with(places, path, false)
+}
+
+/// `skip_missing` leaves out a set whose table isn't on this machine instead of refusing the run
+pub fn rescore_run_with(places: &Places, path: &Path, skip_missing: bool) -> Result<Rescored> {
     let repo = places.repo.as_path();
     let dir = RunDir::open(path)?;
     let record = dir.read_record()?;
@@ -1268,9 +1294,16 @@ pub fn rescore_run(places: &Places, path: &Path) -> Result<Rescored> {
         .find(|c| c.role == Some(Role::Flagger))
         .filter(|c| path.join("stages").join(&c.name).join("score.json").exists());
     let mut tables = Vec::new();
+    let mut skipped = Vec::new();
     for s in record.sets.iter().filter(|s| s.kept == "decisions") {
         let entry = m.set(&s.name).with_context(|| format!("data-1 has no {}", s.name))?;
         ensure!(entry.sha256 == s.sha256, "{}: the run read a different file than this checkout holds", s.name);
+        if skip_missing && !entry.path(repo)?.exists() {
+            let d = SetDecisions::read(&path.join(format!("decisions/{}.tdec", s.name)))?;
+            ensure!(d.digest() == s.decisions_sha256, "{}: the stored decisions don't match run.json", s.name);
+            skipped.push(s.name.clone());
+            continue;
+        }
         ensure!(
             entry.path(repo)?.exists(),
             "{}: its table is not on this machine - {}",
@@ -1316,7 +1349,7 @@ pub fn rescore_run(places: &Places, path: &Path) -> Result<Rescored> {
         }
         None => None,
     };
-    Ok(Rescored { record, loaded: l, old, score, carried, stage1 })
+    Ok(Rescored { record, loaded: l, old, score, carried, stage1, skipped })
 }
 
 #[derive(clap::Args, Clone, Debug)]

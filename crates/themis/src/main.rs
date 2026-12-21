@@ -77,6 +77,12 @@ enum Command {
         /// skip re-scoring the runs
         #[arg(long)]
         data_only: bool,
+        /// re-score only these run folders - repeat it for more
+        #[arg(long)]
+        run: Vec<PathBuf>,
+        /// re-score a run without a set whose table isn't on this machine, and say so, instead of failing it
+        #[arg(long)]
+        skip_missing: bool,
     },
     /// serve themis-origin, the application behind a proxy-mode WAF
     Origin {
@@ -166,7 +172,7 @@ fn main() -> ExitCode {
             Command::Wcp { command: WcpCommand::Import { from, python } } => tools::wcp_import(&repo, from, python),
             Command::Init { waf } => tools::init(p, &waf),
             Command::Check { waf } => tools::check(p, waf.as_deref()),
-            Command::Verify { data_only } => tools::verify(p, data_only),
+            Command::Verify { data_only, run, skip_missing } => tools::verify(p, data_only, &run, skip_missing),
             Command::Origin { listen } => tools::origin(&listen),
             Command::Probe(t) => run::probe(p, &t),
             Command::Run(a) => run::run(p, &a),

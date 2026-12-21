@@ -161,7 +161,7 @@ pub fn check(p: &Places, waf: Option<&str>) -> Result<ExitCode> {
     Ok(if bad == 0 { ExitCode::SUCCESS } else { ExitCode::from(1) })
 }
 
-pub fn verify(p: &Places, data_only: bool) -> Result<ExitCode> {
+pub fn verify(p: &Places, data_only: bool, only: &[PathBuf], skip_missing: bool) -> Result<ExitCode> {
     let m = repo::manifest(&p.repo)?;
     let mut bad = 0;
     let r = themis_data::verify(&p.repo, &m)?;
@@ -173,9 +173,21 @@ pub fn verify(p: &Places, data_only: bool) -> Result<ExitCode> {
     }
     Ledger::load(&p.ledger())?;
     if !data_only {
-        for run in themis_results::runs(&p.root)? {
+        let runs = if only.is_empty() {
+            themis_results::runs(&p.root)?
+        } else {
+            only.iter().map(|r| if r.is_absolute() { r.clone() } else { p.root.join(r) }).collect()
+        };
+        for run in runs {
             let rel = p.rel(&run);
-            match run::rescore_run(p, &run) {
+            match run::rescore_run_with(p, &run, skip_missing) {
+                Ok(r) if r.same() && !r.skipped.is_empty() => {
+                    println!(
+                        "{rel}: re-scored WITHOUT {} - its table isn't on this machine, so only its stored decisions' \
+                         digest was checked; every other number is the same",
+                        r.skipped.join(", ")
+                    );
+                }
                 Ok(r) if r.same() => {
                     println!("{rel}: re-scored, same");
                     if !r.carried.is_empty() {
@@ -187,7 +199,8 @@ pub fn verify(p: &Places, data_only: bool) -> Result<ExitCode> {
                 }
                 Ok(r) => {
                     println!("{rel}: re-scored, DIFFERENT from score.json");
-                    let mut at = changes(&r.old, &r.score)?;
+                    let mut at = Vec::new();
+                    differences(&run::without(&r.old, &r.skipped), &run::without(&r.score, &r.skipped), "", &mut at);
                     if let Some(s) = &r.stage1 {
                         let stage = format!("stages/{}", s.loaded.subject.name);
                         at.extend(
