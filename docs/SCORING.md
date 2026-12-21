@@ -97,6 +97,8 @@ Each bootstrap resamples clusters, never rows, because rows of one site, payload
 
 Resampling keeps each stratum's size. Draw r takes, stratum after stratum, k draws of a cluster index below k from one stream. The stream is Themis's seeded generator (xoshiro256** seeded from the sha256 of the seed string). Each number's `method` names its seed, so anyone can redraw it.
 
+wcp-diag is the one exception. Its TPR, FPR, TNR, BA and recall by class take their bounds from v10's own draws (`themis_score::v10`, numpy's generator seeded 0, sites first and then each class), so they match v10 bit for bit. The set row and the WCP's Themis view are the same figures, and the set runs no draws of its own. A rate with no miss or no false alarm still prints its cluster bound, and the approximate mark follows the same rule as every other rate.
+
 Seeds:
 
 - R: `ts-1/1/placed-eval/<sha256 of the set>`. F: `ts-1/1/crawl3-check/<sha256>`.

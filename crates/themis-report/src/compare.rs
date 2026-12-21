@@ -520,7 +520,7 @@ impl Comparison {
                             },
                         })
                         .collect();
-                    Some((key.replace('_', "-"), cells))
+                    Some((crate::fmt::key(key), cells))
                 })
                 .collect();
             if body.is_empty() {

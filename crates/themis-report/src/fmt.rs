@@ -29,6 +29,12 @@ pub fn count(n: u64) -> String {
     out
 }
 
+/// a breakdown key as printed - underscores read as spaces and the user-agent location keeps its hyphen
+pub fn key(k: &str) -> String {
+    let k = k.replace('_', " ");
+    if k == "user agent" { "user-agent".into() } else { k }
+}
+
 pub fn approximate(r: &Rate) -> bool {
     r.spread.as_ref().is_some_and(|s| s.approximate)
 }

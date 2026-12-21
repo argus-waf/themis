@@ -469,3 +469,56 @@ fn runs_over_different_sets_compare_only_what_they_share() {
     let e = compare(&ComparableRun { score: &sa, sets: vec![] }, &ComparableRun { score: &other, sets: vec![] });
     assert!(matches!(e, Err(ScoreError::Mismatch(_))));
 }
+
+#[test]
+fn wcp_diag_prints_one_interval_per_rate_drawn_as_v10_drew_it() {
+    let fx = fixture();
+    let cols = ["kind", "site", "session", "test_name", "test_id", "attack_class", "payload_key"];
+    let mut rows = Vec::new();
+    for site in 0..40 {
+        for _ in 0..10 {
+            rows.push(Row { label: BENIGN, cols: vec![s("browsing"), s(site), None, None, None, None, None] });
+        }
+    }
+    for (c, class) in ["c1", "c2", "c3"].iter().enumerate() {
+        for payload in 0..30 {
+            for copy in 0..2 {
+                let id = (c * 60 + payload * 2 + copy).to_string();
+                rows.push(Row {
+                    label: ATTACK,
+                    cols: vec![s("attack"), None, None, s("t"), s(id), s(class), s(format!("p{payload}"))],
+                });
+            }
+        }
+    }
+    let wcp = table(WCP_DIAG, &cols, &rows);
+    let some_wrong = |r: usize, t: &SetTable| Outcome::decided((t.labels[r] == ATTACK) != (r % 7 == 3));
+    let (dp, dc, dw) = (decide(&fx.placed, oracle), decide(&fx.crawl, oracle), decide(&wcp, some_wrong));
+    let sets = vec![
+        input(&fx.placed, &dp, SetClass::Open),
+        input(&fx.crawl, &dc, SetClass::Open),
+        input(&wcp, &dw, SetClass::Open),
+    ];
+    let s = score(&run(Role::Decider, sets)).unwrap();
+    let set = s.set(WCP_DIAG).unwrap();
+    let view = s.wcp.themis.as_ref().unwrap();
+    let bounds = |f: &Figure| (f.value, f.lo, f.hi, f.method.clone(), f.approximate);
+    let rate = |r: &Rate| (r.value, r.lo, r.hi, r.method.clone(), r.spread.as_ref().unwrap().approximate);
+    assert_eq!(bounds(&view.ba), bounds(&set.ba));
+    assert_eq!(bounds(&view.tpr), rate(&set.tpr));
+    assert_eq!(bounds(&view.fpr), rate(&set.fpr));
+    assert_eq!(bounds(&view.tnr), rate(&set.tnr));
+    let cells = &set.splits.iter().find(|x| x.by == "class").unwrap().cells;
+    assert_eq!(view.classes.len(), 3);
+    for (v, c) in view.classes.iter().zip(cells) {
+        assert_eq!((v.class.as_str(), v.requests, v.payloads), (c.key.as_str(), 60, 30));
+        assert_eq!(bounds(&v.recall), rate(&c.rate));
+    }
+    let one = input(&wcp, &dw, SetClass::Open);
+    let p = prep::prepare(&one, &Policy::default(), &Declared::default()).unwrap();
+    let w = v10::wcp(&wcp, &p.blocked).unwrap();
+    let [lo, hi] = w.tpr.ci.unwrap();
+    assert_eq!((set.tpr.lo, set.tpr.hi), (Some(lo / 100.0), Some(hi / 100.0)));
+    assert_eq!(set.tpr.method, "payload-within-class-bootstrap-95");
+    assert_eq!(s.wcp_view.as_ref().map(bounds), Some(bounds(&set.ba)));
+}

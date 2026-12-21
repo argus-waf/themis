@@ -3,12 +3,14 @@ use std::collections::BTreeSet;
 use rayon::prelude::*;
 use themis_core::{ATTACK, BENIGN};
 use themis_metrics::{
-    BootstrapConfig, Counts, Rate, balanced_accuracy, pooled_rate, stratified_bootstrap, stratified_mean,
+    Bootstrap, BootstrapConfig, Counts, Interval, Rate, balanced_accuracy, pooled_rate, stratified_bootstrap,
+    stratified_mean,
 };
 
 use crate::ScoreError;
 use crate::model::{CONFIDENCE, CRAWL3_CHECK, Cell, Figure, Kept, LOCATIONS, PLACED_EVAL, REPS, SetScore, Split};
 use crate::prep::{Kind, Prepared, Sample, values};
+use crate::v10;
 
 pub(crate) fn cfg(seed: impl Into<String>) -> BootstrapConfig {
     BootstrapConfig { reps: REPS, seed: seed.into(), confidence: CONFIDENCE }
@@ -71,6 +73,29 @@ pub(crate) fn pooled_three(attack: &[&Sample], benign: &[&Sample], seed: String)
     let fpr = Rate::clustered(tb, errors(&b, true), pick(1, tb), method.clone(), CONFIDENCE);
     let tnr = complement(&fpr);
     let ba = ba_figure(&tpr, &tnr, boot.as_ref().map(|b| &b[2]), method);
+    (tpr, fpr, tnr, ba)
+}
+
+/// a draw interval in percent as the bootstrap a rate takes its bounds from
+fn drawn(ci: Option<[f64; 2]>) -> Option<Bootstrap> {
+    ci.map(|[lo, hi]| Bootstrap {
+        interval: Interval { lo: lo / 100.0, hi: hi / 100.0 },
+        replicates: Vec::new(),
+        dropped: 0,
+    })
+}
+
+fn drawn_rate(s: &Sample, errors_are_hits: bool, ci: Option<[f64; 2]>, method: &str) -> Rate {
+    Rate::clustered(s.total(), errors(s, errors_are_hits), drawn(ci).as_ref(), method.into(), CONFIDENCE)
+}
+
+/// a wcp set's rates take their bounds from v10's own draws, which match v10 bit for bit, so the set draws nothing
+/// of its own and every wcp-diag figure in a report is the same one
+fn wcp_three(attack: &Sample, benign: &Sample, w: &v10::Wcp) -> (Rate, Rate, Rate, Figure) {
+    let tpr = drawn_rate(attack, false, w.tpr.ci, "payload-within-class-bootstrap-95");
+    let fpr = drawn_rate(benign, true, w.tnr.ci.map(|[a, b]| [100.0 - b, 100.0 - a]), "site-bootstrap-95");
+    let tnr = complement(&fpr);
+    let ba = ba_figure(&tpr, &tnr, drawn(w.ba.ci).as_ref(), "site-and-payload-bootstrap-95".into());
     (tpr, fpr, tnr, ba)
 }
 
@@ -217,6 +242,7 @@ pub(crate) fn splits(
     seed: &str,
     hit: &(dyn Fn(usize) -> bool + Sync),
     errors_are_hits: impl Fn(u8) -> bool + Sync,
+    wcp: Option<&v10::Wcp>,
 ) -> Vec<Split> {
     let jobs: Vec<(usize, String)> =
         specs.iter().enumerate().flat_map(|(i, s)| keys_of(p, s).into_iter().map(move |k| (i, k))).collect();
@@ -225,7 +251,12 @@ pub(crate) fn splits(
         .map(|(i, k)| {
             let spec = &specs[*i];
             let s = p.sample(spec.label, |r| (spec.key)(r) == Some(k.as_str()), hit);
-            if spec.wilson {
+            let drawn = wcp
+                .filter(|_| spec.by == "class" && spec.label == ATTACK)
+                .and_then(|w| w.per_class.0.iter().find(|(c, _)| c == k));
+            if let Some((_, c)) = drawn {
+                drawn_rate(&s, errors_are_hits(spec.label), c.ci, "payload-bootstrap-95")
+            } else if spec.wilson {
                 Rate::wilson(s.total(), CONFIDENCE)
             } else {
                 let what = if spec.label == ATTACK { "attack" } else { "benign" };
@@ -256,13 +287,17 @@ pub(crate) fn set_score(p: &Prepared<'_>, kept: Kept) -> Result<SetScore, ScoreE
     let seed = seed_of(p);
     let blocked = |r: usize| p.blocked.get(r);
     let specs = specs(p)?;
+    let wcp = if p.kind == Kind::Wcp { Some(v10::wcp(p.table(), &p.blocked)?) } else { None };
     let ((tpr, fpr, tnr, ba), splits) = rayon::join(
         || {
             let attack = p.sample(ATTACK, |_| true, blocked);
             let benign = p.sample(BENIGN, |_| true, blocked);
-            pooled_three(&[&attack], &[&benign], format!("{seed}/plain"))
+            match &wcp {
+                Some(w) => wcp_three(&attack, &benign, w),
+                None => pooled_three(&[&attack], &[&benign], format!("{seed}/plain")),
+            }
         },
-        || splits(p, &specs, &seed, &blocked, |label| label == BENIGN),
+        || splits(p, &specs, &seed, &blocked, |label| label == BENIGN, wcp.as_ref()),
     );
     let family_mean = (p.kind == Kind::Gate).then(|| {
         splits.iter().find(|s| s.by == "family" && s.label == "attack").and_then(|s| {

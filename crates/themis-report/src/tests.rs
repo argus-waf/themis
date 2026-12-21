@@ -308,3 +308,25 @@ fn a_summary_survives_json() {
     let text = serde_json::to_string(&runs[1]).unwrap();
     assert_eq!(serde_json::from_str::<RunSummary>(&text).unwrap(), runs[1]);
 }
+
+#[test]
+fn a_group_header_keeps_its_first_rows_and_notes_print_once() {
+    use crate::doc::Block;
+    let rows = |n: usize| (0..n).map(|i| (format!("k{i}"), format!("v{i}"))).collect::<Vec<_>>();
+    let groups = Block::Groups { groups: vec![("Short".into(), rows(4)), ("Long".into(), rows(30))], note: None };
+    let html = html::flow(&[groups]);
+    let long = &html[html.find("Long").unwrap()..];
+    let kept = &long[..long.find("</div>").unwrap()];
+    assert!(kept.contains("k2") && !kept.contains("k3"), "{kept}");
+    let short = &html[html.find("Short").unwrap()..html.find("Long").unwrap()];
+    assert!(short.contains("k3"), "a short group stays whole");
+
+    let mut runs = runs();
+    let twice = "the same note".to_string();
+    runs[0].run.notes = vec![twice.clone(), twice.clone()];
+    runs[0].score.notes.push(twice);
+    assert_eq!(detailed_md(&runs[0]).matches("the same note").count(), 1);
+    assert_eq!(crate::fmt::key("user_agent"), "user-agent");
+    assert_eq!(crate::fmt::key("user agent"), "user-agent");
+    assert_eq!(crate::fmt::key("code_injection"), "code injection");
+}

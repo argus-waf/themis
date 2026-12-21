@@ -280,9 +280,9 @@ pub fn score(input: &RunInput<'_>) -> Result<Score, ScoreError> {
     sets.extend(stored_in.iter().map(|s| s.numbers.clone()));
     sets.sort_by_key(|s| rank(&s.name));
     let wcp_view = sets.iter().find(|s| s.name == WCP_DIAG).map(|s| s.ba.clone());
-    let wcp = match prepared.iter().find(|p| p.name() == WCP_DIAG) {
-        Some(p) => wcp_block(p)?,
-        None => WcpBlock::default(),
+    let wcp = match (prepared.iter().find(|p| p.name() == WCP_DIAG), sets.iter().find(|s| s.name == WCP_DIAG)) {
+        (Some(p), Some(set)) => wcp_block(p, set),
+        _ => WcpBlock::default(),
     };
     Ok(Score {
         schema: SCHEMA,
@@ -309,44 +309,44 @@ pub fn score(input: &RunInput<'_>) -> Result<Score, ScoreError> {
     })
 }
 
-/// an interval of percents as a figure of shares - a zero-width draw interval falls back to the binomial one
-fn wcp_figure(value: f64, ci: Option<[f64; 2]>, fallback: Option<[f64; 2]>, method: &str) -> Figure {
-    let (bounds, method) = match ci.filter(|c| c[0] < c[1]) {
-        Some(c) => (Some(c), method.to_string()),
-        None => (fallback, "binomial-95".to_string()),
-    };
+fn figure(r: &Rate) -> Figure {
     Figure {
-        value: Some(value / 100.0),
-        lo: bounds.map(|b| (b[0] / 100.0).max(0.0)),
-        hi: bounds.map(|b| (b[1] / 100.0).min(1.0)),
-        method,
-        approximate: false,
+        value: r.value,
+        lo: r.lo,
+        hi: r.hi,
+        method: r.method.clone(),
+        approximate: r.spread.as_ref().is_some_and(|s| s.approximate),
     }
 }
 
-fn wcp_block(p: &Prepared<'_>) -> Result<WcpBlock, ScoreError> {
-    let t = p.table();
-    let w = v10::wcp(t, &p.blocked)?;
-    let flip = |c: Option<[f64; 2]>| c.map(|[a, b]| [100.0 - b, 100.0 - a]);
+/// the Themis view is wcp-diag's own set row, so the two never print different intervals for one rate
+fn wcp_block(p: &Prepared<'_>, set: &SetScore) -> WcpBlock {
+    let classes = set
+        .splits
+        .iter()
+        .find(|s| s.by == "class" && s.label == "attack")
+        .map(|s| {
+            s.cells
+                .iter()
+                .map(|c| WcpClassRecall {
+                    class: c.key.clone(),
+                    requests: c.rate.n,
+                    payloads: c.rate.spread.as_ref().map_or(0, |s| s.clusters),
+                    recall: figure(&c.rate),
+                })
+                .collect()
+        })
+        .unwrap_or_default();
     let themis = WcpThemisView {
-        ba: wcp_figure(w.ba.value, w.ba.ci, Some(w.ba.binomial), "site-and-payload-bootstrap-95"),
-        tpr: wcp_figure(w.tpr.value, w.tpr.ci, w.tpr.binomial, "payload-within-class-bootstrap-95"),
-        tnr: wcp_figure(w.tnr.value, w.tnr.ci, w.tnr.binomial, "site-bootstrap-95"),
-        fpr: wcp_figure(100.0 - w.tnr.value, flip(w.tnr.ci), flip(w.tnr.binomial), "site-bootstrap-95"),
-        attacks: w.tpr.requests,
-        browsing: w.tnr.requests,
-        classes: w
-            .per_class
-            .0
-            .iter()
-            .map(|(c, x)| WcpClassRecall {
-                class: c.clone(),
-                requests: x.requests,
-                payloads: x.payloads,
-                recall: wcp_figure(x.recall, x.ci, x.wilson, "payload-bootstrap-95"),
-            })
-            .collect(),
+        ba: set.ba.clone(),
+        tpr: figure(&set.tpr),
+        tnr: figure(&set.tnr),
+        fpr: figure(&set.fpr),
+        attacks: set.attack,
+        browsing: set.benign,
+        classes,
     };
+    let t = p.table();
     let d = p.input.decisions;
     let (mut ans, mut un, mut a, mut ab, mut b, mut bb) = (0u64, 0u64, 0u64, 0u64, 0u64, 0u64);
     for (row, &label) in t.labels.iter().enumerate() {
@@ -383,7 +383,7 @@ fn wcp_block(p: &Prepared<'_>) -> Result<WcpBlock, ScoreError> {
         fpr,
         ba: tpr.zip(tnr).map(|(x, y)| (x + y) / 2.0),
     };
-    Ok(WcpBlock { title: WCP_TITLE.into(), run: true, themis: Some(themis), wcp: Some(wcp) })
+    WcpBlock { title: WCP_TITLE.into(), run: true, themis: Some(themis), wcp: Some(wcp) }
 }
 
 fn overall(

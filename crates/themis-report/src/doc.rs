@@ -3,7 +3,7 @@ use themis_metrics::Rate;
 use themis_score::{Score, SetScore, Split, Status};
 
 use crate::RunSummary;
-use crate::fmt::{count, figure_pct, hits, ms, pace_interval, pace_vs, pct, points, rate, reference_name};
+use crate::fmt::{count, figure_pct, hits, key, ms, pace_interval, pace_vs, pct, points, rate, reference_name};
 use crate::svg::{self, Bar};
 
 /// one piece of a report - the Markdown and the HTML renderers both read these, so the two never disagree
@@ -272,9 +272,8 @@ pub fn answers(s: &Score) -> Vec<Block> {
 
 pub fn recall(s: &Score) -> Vec<Block> {
     let Some(r) = &s.recall else { return Vec::new() };
-    let loc =
-        r.by_location.iter().map(|c| vec![c.key.clone(), rate(&c.rate), hits(&c.rate), spread(&c.rate)]).collect();
-    let class = r.by_class.iter().map(|c| vec![c.key.clone(), rate(&c.rate), hits(&c.rate), spread(&c.rate)]).collect();
+    let loc = r.by_location.iter().map(|c| vec![key(&c.key), rate(&c.rate), hits(&c.rate), spread(&c.rate)]).collect();
+    let class = r.by_class.iter().map(|c| vec![key(&c.key), rate(&c.rate), hits(&c.rate), spread(&c.rate)]).collect();
     let mut out = vec![
         Block::Heading(2, "R - placed-eval's paired recall".into()),
         Block::Para(format!(
@@ -365,8 +364,8 @@ pub fn split_title(label: &str, by: &str) -> String {
 const LONG_SPLIT: usize = 12;
 
 fn split_table(split: &Split) -> Block {
-    let key = |k: &str| if split.by == "third_party" { party(k) } else { k.replace('_', " ") };
-    let row = |c: &themis_score::Cell| vec![key(&c.key), rate(&c.rate), hits(&c.rate)];
+    let shown = |k: &str| if split.by == "third_party" { party(k) } else { key(k) };
+    let row = |c: &themis_score::Cell| vec![shown(&c.key), rate(&c.rate), hits(&c.rate)];
     let what = if split.label == "attack" { "blocked" } else { "false alarms" };
     let title = split_title(&split.label, &split.by);
     if split.label != "attack" && split.cells.len() > LONG_SPLIT {
@@ -437,8 +436,7 @@ pub fn flagger(s: &Score) -> Vec<Block> {
             ("carriers forwarded".into(), opt(&c.carriers_forwarded)),
         ]),
     ];
-    let cells =
-        |v: &[themis_score::Cell]| v.iter().map(|x| vec![x.key.clone(), rate(&x.rate), hits(&x.rate)]).collect();
+    let cells = |v: &[themis_score::Cell]| v.iter().map(|x| vec![key(&x.key), rate(&x.rate), hits(&x.rate)]).collect();
     if !c.let_through_by_location.is_empty() {
         out.push(table(&["location", "let through", "placements"], cells(&c.let_through_by_location)));
     }
@@ -775,8 +773,12 @@ pub fn environment(run: &RunSummary) -> Vec<Block> {
 
 /// the score's notes, then run.json's own
 pub fn notes(run: &RunSummary) -> Vec<Block> {
-    let mut all: Vec<String> = run.score.notes.clone();
-    all.extend(run.run.notes.iter().filter(|n| !all.contains(n)).cloned().collect::<Vec<_>>());
+    let mut all: Vec<String> = Vec::new();
+    for n in run.score.notes.iter().chain(&run.run.notes) {
+        if !all.contains(n) {
+            all.push(n.clone());
+        }
+    }
     if all.is_empty() {
         return Vec::new();
     }

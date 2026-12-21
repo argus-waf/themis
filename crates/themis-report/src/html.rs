@@ -74,6 +74,8 @@ td {{ font-size: 14px; }}
 table.kv td.k {{ width: 30%; color: var(--muted); }}
 table.kv td.v {{ overflow-wrap: anywhere; }}
 table.kv tr.group th {{ background: var(--accent-soft); color: var(--ink); font-size: 13px; padding-top: 6px; }}
+.groups {{ margin: 10px 0; }}
+.groups table.kv {{ margin: 0; table-layout: fixed; }}
 table.matrix td, table.matrix th {{ text-align: right; white-space: nowrap; }}
 table.matrix td:first-child, table.matrix th:first-child {{ text-align: left; white-space: normal; }}
 table.matrix td.best {{ font-weight: 700; }}
@@ -209,20 +211,38 @@ fn block(s: &mut String, b: &Block) {
             s.push_str("</dl>");
         }
         Block::Groups { groups, note } => {
-            s.push_str(r#"<table class="kv"><tbody>"#);
-            for (name, rows) in groups {
-                let _ = write!(s, r#"<tr class="group"><th colspan="2">{}</th></tr>"#, esc(name));
+            let kv = |s: &mut String, rows: &[(String, String)]| {
+                s.push_str(r#"<table class="kv"><tbody>"#);
                 for (k, v) in rows {
                     let _ = write!(s, r#"<tr><td class="k">{}</td><td class="v">{}</td></tr>"#, esc(k), esc(v));
                 }
+                s.push_str("</tbody></table>");
+            };
+            s.push_str(r#"<div class="groups">"#);
+            for (name, rows) in groups {
+                // a group header never ends a page alone - it travels with its first rows, and a short group whole
+                let first = if rows.len() <= GROUP_WHOLE { rows.len() } else { GROUP_HEAD };
+                let _ = write!(
+                    s,
+                    r#"<div class="keep"><table class="kv"><tbody><tr class="group"><th colspan="2">{}</th></tr></tbody></table>"#,
+                    esc(name)
+                );
+                kv(s, &rows[..first]);
+                s.push_str("</div>");
+                if first < rows.len() {
+                    kv(s, &rows[first..]);
+                }
             }
-            s.push_str("</tbody></table>");
+            s.push_str("</div>");
             if let Some(n) = note {
                 let _ = write!(s, r#"<p class="note">{}</p>"#, esc(n));
             }
         }
     }
 }
+
+const GROUP_WHOLE: usize = 16;
+const GROUP_HEAD: usize = 3;
 
 /// a printed A4 page's room inside its 14 mm margins, in css px, less a little for what the estimate misses
 const PAGE_ROOM: f64 = 950.0;
@@ -389,7 +409,7 @@ fn location_chart(run: &RunSummary) -> Option<String> {
         .by_location
         .iter()
         .map(|c| Bar {
-            label: c.key.replace('_', "-"),
+            label: crate::fmt::key(&c.key),
             value: c.rate.value.unwrap_or(0.0),
             tip: c.rate.value.map(pct).unwrap_or_default(),
             interval: c.rate.lo.zip(c.rate.hi),
