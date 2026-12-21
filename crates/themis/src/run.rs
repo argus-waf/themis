@@ -89,6 +89,9 @@ pub struct RunArgs {
     /// keep the run on this machine - with a results repo set up, a run otherwise submits itself when it ends
     #[arg(long)]
     pub no_submit: bool,
+    /// skip the start-up probe gate - still sends and records the probes, and notes the skip in run.json
+    #[arg(long)]
+    pub skip_probe: bool,
 }
 
 struct Live {
@@ -739,12 +742,25 @@ pub fn run(places: &Places, a: &RunArgs) -> Result<ExitCode> {
         probe_rec.insert("benign".into(), describe(&benign).into());
         probe_rec.insert("attack_id".into(), pair.attack.into());
         probe_rec.insert("attack".into(), describe(&attack).into());
-        probe_check(&s.name, &pair, stages.is_none() && s.role == Role::Flagger, &benign, &attack)?;
+        if let Err(e) = probe_check(&s.name, &pair, stages.is_none() && s.role == Role::Flagger, &benign, &attack) {
+            if a.skip_probe {
+                println!("warning: skipping failed probe (--skip-probe): {e}");
+                probe_rec.insert("skipped".into(), true.into());
+                probe_rec.insert("error".into(), e.to_string().into());
+                if prior.is_none() {
+                    record.notes.push(format!("start-up probe check skipped (--skip-probe): {e}"));
+                }
+            } else {
+                return Err(e);
+            }
+        } else if a.skip_probe {
+            probe_rec.insert("skipped".into(), true.into());
+        }
         let probe_json = serde_json::Value::Object(probe_rec);
         if prior.is_none() {
             record.probes = probe_json.clone();
         }
-        let breaker = Some(probe_set.benign.clone());
+        let breaker = (!a.skip_probe || benign.verdict == Verdict::Allowed).then(|| probe_set.benign.clone());
         for entry in &entries {
             let t0 = Instant::now();
             let mut permit: Option<LookPermit> = None;
