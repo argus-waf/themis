@@ -23,7 +23,7 @@ pub fn find(given: Option<&Path>) -> Result<PathBuf> {
             return Ok(dir.to_path_buf());
         }
     }
-    bail!("run themis from inside the argus-themis checkout - no {MANIFEST} above {}", here.display())
+    bail!("run themis from inside a themis checkout - no {MANIFEST} above {}", here.display())
 }
 
 /// where a command works - the checkout holds the code, the sets and the data, the root holds results/, the ledger,

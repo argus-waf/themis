@@ -1,0 +1,15 @@
+Themis
+Copyright 2026 Argus
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Themis builds the requests of the WAF Comparison Project on each machine from open-appsec's own published data
+(https://github.com/openappsec/waf-comparison-project, Apache License 2.0). No WCP request is distributed with Themis.
+tools/wcp-import pins that project's client libraries and its files' digests, and references/wcp-published-2025-2026.json
+reproduces the project's published results table, labelled as theirs.
+
+The report fonts in crates/themis-report/assets/fonts are Newsreader and Source Sans 3, each under the SIL Open Font
+License 1.1, whose texts sit beside them.
+
+The CRS references are built by tools/standard from the OWASP Core Rule Set (Apache License 2.0) on Coraza (Apache
+License 2.0). Neither is distributed with Themis.

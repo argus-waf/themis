@@ -1,12 +1,12 @@
 # Design
 
 Why Themis is built the way it is. The numbers themselves are defined in [SCORING.md](SCORING.md), the commands in
-[README.md](../README.md) and [RUNBOOK.md](RUNBOOK.md).
+[README.md](../README.md).
 
 ## What Themis measures
 
-Themis is the Argus benchmark: one test for Titan (the transformer decider), Hermes (the fast flagger), the Argus
-pipeline that chains them, and any outside WAF put in front of Themis's origin. A run gives one accuracy number, the
+Themis is the Argus benchmark: one test for Argus's own models - Titan (the decider), Hermes (the fast flagger) and the
+Argus pipeline that chains them - and for any outside WAF put in front of Themis's origin. A run gives one accuracy number, the
 Themis score TS-1, with the plain TPR, FPR, TNR and BA overall and per set beside it, the WCP's diagnosis half in two
 views, and speed beside accuracy rather than folded into it.
 
@@ -105,8 +105,8 @@ first sight of a shape, is never read as a cache), and a flagged reading can nev
 
 Every run.json and every report records where its numbers were made: CPU and cores, RAM, OS and build, GPUs with driver
 and CUDA, the power plan, the quiet gate's reading, the tools' versions, Themis's version and commit, the data
-manifest's sha256, each subject manifest's sha256 and facts (model hashes and thresholds), and the time. For Titan the
-run also keeps its server's own `/info` record, and refuses a server whose files differ from the ones its manifest pins.
+manifest's sha256, each subject manifest's sha256 and facts (model hashes and thresholds), and the time. A subject whose
+server answers `/info` has that record kept, and a run refuses a server whose answers differ from its manifest's pins.
 
 ## The results folder
 
