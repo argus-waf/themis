@@ -1,0 +1,42 @@
+# the lineup `themis compare` and `themis index` read when no lineup.toml is found - in the results root first, then
+# in this checkout. Every page prints the WAFs in this order, and a group's place here fixes its color
+#
+# waf is the results/ folder, group the band it is shown in, label the name on the page. run pins one run folder by
+# name, otherwise the WAF's newest run is shown. A slot with no run yet is listed as not run, never an error
+
+[[waf]]
+waf = "crs-pl1"
+group = "OWASP CRS"
+label = "CRS PL1"
+
+[[waf]]
+waf = "crs-pl2"
+group = "OWASP CRS"
+label = "CRS PL2"
+
+[[waf]]
+waf = "crs-pl3"
+group = "OWASP CRS"
+label = "CRS PL3"
+
+[[waf]]
+waf = "crs-pl4"
+group = "OWASP CRS"
+label = "CRS PL4"
+
+[[waf]]
+waf = "libinjection"
+group = "libinjection"
+label = "libinjection"
+
+[[waf]]
+waf = "open-appsec"
+group = "Partner runs"
+label = "open-appsec"
+note = "run by a partner on their own machine"
+
+[[waf]]
+waf = "check-point"
+group = "Partner runs"
+label = "Check Point"
+note = "run by a partner on their own machine"

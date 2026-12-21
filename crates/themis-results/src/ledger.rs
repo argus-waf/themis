@@ -202,37 +202,6 @@ impl Ledger {
             hash: String::new(),
         })
     }
-
-    /// starts a ledger with the crawl3-check looks waf-ml-engine logged before Themis existed
-    pub fn seed(path: &Path, frozen_sha256: &str) -> Result<Ledger> {
-        let mut l = Ledger::load(path)?;
-        ensure!(l.entries.is_empty(), "{} already holds lines", path.display());
-        let looks: [(&str, &str); 0] = [];
-        for (i, (at, version)) in looks.iter().enumerate() {
-            l.append(Entry {
-                seq: 0,
-                kind: EntryKind::Import,
-                at: (*at).into(),
-                set: "crawl3-check".into(),
-                set_sha256: frozen_sha256.into(),
-                subject: "titan".into(),
-                subject_version: (*version).into(),
-                manifest_sha256: String::new(),
-                look: Some(i as u32 + 1),
-                max_looks: Some(16),
-                reason: format!(
-                    "imported from waf-ml-engine docs/v10/run-log.md, frozen set crawl3-check look {} of 16",
-                    i + 1
-                ),
-                runner: "desktop".into(),
-                run: String::new(),
-                from_looks: vec![],
-                prev: String::new(),
-                hash: String::new(),
-            })?;
-        }
-        Ok(l)
-    }
 }
 
 fn now() -> String {
@@ -250,12 +219,39 @@ mod tests {
         d.join("ledger.jsonl")
     }
 
+    /// a ledger that already holds looks taken before it, as an imported history would
+    fn with_imports(path: &Path, n: u32) -> Ledger {
+        let mut l = Ledger::load(path).unwrap();
+        for i in 0..n {
+            l.append(Entry {
+                seq: 0,
+                kind: EntryKind::Import,
+                at: "2026-01-01T00:00:00Z".into(),
+                set: "budgeted".into(),
+                set_sha256: "f".into(),
+                subject: "alpha".into(),
+                subject_version: format!("a{i}"),
+                manifest_sha256: String::new(),
+                look: Some(i + 1),
+                max_looks: Some(5),
+                reason: format!("imported look {}", i + 1),
+                runner: "test".into(),
+                run: String::new(),
+                from_looks: vec![],
+                prev: String::new(),
+                hash: String::new(),
+            })
+            .unwrap();
+        }
+        l
+    }
+
     fn ask<'a>(version: &'a str) -> LookRequest<'a> {
         LookRequest {
-            set: "crawl3-check",
+            set: "budgeted",
             set_sha256: "s",
-            max_looks: Some(8),
-            subject: "titan",
+            max_looks: Some(5),
+            subject: "beta",
             subject_version: version,
             manifest_sha256: "m",
             reason: "first official read",
@@ -267,25 +263,25 @@ mod tests {
     #[test]
     fn the_door_counts_refuses_and_chains() {
         let p = temp("door");
-        let mut l = Ledger::seed(&p, "f").unwrap();
-        assert_eq!(l.looks("crawl3-check"), 6);
+        let mut l = with_imports(&p, 3);
+        assert_eq!(l.looks("budgeted"), 3);
         let (e, permit) = l.look(&ask("v1")).unwrap();
-        assert_eq!(e.look, Some(7));
+        assert_eq!(e.look, Some(4));
         assert_eq!(permit.entry, e.hash);
         assert!(l.look(&ask("v1")).unwrap_err().to_string().contains("one look per subject version"));
         l.look(&ask("v2")).unwrap();
-        assert!(l.look(&ask("v3")).unwrap_err().to_string().contains("8 of its 8"));
-        l.derived(&ask("argus"), vec![7, 8]).unwrap();
+        assert!(l.look(&ask("v3")).unwrap_err().to_string().contains("5 of its 5"));
+        l.derived(&ask("gamma"), vec![4, 5]).unwrap();
         let back = Ledger::load(&p).unwrap();
-        assert_eq!(back.entries.len(), 9);
-        assert_eq!(back.looks("crawl3-check"), 8);
+        assert_eq!(back.entries.len(), 6);
+        assert_eq!(back.looks("budgeted"), 5);
     }
 
     #[test]
     fn an_edited_line_breaks_the_chain() {
         let p = temp("edit");
-        Ledger::seed(&p, "f").unwrap();
-        let text = std::fs::read_to_string(&p).unwrap().replacen("look 2 of 16", "look 2 of 99", 1);
+        with_imports(&p, 3);
+        let text = std::fs::read_to_string(&p).unwrap().replacen("imported look 2", "imported look 9", 1);
         std::fs::write(&p, text).unwrap();
         assert!(Ledger::load(&p).unwrap_err().to_string().contains("changed"));
         let text: Vec<String> = std::fs::read_to_string(&p).unwrap().lines().map(String::from).collect();

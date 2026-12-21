@@ -10,7 +10,7 @@ use themis_results::{RunDir, RunRecord, RunSet, SubjectRecord};
 use themis_score::{Score, Status};
 use themis_subjects::{Kind, Loaded};
 
-use crate::repo;
+use crate::repo::{self, Places};
 use crate::run::{
     Done, RunArgs, decisions_of, environment, record_of, resolve, score_done, stages_of, subject_ref, write_outputs,
     write_tdec,
@@ -21,13 +21,13 @@ struct StageRun {
     record: RunRecord,
 }
 
-fn stage_run(repo: &Path, m: &themis_data::Manifest, given: Option<&Path>, who: &Loaded) -> Result<StageRun> {
+fn stage_run(p: &Places, m: &themis_data::Manifest, given: Option<&Path>, who: &Loaded) -> Result<StageRun> {
     let path = match given {
         Some(p) if p.is_absolute() => p.to_path_buf(),
         Some(p) => std::env::current_dir()?.join(p),
-        None => crate::speed::newest_run(repo, &who.subject.name)?,
+        None => crate::speed::newest_run(p, &who.subject.name)?,
     };
-    let rel = repo::rel(repo, &path);
+    let rel = p.rel(&path);
     let dir = RunDir::open(&path)?;
     dir.check_sealed().with_context(|| format!("{rel} was changed since it was written"))?;
     let record = dir.read_record()?;
@@ -62,16 +62,17 @@ fn read_stage(run: &StageRun, set: &str, rows: usize) -> Result<SetDecisions> {
 }
 
 /// Argus from a finished flagger run and decider run on the same sets - nothing is sent, and the run says so
-pub fn composed(repo: &Path, a: &RunArgs, mut l: Loaded) -> Result<ExitCode> {
+pub fn composed(p: &Places, a: &RunArgs, mut l: Loaded) -> Result<ExitCode> {
+    let repo = p.repo.as_path();
     ensure!(l.subject.kind == Kind::Compose, "--composed builds a pipeline - {} is not one", l.subject.name);
     ensure!(
         a.look.is_none() && a.into.is_none() && a.sets.is_none(),
         "--composed takes its sets from the two runs - leave out --look, --into and --sets"
     );
     let m = repo::manifest(repo)?;
-    let (f, d) = stages_of(repo, a, &mut l)?.context("a pipeline has two stages")?;
-    let fr = stage_run(repo, &m, a.flagger_run.as_deref(), &f)?;
-    let dr = stage_run(repo, &m, a.decider_run.as_deref(), &d)?;
+    let (f, d) = stages_of(p, a, &mut l)?.context("a pipeline has two stages")?;
+    let fr = stage_run(p, &m, a.flagger_run.as_deref(), &f)?;
+    let dr = stage_run(p, &m, a.decider_run.as_deref(), &d)?;
     let (fs, ds) = (open_sets(&fr.record), open_sets(&dr.record));
     if fs != ds {
         let names = |v: &[(&str, &str)]| v.iter().map(|x| x.0).collect::<Vec<_>>().join(", ");
@@ -87,8 +88,8 @@ pub fn composed(repo: &Path, a: &RunArgs, mut l: Loaded) -> Result<ExitCode> {
     let s = &l.subject;
     let mut notes = vec![format!(
         "composed from {} and {} - nothing was sent, so this run has no latency of its own",
-        repo::rel(repo, &fr.path),
-        repo::rel(repo, &dr.path)
+        p.rel(&fr.path),
+        p.rel(&dr.path)
     )];
     let mut budgeted: Vec<&str> = fr
         .record
@@ -153,7 +154,7 @@ pub fn composed(repo: &Path, a: &RunArgs, mut l: Loaded) -> Result<ExitCode> {
     }
     let runner = repo::runner(a.runner.as_deref());
     let date = chrono::Local::now().format("%Y-%m-%d").to_string();
-    let dir = RunDir::create(repo, &s.name, &date, &a.label)?;
+    let dir = RunDir::create(&p.root, &s.name, &date, &a.label)?;
     let now = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
     let out = (|| -> Result<()> {
         for x in &done {
@@ -180,18 +181,18 @@ pub fn composed(repo: &Path, a: &RunArgs, mut l: Loaded) -> Result<ExitCode> {
             status: crate::run::run_status(false, score.status, &score.degraded_beside()),
             themis_version: themis_core::THEMIS_VERSION.into(),
             themis_commit: crate::COMMIT.into(),
-            subject: record_of(repo, &l, None),
+            subject: record_of(p, &l, None),
             components: vec![
                 SubjectRecord {
                     host: fr.record.subject.host.clone(),
-                    ..record_of(repo, &f, Some(&fr.record.subject.url))
+                    ..record_of(p, &f, Some(&fr.record.subject.url))
                 },
                 SubjectRecord {
                     host: dr.record.subject.host.clone(),
-                    ..record_of(repo, &d, Some(&dr.record.subject.url))
+                    ..record_of(p, &d, Some(&dr.record.subject.url))
                 },
             ],
-            composed_from: vec![repo::rel(repo, &fr.path), repo::rel(repo, &dr.path)],
+            composed_from: vec![p.rel(&fr.path), p.rel(&dr.path)],
             data_version: m.version.clone(),
             data_manifest_sha256: m.sha256.clone(),
             wcp: wcp.into(),
@@ -202,7 +203,7 @@ pub fn composed(repo: &Path, a: &RunArgs, mut l: Loaded) -> Result<ExitCode> {
             notes: notes.clone(),
         };
         write_outputs(repo, &dir, &record, &l, &score, Some((f.clone(), &stage1)))?;
-        println!("{}", repo::rel(repo, &dir.path));
+        println!("{}", p.rel(&dir.path));
         println!("status: {} (composed)", record.status);
         if let Some(ts) = score.ts() {
             println!("Themis score: {ts:.1}");
@@ -213,5 +214,5 @@ pub fn composed(repo: &Path, a: &RunArgs, mut l: Loaded) -> Result<ExitCode> {
         let _ = std::fs::remove_dir_all(&dir.path);
         return Err(e);
     }
-    Ok(ExitCode::SUCCESS)
+    Ok(crate::results_repo::after(p, &dir.path, a.no_submit, ExitCode::SUCCESS))
 }

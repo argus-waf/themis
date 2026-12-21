@@ -10,6 +10,8 @@ use anyhow::{Context, Result, bail, ensure};
 use themis_speed::ServerRecord;
 use themis_subjects::{Loaded, Speed, resolve};
 
+use crate::repo::Places;
+
 /// the ports the desktop keeps its accuracy servers on - a started copy stays well clear of them
 const KEPT: std::ops::RangeInclusive<u16> = 9000..=9400;
 /// one coraza process serves PL1 to PL4 and libinjection on five ports from its base
@@ -76,8 +78,8 @@ fn manifest_port(l: &Loaded) -> Option<u16> {
     url.rsplit(':').next()?.trim_end_matches('/').parse().ok()
 }
 
-fn program(repo: &Path, text: &str) -> Result<String> {
-    let p = resolve(text, repo, None)?;
+fn program(places: &Places, text: &str) -> Result<String> {
+    let p = resolve(text, &places.repo, &places.root, None)?;
     if cfg!(windows) && !Path::new(&p).exists() && Path::new(&format!("{p}.exe")).exists() {
         return Ok(format!("{p}.exe"));
     }
@@ -105,7 +107,8 @@ fn tail(log: &Path) -> String {
 impl Servers {
     /// starts `l` from its manifest - [speed]'s arguments and environment, or [start]'s when `as_served` - on free
     /// ports, and returns the url it answers on. Two subjects one command serves share one process
-    pub fn start(&mut self, repo: &Path, l: &Loaded, as_served: bool) -> Result<String> {
+    pub fn start(&mut self, places: &Places, l: &Loaded, as_served: bool) -> Result<String> {
+        let (repo, root) = (places.repo.as_path(), places.root.as_path());
         let s = &l.subject;
         let start = s.start.as_ref().with_context(|| format!("{}: its manifest has no [start] block", s.name))?;
         let (args, env, settings) = if as_served {
@@ -137,17 +140,19 @@ impl Servers {
         let taken: Vec<u16> = self.started.iter().flat_map(|p| p.base..p.base + LAYOUT).collect();
         let width = if literal.is_some() { LAYOUT } else { 1 };
         let base = free_ports(width, &taken)?;
-        let argv: Vec<String> = args
-            .iter()
-            .enumerate()
-            .map(
-                |(i, a)| {
-                    if i == slot && literal.is_some() { Ok(base.to_string()) } else { resolve(a, repo, Some(base)) }
-                },
-            )
-            .collect::<Result<_>>()?;
-        let prog = program(repo, &start.program)?;
-        let cwd = resolve(&start.cwd, repo, Some(base))?;
+        let argv: Vec<String> =
+            args.iter()
+                .enumerate()
+                .map(|(i, a)| {
+                    if i == slot && literal.is_some() {
+                        Ok(base.to_string())
+                    } else {
+                        resolve(a, repo, root, Some(base))
+                    }
+                })
+                .collect::<Result<_>>()?;
+        let prog = program(places, &start.program)?;
+        let cwd = resolve(&start.cwd, repo, root, Some(base))?;
         ensure!(Path::new(&cwd).is_dir(), "{}: its working folder {cwd} does not exist", s.name);
         let logs = std::env::temp_dir().join(format!("themis-speed-{}", std::process::id()));
         std::fs::create_dir_all(&logs)?;
@@ -169,9 +174,9 @@ impl Servers {
             started: "started by themis speed".into(),
             settings: settings.into(),
             url: format!("http://127.0.0.1:{}", base + offset),
-            argv: full.iter().map(|a| shown(repo, a)).collect(),
-            env: env.iter().map(|(k, v)| (k.clone(), shown(repo, v))).collect(),
-            cwd: shown(repo, &cwd),
+            argv: full.iter().map(|a| shown(places, a)).collect(),
+            env: env.iter().map(|(k, v)| (k.clone(), shown(places, v))).collect(),
+            cwd: shown(places, &cwd),
             info: String::new(),
         };
         self.started.push(Process { key, base, child, record, log });
@@ -212,10 +217,15 @@ impl Servers {
     }
 }
 
-/// speed.json is committed - the repo and the home folder are written as {repo} and ~ so no account name lands in git
-fn shown(repo: &Path, text: &str) -> String {
+/// speed.json is committed - the checkout, the results repo and the home folder are written as {repo}, {results_repo}
+/// and ~ so no account name lands in git
+fn shown(places: &Places, text: &str) -> String {
     let home = std::env::var("HOME").or_else(|_| std::env::var("USERPROFILE")).ok().filter(|h| h.len() > 1);
-    let out = text.replace(&repo.display().to_string(), "{repo}");
+    let mut out = text.to_string();
+    if places.root != places.repo {
+        out = out.replace(&places.root.display().to_string(), "{results_repo}");
+    }
+    let out = out.replace(&places.repo.display().to_string(), "{repo}");
     match home {
         Some(h) => out.replace(&h, "~"),
         None => out,
@@ -287,9 +297,12 @@ mod tests {
 
     #[test]
     fn recorded_paths_name_the_repo_and_never_the_home_folder() {
-        let repo = Path::new("/srv/x/argus-themis");
-        assert_eq!(shown(repo, "/srv/x/argus-themis/bin/coraza-standard"), "{repo}/bin/coraza-standard");
-        assert_eq!(shown(repo, "-port"), "-port");
+        let local = Places::local(Path::new("/srv/x/themis"));
+        assert_eq!(shown(&local, "/srv/x/themis/bin/coraza-standard"), "{repo}/bin/coraza-standard");
+        assert_eq!(shown(&local, "-port"), "-port");
+        let split = Places { root: "/srv/x/themis-results".into(), clone: true, ..local };
+        assert_eq!(shown(&split, "/srv/x/themis-results/tools/a.py"), "{results_repo}/tools/a.py");
+        assert_eq!(shown(&split, "/srv/x/themis/bin/b"), "{repo}/bin/b");
     }
 
     #[test]

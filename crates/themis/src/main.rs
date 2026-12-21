@@ -2,7 +2,9 @@
 
 mod compare;
 mod compose;
+mod config;
 mod repo;
+mod results_repo;
 mod run;
 mod serve;
 mod speed;
@@ -36,10 +38,24 @@ enum Command {
         #[arg(long, default_value = "data/v10")]
         from: PathBuf,
     },
-    /// download data-1 from the argus-waf/argus-themis release through gh and check every sha256
+    /// name this machine's clone of the results repo - runs, the ledger and our own manifests are read and written
+    /// there from then on. With no flags it prints where things go
+    Setup {
+        /// the clone's top folder
+        #[arg(long)]
+        results_repo: Option<PathBuf>,
+        /// owner/repo whose releases carry the data, when it is neither default
+        #[arg(long)]
+        release: Option<String>,
+    },
+    /// download data-1 from a release through gh and check every sha256 - argus-waf/themis-results once a results repo
+    /// is set up, else argus-waf/themis
     Fetch {
         #[arg(long, default_value = "data-1")]
         tag: String,
+        /// owner/repo to download from instead
+        #[arg(long)]
+        from: Option<String>,
     },
     /// the WCP's diagnosis half, built on this machine with the WCP's own client
     Wcp {
@@ -73,6 +89,11 @@ enum Command {
     Run(run::RunArgs),
     /// time a WAF against a reference on themis-speed-1 and add speed/speed.json to its newest run
     Speed(speed::SpeedArgs),
+    /// push a run folder to its own branch in the results repo and open its pull request - `run` and `speed` do it
+    /// themselves unless --no-submit
+    Submit(results_repo::SubmitArgs),
+    /// fast-forward the results repo's clone to origin/main, clearing run folders origin already holds as they are here
+    Sync,
     /// re-score a run folder from its stored decisions and rewrite its scores, reports and seal, with a note saying why
     #[command(alias = "score")]
     Rescore(run::RescoreArgs),
@@ -126,31 +147,42 @@ enum WcpCommand {
 enum LedgerCommand {
     /// check the hash chain and print the looks per set
     Verify,
-    /// start results/ledger.jsonl with the six crawl3-check looks taken before Themis
-    Seed,
 }
 
 fn main() -> ExitCode {
     let cli = Cli::parse();
     let result = (|| -> anyhow::Result<ExitCode> {
         let repo = repo::find(cli.repo.as_deref())?;
+        if let Command::Setup { results_repo, release } = &cli.command {
+            return config::setup(&repo, results_repo.as_deref(), release.as_deref());
+        }
+        let cfg = config::Config::load()?;
+        let places = repo::Places::new(repo.clone(), &cfg)?;
+        let p = &places;
         match cli.command {
+            Command::Setup { .. } => unreachable!(),
             Command::Convert { from } => tools::convert(&repo, &from),
-            Command::Fetch { tag } => tools::fetch(&repo, &tag),
+            Command::Fetch { tag, from } => tools::fetch(&repo, &tag, &cfg.release(from.as_deref())),
             Command::Wcp { command: WcpCommand::Import { from, python } } => tools::wcp_import(&repo, from, python),
-            Command::Init { waf } => tools::init(&repo, &waf),
-            Command::Check { waf } => tools::check(&repo, waf.as_deref()),
-            Command::Verify { data_only } => tools::verify(&repo, data_only),
+            Command::Init { waf } => tools::init(p, &waf),
+            Command::Check { waf } => tools::check(p, waf.as_deref()),
+            Command::Verify { data_only } => tools::verify(p, data_only),
             Command::Origin { listen } => tools::origin(&listen),
-            Command::Probe(t) => run::probe(&repo, &t),
-            Command::Run(a) => run::run(&repo, &a),
-            Command::Speed(a) => speed::speed(&repo, &a),
-            Command::Rescore(a) => run::rescore(&repo, &a),
-            Command::Report { run, all, pdf, out } => tools::report(&repo, run.as_deref(), all, pdf, out),
-            Command::Compare(a) => compare::compare(&repo, &a),
-            Command::Index => tools::index(&repo),
-            Command::Ledger { command: LedgerCommand::Verify } => tools::ledger_verify(&repo),
-            Command::Ledger { command: LedgerCommand::Seed } => tools::ledger_seed(&repo),
+            Command::Probe(t) => run::probe(p, &t),
+            Command::Run(a) => run::run(p, &a),
+            Command::Speed(a) => speed::speed(p, &a),
+            Command::Submit(a) => results_repo::submit(p, &a),
+            Command::Sync => {
+                anyhow::ensure!(p.clone, "no results repo is set up - `themis setup --results-repo <clone>`");
+                results_repo::sync(&p.root)?;
+                println!("{} is at origin/main", p.root.display());
+                Ok(ExitCode::SUCCESS)
+            }
+            Command::Rescore(a) => run::rescore(p, &a),
+            Command::Report { run, all, pdf, out } => tools::report(p, run.as_deref(), all, pdf, out),
+            Command::Compare(a) => compare::compare(p, &a),
+            Command::Index => tools::index(p),
+            Command::Ledger { command: LedgerCommand::Verify } => tools::ledger_verify(p),
             Command::Cascade { listen, flagger, decider } => tools::cascade(&listen, &flagger, &decider),
         }
     })();

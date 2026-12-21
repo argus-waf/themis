@@ -13,11 +13,11 @@ use themis_core::{
 use themis_data::{Manifest, SetEntry, read_table_entry, read_wire};
 use themis_decisions::{CascadeBreakdown, Keep, SetDecisions, compose};
 use themis_replay::{Client, Combine, Endpoint, Mode, Probes, RepairTick, RepairWatch, RunOptions, pipeline};
-use themis_results::{EntryKind, Ledger, LookRequest, RunDir, RunRecord, RunSet, SubjectRecord, budgeted_bits};
+use themis_results::{Ledger, LookRequest, RunDir, RunRecord, RunSet, SubjectRecord, budgeted_bits};
 use themis_score::{Components, RunInput, Score, SetInput, SubjectRef};
 use themis_subjects::{Kind, Loaded};
 
-use crate::repo;
+use crate::repo::{self, Places};
 
 pub const DEFAULT_SETS: [&str; 5] = ["placed-eval", "crawl3-check", "gate", "placed-twin", "wcp-diag"];
 
@@ -86,6 +86,9 @@ pub struct RunArgs {
     /// with --composed - the decider's run folder, its newest by default
     #[arg(long)]
     pub decider_run: Option<std::path::PathBuf>,
+    /// keep the run on this machine - with a results repo set up, a run otherwise submits itself when it ends
+    #[arg(long)]
+    pub no_submit: bool,
 }
 
 struct Live {
@@ -185,11 +188,11 @@ pub(crate) fn describe(o: &Outcome) -> String {
     }
 }
 
-pub fn probe(repo: &Path, t: &Target) -> Result<ExitCode> {
-    let m = repo::manifest(repo)?;
-    let l = themis_subjects::find(repo, &t.waf)?;
+pub fn probe(places: &Places, t: &Target) -> Result<ExitCode> {
+    let m = repo::manifest(&places.repo)?;
+    let l = places.find(&t.waf)?;
     ensure!(l.subject.kind == Kind::Http, "{} is not reached over http - probe its stages", l.subject.name);
-    let (p, ids) = probes(repo, &m)?;
+    let (p, ids) = probes(&places.repo, &m)?;
     let rt = rt()?;
     let ok = rt.block_on(async {
         let nonce = origin_for(&l, t.origin.as_deref()).await?;
@@ -224,13 +227,13 @@ fn env_of(l: &Loaded) -> SubjectEnv {
     }
 }
 
-pub(crate) fn record_of(repo: &Path, l: &Loaded, url: Option<&str>) -> SubjectRecord {
+pub(crate) fn record_of(p: &Places, l: &Loaded, url: Option<&str>) -> SubjectRecord {
     SubjectRecord {
         name: l.subject.name.clone(),
         version: l.subject.version.clone(),
         role: Some(l.subject.role),
         manifest_sha256: l.sha256.clone(),
-        manifest_path: repo::rel(repo, &l.path),
+        manifest_path: p.rel(&l.path),
         url: url.map(str::to_string).or_else(|| l.subject.http.as_ref().map(|h| h.url.clone())).unwrap_or_default(),
         host: String::new(),
     }
@@ -431,7 +434,7 @@ pub(crate) fn decisions_of(set: &str, sha: &str, table: &SetTable, outcomes: &[O
 }
 
 /// a pipeline's two stages, with --flagger and --decider swapped in - a swap renames the pipeline's version
-pub(crate) fn stages_of(repo: &Path, a: &RunArgs, l: &mut Loaded) -> Result<Option<(Loaded, Loaded)>> {
+pub(crate) fn stages_of(p: &Places, a: &RunArgs, l: &mut Loaded) -> Result<Option<(Loaded, Loaded)>> {
     ensure!(l.subject.kind != Kind::Decisions, "{} is scored from a decisions file, not run", l.subject.name);
     let live_pipeline = l.subject.kind == Kind::Compose;
     ensure!(
@@ -442,8 +445,8 @@ pub(crate) fn stages_of(repo: &Path, a: &RunArgs, l: &mut Loaded) -> Result<Opti
     Ok(if live_pipeline {
         let c = l.subject.compose.clone().expect("checked");
         ensure!(c.combine.is_empty() || c.combine == "and", "{}: only combine = \"and\" runs live", l.subject.name);
-        let f = themis_subjects::find(repo, a.flagger.as_deref().unwrap_or(&c.flagger))?;
-        let d = themis_subjects::find(repo, a.decider.as_deref().unwrap_or(&c.decider))?;
+        let f = p.find(a.flagger.as_deref().unwrap_or(&c.flagger))?;
+        let d = p.find(a.decider.as_deref().unwrap_or(&c.decider))?;
         ensure!(f.subject.role == Role::Flagger, "{} is not a flagger", f.subject.name);
         ensure!(d.subject.role == Role::Decider, "{} is not a decider", d.subject.name);
         ensure!(
@@ -473,16 +476,17 @@ pub(crate) fn dirty_gate(commit: &str, allow: bool) -> Result<()> {
     Ok(())
 }
 
-pub fn run(repo: &Path, a: &RunArgs) -> Result<ExitCode> {
+pub fn run(places: &Places, a: &RunArgs) -> Result<ExitCode> {
+    let repo = places.repo.as_path();
     dirty_gate(crate::COMMIT, a.allow_dirty)?;
     let m = repo::manifest(repo)?;
-    let l = themis_subjects::find(repo, &a.target.waf)?;
+    let l = places.find(&a.target.waf)?;
     let mut l = l;
     if a.composed {
-        return crate::compose::composed(repo, a, l);
+        return crate::compose::composed(places, a, l);
     }
     let live_pipeline = l.subject.kind == Kind::Compose;
-    let stages = stages_of(repo, a, &mut l)?;
+    let stages = stages_of(places, a, &mut l)?;
     let s = &l.subject;
     let ours = spends_looks(&s.family);
     let mut names: Vec<String> = a.sets.clone().unwrap_or_else(|| DEFAULT_SETS.iter().map(|s| s.to_string()).collect());
@@ -513,12 +517,16 @@ pub fn run(repo: &Path, a: &RunArgs) -> Result<ExitCode> {
     ensure!(!entries.is_empty(), "no sets to send");
     // a budgeted set goes last so a run that breaks on an open set never spends a look
     entries.sort_by_key(|e| e.class.needs_look());
-    let ledger = Ledger::load(&repo.join("results").join("ledger.jsonl"))?;
-    for e in entries.iter().filter(|e| e.class.needs_look() && ours) {
+    if ours && entries.iter().any(|e| e.class.needs_look()) {
         ensure!(
-            e.name != "crawl3-check" || ledger.entries.iter().any(|x| x.set == e.name && x.kind == EntryKind::Import),
-            "the ledger holds none of crawl3-check's six looks from before Themis - run `themis ledger seed` first"
+            places.clone,
+            "a look is spent only through a results repo, which keeps the ledger every machine shares - run `themis \
+             setup --results-repo <clone>` first"
         );
+        crate::results_repo::sync(&places.root)?;
+    }
+    let ledger = Ledger::load(&places.ledger())?;
+    for e in entries.iter().filter(|e| e.class.needs_look() && ours) {
         if let Some(x) = ledger.looked(&e.name, &s.name, &s.version) {
             bail!(
                 "{} {} already looked at {} (look {}) - one look per subject version",
@@ -537,15 +545,15 @@ pub fn run(repo: &Path, a: &RunArgs) -> Result<ExitCode> {
     }
     let runner = repo::runner(a.runner.as_deref());
     let prior = match &a.into {
-        Some(p) => Some(Prior::open(repo, &m, p, s, stages.as_ref().map(|(f, _)| f), &entries)?),
+        Some(p) => Some(Prior::open(places, &m, p, s, stages.as_ref().map(|(f, _)| f), &entries)?),
         None => None,
     };
     let dir = match &prior {
         Some(p) => p.dir.clone(),
-        None => RunDir::create(repo, &s.name, &chrono::Local::now().format("%Y-%m-%d").to_string(), &a.label)?,
+        None => RunDir::create(&places.root, &s.name, &chrono::Local::now().format("%Y-%m-%d").to_string(), &a.label)?,
     };
     let started = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
-    println!("run folder: {}", repo::rel(repo, &dir.path));
+    println!("run folder: {}", places.rel(&dir.path));
     let out = (|| -> Result<ExitCode> {
         let loaded_all: Vec<&Loaded> = match &stages {
             Some((f, d)) => vec![&l, f, d],
@@ -563,11 +571,11 @@ pub fn run(repo: &Path, a: &RunArgs) -> Result<ExitCode> {
             started,
             themis_version: themis_core::THEMIS_VERSION.into(),
             themis_commit: crate::COMMIT.into(),
-            subject: record_of(repo, &l, a.target.url.as_deref()),
+            subject: record_of(places, &l, a.target.url.as_deref()),
             components: stages
                 .as_ref()
                 .map(|(f, d)| {
-                    vec![record_of(repo, f, a.flagger_url.as_deref()), record_of(repo, d, a.decider_url.as_deref())]
+                    vec![record_of(places, f, a.flagger_url.as_deref()), record_of(places, d, a.decider_url.as_deref())]
                 })
                 .unwrap_or_default(),
             data_version: m.version.clone(),
@@ -600,7 +608,6 @@ pub fn run(repo: &Path, a: &RunArgs) -> Result<ExitCode> {
         };
         let added_env = prior.as_ref().map(|_| serde_json::to_value(&env)).transpose()?;
         let rt = rt()?;
-        let mut ledger = ledger;
         let mut done: Vec<Done> = Vec::new();
         let mut subject_down = None;
         rt.block_on(async {
@@ -694,9 +701,9 @@ pub fn run(repo: &Path, a: &RunArgs) -> Result<ExitCode> {
                         manifest_sha256: &l.sha256,
                         reason: a.look.as_deref().unwrap_or_default(),
                         runner: &runner,
-                        run: &repo::rel(repo, &dir.path),
+                        run: &places.rel(&dir.path),
                     };
-                    let (e, p) = ledger.look(&req)?;
+                    let (e, p) = crate::results_repo::look(places, &req)?;
                     println!("ledger: look {} of {} at {} written before the set is opened", e.look.unwrap_or(0), entry.max_looks.unwrap_or(0), entry.name);
                     look = e.look;
                     ledger_entry = e.hash.clone();
@@ -841,21 +848,24 @@ pub fn run(repo: &Path, a: &RunArgs) -> Result<ExitCode> {
             &score,
             stage1.as_ref().map(|s| (stages.as_ref().unwrap().0.clone(), s)),
         )?;
-        println!("{}", repo::rel(repo, &dir.path));
+        println!("{}", places.rel(&dir.path));
         println!("status: {}", record.status);
         if let Some(ts) = score.headline.as_ref().and_then(|h| h.ts.value) {
             println!("Themis score: {ts:.1}");
         }
         Ok(if record.status.starts_with("complete") { ExitCode::SUCCESS } else { ExitCode::from(1) })
     })();
-    if out.is_err() {
-        if prior.is_some() {
-            eprintln!("{} was left as it was before - check it with `themis check`", repo::rel(repo, &dir.path));
-        } else {
-            abandon(repo, &dir);
+    match out {
+        Ok(code) => Ok(crate::results_repo::after(places, &dir.path, a.no_submit, code)),
+        Err(e) => {
+            if prior.is_some() {
+                eprintln!("{} was left as it was before - check it with `themis check`", places.rel(&dir.path));
+            } else {
+                abandon(places, &dir);
+            }
+            Err(e)
         }
     }
-    out
 }
 
 /// what an existing run folder brings to a run that adds sets to it
@@ -887,7 +897,7 @@ impl Prior {
     }
 
     fn open(
-        repo: &Path,
+        places: &Places,
         m: &Manifest,
         path: &Path,
         s: &themis_subjects::Subject,
@@ -901,7 +911,7 @@ impl Prior {
         ensure!(
             record.waf == s.name && record.subject.version == s.version,
             "{} is a run of {} {}, not {} {}",
-            repo::rel(repo, &path),
+            places.rel(&path),
             record.waf,
             record.subject.version,
             s.name,
@@ -919,7 +929,7 @@ impl Prior {
         for x in record.sets.iter().filter(|x| x.kept == "decisions") {
             let entry = m.set(&x.name).with_context(|| format!("data-1 has no {}", x.name))?.clone();
             ensure!(entry.sha256 == x.sha256, "{}: the run read a different file than this checkout holds", x.name);
-            let table = read_table_entry(repo, &entry, None)?;
+            let table = read_table_entry(&places.repo, &entry, None)?;
             let decisions = SetDecisions::read(&path.join(format!("decisions/{}.tdec", x.name)))?;
             ensure!(decisions.digest() == x.decisions_sha256, "{}: the stored decisions don't match run.json", x.name);
             let stage1 = match flagger {
@@ -948,11 +958,9 @@ impl Prior {
 
 /// a run that failed before it finished leaves no folder - unless it spent a look, whose folder stays as the ledger's
 /// evidence with a note saying why it ended
-fn abandon(repo: &Path, dir: &RunDir) {
-    let rel = repo::rel(repo, &dir.path);
-    let looked = Ledger::load(&repo.join("results").join("ledger.jsonl"))
-        .map(|l| l.entries.iter().any(|e| e.run == rel))
-        .unwrap_or(true);
+fn abandon(places: &Places, dir: &RunDir) {
+    let rel = places.rel(&dir.path);
+    let looked = Ledger::load(&places.ledger()).map(|l| l.entries.iter().any(|e| e.run == rel)).unwrap_or(true);
     if looked {
         let _ = dir
             .write("FAILED.txt", b"the run failed after it spent a look - see the ledger entry naming this folder\n");
@@ -1170,13 +1178,14 @@ fn read_score(p: &Path) -> Result<Score> {
     serde_json::from_slice(&std::fs::read(p)?).with_context(|| format!("reading {}", p.display()))
 }
 
-fn loaded_of(repo: &Path, rec: &SubjectRecord) -> Result<Loaded> {
-    Loaded::read(&repo.join(&rec.manifest_path))
-        .or_else(|_| themis_subjects::find(repo, &rec.name))
+fn loaded_of(p: &Places, rec: &SubjectRecord) -> Result<Loaded> {
+    Loaded::read(&p.open(&rec.manifest_path))
+        .or_else(|_| p.find(&rec.name))
         .with_context(|| format!("{}'s manifest", rec.name))
 }
 
-pub fn rescore_run(repo: &Path, path: &Path) -> Result<Rescored> {
+pub fn rescore_run(places: &Places, path: &Path) -> Result<Rescored> {
+    let repo = places.repo.as_path();
     let dir = RunDir::open(path)?;
     let record = dir.read_record()?;
     let m = repo::manifest(repo)?;
@@ -1186,7 +1195,7 @@ pub fn rescore_run(repo: &Path, path: &Path) -> Result<Rescored> {
         record.data_version,
         m.version
     );
-    let l = loaded_of(repo, &record.subject).context("the run's subject manifest")?;
+    let l = loaded_of(places, &record.subject).context("the run's subject manifest")?;
     let old = read_score(&path.join("score.json"))?;
     let first = record
         .components
@@ -1238,7 +1247,7 @@ pub fn rescore_run(repo: &Path, path: &Path) -> Result<Rescored> {
             let old1 = read_score(&path.join("stages").join(&f.name).join("score.json"))?;
             let mut s1 = themis_score::score(&input(&old1, true))?;
             themis_score::carry_kept(&old1, &mut s1).map_err(|e| anyhow::anyhow!(e))?;
-            Some(Stage1 { loaded: loaded_of(repo, f)?, old: old1, score: s1 })
+            Some(Stage1 { loaded: loaded_of(places, f)?, old: old1, score: s1 })
         }
         None => None,
     };
@@ -1263,11 +1272,11 @@ pub(crate) fn rescore_note(commit: &str, date: &str, why: &str) -> String {
     format!("re-scored with themis {commit} on {date} - {why}")
 }
 
-pub fn rescore(repo: &Path, a: &RescoreArgs) -> Result<ExitCode> {
+pub fn rescore(places: &Places, a: &RescoreArgs) -> Result<ExitCode> {
     let dir = RunDir::open(&a.run)?;
     dir.check_sealed().context("the run folder changed since Themis wrote it - restore it before re-scoring")?;
-    let r = rescore_run(repo, &a.run)?;
-    let rel = repo::rel(repo, &a.run);
+    let r = rescore_run(places, &a.run)?;
+    let rel = places.rel(&a.run);
     if !r.carried.is_empty() {
         println!("kept from the look, not re-drawn: {}", r.carried.join(", "));
     }
@@ -1295,7 +1304,7 @@ pub fn rescore(repo: &Path, a: &RescoreArgs) -> Result<ExitCode> {
     let date = chrono::Utc::now().format("%Y-%m-%d").to_string();
     record.notes.push(rescore_note(crate::COMMIT, &date, why));
     let stage1 = r.stage1.as_ref().map(|s| (s.loaded.clone(), &s.score));
-    write_outputs(repo, &dir, &record, &r.loaded, &r.score, stage1)?;
+    write_outputs(&places.repo, &dir, &record, &r.loaded, &r.score, stage1)?;
     println!("{rel}: written - {}", record.status);
     Ok(ExitCode::SUCCESS)
 }

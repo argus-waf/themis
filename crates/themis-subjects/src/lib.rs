@@ -222,32 +222,32 @@ impl Loaded {
     }
 }
 
-/// a WAF's manifest - results/<waf>/WAF.toml when it exists, else our own subjects/<waf>.toml
-pub fn find(repo: &Path, waf: &str) -> Result<Loaded> {
+/// a WAF's manifest - the results root's results/<waf>/WAF.toml, then its subjects/<waf>.toml, then the checkout's own
+/// subjects/<waf>.toml. With no results repo set up the root is the checkout
+pub fn find(root: &Path, repo: &Path, waf: &str) -> Result<Loaded> {
     ensure!(is_slug(waf), "{waf:?} is not a lowercase kebab-case slug");
-    let own = repo.join("results").join(waf).join("WAF.toml");
-    if own.exists() {
-        return Loaded::read(&own);
+    let file = format!("{waf}.toml");
+    let tried = [
+        root.join("results").join(waf).join("WAF.toml"),
+        root.join("subjects").join(&file),
+        repo.join("subjects").join(&file),
+    ];
+    if let Some(p) = tried.iter().find(|p| p.exists()) {
+        return Loaded::read(p);
     }
-    let ours = repo.join("subjects").join(format!("{waf}.toml"));
-    if ours.exists() {
-        return Loaded::read(&ours);
-    }
-    bail!(
-        "no manifest for {waf}: neither {} nor {} exists - run `themis init --waf {waf}`",
-        own.display(),
-        ours.display()
-    )
+    let mut shown: Vec<String> = tried.iter().map(|p| p.display().to_string()).collect();
+    shown.dedup();
+    bail!("no manifest for {waf}: none of {} exists - run `themis init --waf {waf}`", shown.join(", "))
 }
 
 /// resolves the placeholders a manifest's start command may carry, innermost first
-pub fn resolve(text: &str, repo: &Path, port: Option<u16>) -> Result<String> {
+pub fn resolve(text: &str, repo: &Path, root: &Path, port: Option<u16>) -> Result<String> {
     let mut s = text.to_string();
     for _ in 0..8 {
         let Some(end) = s.find('}') else { break };
         let Some(start) = s[..end].rfind('{') else { break };
         let key = &s[start + 1..end];
-        let value = placeholder(key, repo, port)?;
+        let value = placeholder(key, repo, root, port)?;
         s.replace_range(start..=end, &value);
     }
     Ok(s)
@@ -263,9 +263,10 @@ fn sibling(repo: &Path, var: &str, dir: &str) -> String {
         .to_string()
 }
 
-fn placeholder(key: &str, repo: &Path, port: Option<u16>) -> Result<String> {
+fn placeholder(key: &str, repo: &Path, root: &Path, port: Option<u16>) -> Result<String> {
     Ok(match key {
         "repo" => repo.display().to_string(),
+        "results_repo" => root.display().to_string(),
         "bin" => repo.join("bin").display().to_string(),
         "waf_ml_engine" => sibling(repo, "THEMIS_WAF_ML_ENGINE", "waf-ml-engine"),
         "hermes" => sibling(repo, "THEMIS_HERMES", "argus-dlgn-v2"),
@@ -348,12 +349,36 @@ paranoia = "1"
 
     #[test]
     fn resolves_nested_placeholders() {
-        let repo = Path::new("/x/argus-themis");
-        let r = resolve("{bin}/coraza --port {port}", repo, Some(9001)).unwrap();
+        let repo = Path::new("/x/themis");
+        let root = Path::new("/x/results");
+        let r = resolve("{bin}/coraza --port {port}", repo, root, Some(9001)).unwrap();
         assert_eq!(r, format!("{}/coraza --port 9001", repo.join("bin").display()));
-        let py = resolve("{python:{repo}}", repo, None).unwrap();
+        let py = resolve("{python:{repo}}", repo, root, None).unwrap();
         assert!(py.contains(".venv"));
-        assert!(resolve("{nope}", repo, None).is_err());
+        assert_eq!(resolve("{results_repo}/tools/x.py", repo, root, None).unwrap(), "/x/results/tools/x.py");
+        assert!(resolve("{nope}", repo, root, None).is_err());
+    }
+
+    #[test]
+    fn the_results_root_is_searched_before_the_checkout() {
+        let base = std::env::temp_dir().join(format!("themis-find-{}", std::process::id()));
+        let (root, repo) = (base.join("results-repo"), base.join("themis"));
+        for d in [root.join("results").join("alpha"), root.join("subjects"), repo.join("subjects")] {
+            std::fs::create_dir_all(d).unwrap();
+        }
+        let one = |version: &str| CRS.replace("crs-4.29.0-pl1", version);
+        std::fs::write(repo.join("subjects").join("crs-pl1.toml"), one("checkout")).unwrap();
+        assert_eq!(find(&root, &repo, "crs-pl1").unwrap().subject.version, "checkout");
+        std::fs::write(root.join("subjects").join("crs-pl1.toml"), one("root")).unwrap();
+        assert_eq!(find(&root, &repo, "crs-pl1").unwrap().subject.version, "root");
+        std::fs::write(
+            root.join("results").join("alpha").join("WAF.toml"),
+            one("waf").replace("\"crs-pl1\"", "\"alpha\""),
+        )
+        .unwrap();
+        assert_eq!(find(&root, &repo, "alpha").unwrap().subject.version, "waf");
+        assert!(find(&root, &repo, "nothing").unwrap_err().to_string().contains("themis init --waf nothing"));
+        std::fs::remove_dir_all(&base).unwrap();
     }
 
     #[test]

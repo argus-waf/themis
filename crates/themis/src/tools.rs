@@ -7,9 +7,8 @@ use themis_results::{Ledger, RunDir, RunRecord};
 use themis_score::Score;
 use themis_subjects::Loaded;
 
-use crate::{repo, run};
-
-pub const RELEASE_REPO: &str = "argus-waf/argus-themis";
+use crate::repo::{self, Places};
+use crate::run;
 
 pub fn convert(repo: &Path, from: &Path) -> Result<ExitCode> {
     let from = if from.is_absolute() { from.to_path_buf() } else { repo.join(from) };
@@ -26,7 +25,7 @@ pub fn release_files(m: &themis_data::Manifest) -> Vec<&themis_data::SetEntry> {
     m.sets.iter().filter(|s| s.built && !s.external && s.class != themis_core::SetClass::Sealed).collect()
 }
 
-pub fn fetch(repo: &Path, tag: &str) -> Result<ExitCode> {
+pub fn fetch(repo: &Path, tag: &str, release: &str) -> Result<ExitCode> {
     let m = repo::manifest(repo)?;
     let mut bad = 0;
     for e in release_files(&m) {
@@ -39,12 +38,15 @@ pub fn fetch(repo: &Path, tag: &str) -> Result<ExitCode> {
         std::fs::create_dir_all(dir)?;
         let name = path.file_name().and_then(|s| s.to_str()).context("a set file has a name")?;
         let st = std::process::Command::new("gh")
-            .args(["release", "download", tag, "-R", RELEASE_REPO, "-p", name, "-D"])
+            .args(["release", "download", tag, "-R", release, "-p", name, "-D"])
             .arg(dir)
             .arg("--clobber")
             .status()
-            .context("running gh - install the GitHub CLI and sign in with access to argus-waf")?;
-        ensure!(st.success(), "gh could not download {name} from {RELEASE_REPO} {tag}");
+            .context("running gh - install the GitHub CLI and sign in with access to the release's repo")?;
+        ensure!(
+            st.success(),
+            "gh could not download {name} from {release} {tag} - pass --from owner/repo when it lives elsewhere"
+        );
         let got = themis_data::file_sha256(&path)?;
         if got == e.sha256 {
             println!("{}: sha256 checked", e.name);
@@ -74,11 +76,11 @@ pub fn wcp_import(repo: &Path, from: Option<PathBuf>, python: Option<PathBuf>) -
     Ok(ExitCode::SUCCESS)
 }
 
-pub fn init(repo: &Path, waf: &str) -> Result<ExitCode> {
+pub fn init(p: &Places, waf: &str) -> Result<ExitCode> {
     ensure!(themis_subjects::is_slug(waf), "{waf:?} must be lowercase letters, digits and '-'");
-    let dst = repo.join("results").join(waf).join("WAF.toml");
-    ensure!(!dst.exists(), "{} already exists", repo::rel(repo, &dst));
-    let dir = repo.join("templates").join("waf");
+    let dst = p.results().join(waf).join("WAF.toml");
+    ensure!(!dst.exists(), "{} already exists", p.rel(&dst));
+    let dir = p.repo.join("templates").join("waf");
     let own = dir.join(format!("{waf}.toml"));
     let src = if own.exists() { own } else { dir.join("generic.toml") };
     let text = std::fs::read_to_string(&src).with_context(|| format!("reading {}", src.display()))?;
@@ -87,84 +89,84 @@ pub fn init(repo: &Path, waf: &str) -> Result<ExitCode> {
     std::fs::write(&dst, text)?;
     println!(
         "wrote {} from {} - fill in every value marked FILL IN, then run `themis check --waf {waf}`",
-        repo::rel(repo, &dst),
-        repo::rel(repo, &src)
+        p.rel(&dst),
+        p.rel(&src)
     );
     Ok(ExitCode::SUCCESS)
 }
 
-fn check_waf(repo: &Path, path: &Path) -> Result<()> {
+fn check_waf(p: &Places, path: &Path) -> Result<()> {
     let l = Loaded::read(path)?;
-    l.subject.check().with_context(|| repo::rel(repo, path))?;
+    l.subject.check().with_context(|| p.rel(path))?;
     let unfilled: Vec<&str> = l
         .text
         .lines()
         .filter(|x| !x.trim_start().starts_with('#') && x.contains("FILL IN"))
         .filter_map(|x| x.split('=').next().map(str::trim))
         .collect();
-    ensure!(unfilled.is_empty(), "{}: still to fill in - {}", repo::rel(repo, path), unfilled.join(", "));
-    ensure!(!l.subject.owner.trim().is_empty(), "{}: owner is empty - give your GitHub handle", repo::rel(repo, path));
+    ensure!(unfilled.is_empty(), "{}: still to fill in - {}", p.rel(path), unfilled.join(", "));
+    ensure!(!l.subject.owner.trim().is_empty(), "{}: owner is empty - give your GitHub handle", p.rel(path));
     ensure!(
         l.subject.name == path.parent().and_then(|d| d.file_name()).and_then(|n| n.to_str()).unwrap_or_default(),
         "{}: name must be the folder's slug",
-        repo::rel(repo, path)
+        p.rel(path)
     );
     Ok(())
 }
 
-pub fn check(repo: &Path, waf: Option<&str>) -> Result<ExitCode> {
+pub fn check(p: &Places, waf: Option<&str>) -> Result<ExitCode> {
     if let Some(w) = waf {
-        let p = repo.join("results").join(w).join("WAF.toml");
-        check_waf(repo, &p)?;
-        println!("{}: ok", repo::rel(repo, &p));
+        let path = p.results().join(w).join("WAF.toml");
+        check_waf(p, &path)?;
+        println!("{}: ok", p.rel(&path));
         return Ok(ExitCode::SUCCESS);
     }
     let mut bad = 0;
-    let root = repo.join("results");
+    let root = p.results();
     if root.exists() {
         for e in std::fs::read_dir(&root)? {
-            let p = e?.path().join("WAF.toml");
-            if p.exists()
-                && let Err(err) = check_waf(repo, &p)
+            let path = e?.path().join("WAF.toml");
+            if path.exists()
+                && let Err(err) = check_waf(p, &path)
             {
                 println!("{err:#}");
                 bad += 1;
             }
         }
     }
-    for p in themis_results::runs(repo)? {
-        let dir = RunDir::open(&p)?;
+    for run in themis_results::runs(&p.root)? {
+        let dir = RunDir::open(&run)?;
         let r = dir.check_sealed().and_then(|_| {
             let _: RunRecord = dir.read_record()?;
-            let _: Score = serde_json::from_slice(&std::fs::read(p.join("score.json"))?).context("score.json")?;
+            let _: Score = serde_json::from_slice(&std::fs::read(run.join("score.json"))?).context("score.json")?;
             Ok(())
         });
         if let Err(err) = r {
-            println!("{}: {err:#}", repo::rel(repo, &p));
+            println!("{}: {err:#}", p.rel(&run));
             bad += 1;
         }
     }
-    let l = Ledger::load(&root.join("ledger.jsonl"))?;
+    let l = Ledger::load(&p.ledger())?;
     println!("ledger: {} lines, chain holds", l.entries.len());
     println!("{}", if bad == 0 { "check: ok" } else { "check: FAILED" });
     Ok(if bad == 0 { ExitCode::SUCCESS } else { ExitCode::from(1) })
 }
 
-pub fn verify(repo: &Path, data_only: bool) -> Result<ExitCode> {
-    let m = repo::manifest(repo)?;
+pub fn verify(p: &Places, data_only: bool) -> Result<ExitCode> {
+    let m = repo::manifest(&p.repo)?;
     let mut bad = 0;
-    let r = themis_data::verify(repo, &m)?;
+    let r = themis_data::verify(&p.repo, &m)?;
     for s in &r.sets {
         println!("{}: {:?}", s.name, s.status);
     }
     if !r.passed() {
         bad += 1;
     }
-    Ledger::load(&repo.join("results").join("ledger.jsonl"))?;
+    Ledger::load(&p.ledger())?;
     if !data_only {
-        for p in themis_results::runs(repo)? {
-            let rel = repo::rel(repo, &p);
-            match run::rescore_run(repo, &p) {
+        for run in themis_results::runs(&p.root)? {
+            let rel = p.rel(&run);
+            match run::rescore_run(p, &run) {
                 Ok(r) if r.same() => {
                     println!("{rel}: re-scored, same");
                     if !r.carried.is_empty() {
@@ -247,10 +249,10 @@ pub fn origin(listen: &str) -> Result<ExitCode> {
     Ok(ExitCode::SUCCESS)
 }
 
-pub(crate) fn load_summary(repo: &Path, path: &Path) -> Result<themis_report::RunSummary> {
+pub(crate) fn load_summary(p: &Places, path: &Path) -> Result<themis_report::RunSummary> {
     let dir = RunDir::open(path)?;
     let record = dir.read_record()?;
-    let l = crate::speed::loaded_for(repo, &record)?;
+    let l = crate::speed::loaded_for(p, &record)?;
     let score: Score =
         serde_json::from_slice(&std::fs::read(path.join("score.json"))?).context("reading score.json")?;
     let mut s = run::summary(&record, &l, &score);
@@ -259,8 +261,8 @@ pub(crate) fn load_summary(repo: &Path, path: &Path) -> Result<themis_report::Ru
 }
 
 /// rewrites a run's reports from its score.json and speed.json, then seals the folder again
-pub fn write_reports(repo: &Path, path: &Path, pdf: bool) -> Result<()> {
-    let s = load_summary(repo, path)?;
+pub fn write_reports(p: &Places, path: &Path, pdf: bool) -> Result<()> {
+    let s = load_summary(p, path)?;
     let dir = RunDir::open(path)?;
     dir.write("scorecard.md", themis_report::scorecard_md(&s).as_bytes())?;
     dir.write("report.md", themis_report::detailed_md(&s).as_bytes())?;
@@ -271,14 +273,14 @@ pub fn write_reports(repo: &Path, path: &Path, pdf: bool) -> Result<()> {
     dir.seal()
 }
 
-pub fn report(repo: &Path, path: Option<&Path>, all: bool, pdf: bool, out: Option<PathBuf>) -> Result<ExitCode> {
+pub fn report(p: &Places, path: Option<&Path>, all: bool, pdf: bool, out: Option<PathBuf>) -> Result<ExitCode> {
     if all {
-        return crate::compare::compare(repo, &crate::compare::CompareArgs { pdf, out, ..Default::default() });
+        return crate::compare::compare(p, &crate::compare::CompareArgs { pdf, out, ..Default::default() });
     }
     let path = path.context("pass --run PATH, or --all")?;
     let path = if path.is_absolute() { path.to_path_buf() } else { std::env::current_dir()?.join(path) };
-    write_reports(repo, &path, pdf)?;
-    println!("{}", repo::rel(repo, &path));
+    write_reports(p, &path, pdf)?;
+    println!("{}", p.rel(&path));
     Ok(ExitCode::SUCCESS)
 }
 
@@ -289,19 +291,20 @@ pub(crate) fn print_pdf(o: themis_report::PdfOutcome) {
     }
 }
 
-pub fn index(repo: &Path) -> Result<ExitCode> {
-    let rows = themis_results::build_index(repo)?;
-    let root = repo.join("results");
+pub fn index(p: &Places) -> Result<ExitCode> {
+    let rows = themis_results::build_index(&p.root)?;
+    let root = p.results();
     std::fs::create_dir_all(&root)?;
-    let lineup_path = repo.join(crate::compare::LINEUP);
-    let order = if lineup_path.exists() { crate::compare::read_lineup(&lineup_path)? } else { Vec::new() };
+    let lineup = match p.lineup() {
+        Some(path) => crate::compare::read_lineup(&path)?,
+        None => Vec::new(),
+    };
+    let order = &lineup;
     let mut rows = rows;
     rows.sort_by_key(|r| order.iter().position(|s| s.waf == r.waf).unwrap_or(usize::MAX));
     let mut bytes = serde_json::to_vec_pretty(&rows)?;
     bytes.push(b'\n');
     std::fs::write(root.join("index.json"), bytes)?;
-    let lineup_path = repo.join(crate::compare::LINEUP);
-    let lineup = if lineup_path.exists() { crate::compare::read_lineup(&lineup_path)? } else { Vec::new() };
     let place = |waf: &str| lineup.iter().position(|s| s.waf == waf).unwrap_or(usize::MAX);
     let mut sorted = rows.clone();
     sorted.sort_by(|a, b| place(&a.waf).cmp(&place(&b.waf)).then(a.waf.cmp(&b.waf)).then(b.run_id.cmp(&a.run_id)));
@@ -312,7 +315,7 @@ pub fn index(repo: &Path) -> Result<ExitCode> {
     );
     let f = |x: Option<f64>| x.map_or("-".to_string(), |v| format!("{v:.1}"));
     let references: Vec<String> =
-        sorted.iter().filter_map(|r| crate::speed::speed_of(&repo.join(&r.path)).map(|sp| sp.reference)).collect();
+        sorted.iter().filter_map(|r| crate::speed::speed_of(&p.root.join(&r.path)).map(|sp| sp.reference)).collect();
     let mut group = None;
     for r in &sorted {
         let g = lineup.iter().find(|s| s.waf == r.waf).map_or("Other", |s| s.group.as_str());
@@ -322,7 +325,7 @@ pub fn index(repo: &Path) -> Result<ExitCode> {
             ));
             group = Some(g);
         }
-        let speed = match crate::speed::speed_of(&repo.join(&r.path)) {
+        let speed = match crate::speed::speed_of(&p.root.join(&r.path)) {
             Some(sp) => themis_report::pace_vs(sp.ratio.p50.value, &sp.reference),
             None if references.contains(&r.waf) => "reference".into(),
             None => "-".into(),
@@ -340,7 +343,7 @@ pub fn index(repo: &Path) -> Result<ExitCode> {
                 .map_or(r.waf.as_str(), |s| s.label.as_str()),
             r.run_id,
             r.path.strip_prefix("results/").unwrap_or(&r.path),
-            scoring_status(&repo.join(&r.path), &r.status),
+            scoring_status(&p.root.join(&r.path), &r.status),
             f(r.ts),
         ));
     }
@@ -378,19 +381,13 @@ fn scoring_status(run: &Path, run_status: &str) -> String {
     }
 }
 
-pub fn ledger_verify(repo: &Path) -> Result<ExitCode> {
-    let l = Ledger::load(&repo.join("results").join("ledger.jsonl"))?;
+pub fn ledger_verify(p: &Places) -> Result<ExitCode> {
+    let l = Ledger::load(&p.ledger())?;
     println!("{} lines, the chain holds", l.entries.len());
-    let m = repo::manifest(repo)?;
+    let m = repo::manifest(&p.repo)?;
     for s in m.sets.iter().filter(|s| s.class.needs_look()) {
         println!("{}: {} of {} looks spent", s.name, l.looks(&s.name), s.max_looks.unwrap_or(0));
     }
-    Ok(ExitCode::SUCCESS)
-}
-
-pub fn ledger_seed(repo: &Path) -> Result<ExitCode> {
-    let l = Ledger::seed(&repo.join("results").join("ledger.jsonl"), themis_data::convert::CRAWL3_FROZEN_SHA256)?;
-    println!("results/ledger.jsonl: {} imported looks", l.entries.len());
     Ok(ExitCode::SUCCESS)
 }
 

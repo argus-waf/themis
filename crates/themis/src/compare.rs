@@ -8,9 +8,8 @@ use serde::Deserialize;
 use themis_report::{Comparison, Entry, Published};
 use themis_results::RunDir;
 
-use crate::repo;
+use crate::repo::{DEFAULT_LINEUP, LINEUP, Places};
 
-pub const LINEUP: &str = "lineup.toml";
 const PUBLISHED: &str = "references/wcp-published-2025-2026.json";
 const OTHER: &str = "Other";
 
@@ -19,7 +18,7 @@ pub struct CompareArgs {
     /// the WAFs to compare instead of the lineup, comma-separated, in that order - `waf@run` pins one run folder
     #[arg(long, value_delimiter = ',')]
     pub waf: Vec<String>,
-    /// the lineup file - lineup.toml at the repository root by default
+    /// the lineup file - the results root's lineup.toml, else the checkout's, else default-lineup.toml
     #[arg(long)]
     pub lineup: Option<PathBuf>,
     /// also print compare.pdf through Edge or Chrome
@@ -96,9 +95,9 @@ pub fn groups(lineup: &[Slot]) -> Vec<String> {
     out
 }
 
-/// the run a slot shows - its pinned folder, or the WAF's newest run by start time
-pub fn find_run(repo: &Path, waf: &str, pinned: Option<&str>) -> Result<Option<PathBuf>> {
-    let dir = repo.join("results").join(waf);
+/// the run a slot shows - its pinned folder, or the WAF's newest run by start time. `root` holds results/
+pub fn find_run(root: &Path, waf: &str, pinned: Option<&str>) -> Result<Option<PathBuf>> {
+    let dir = root.join("results").join(waf);
     if let Some(p) = pinned {
         let p = dir.join(p);
         return Ok(p.join("run.json").exists().then_some(p));
@@ -120,10 +119,13 @@ pub fn find_run(repo: &Path, waf: &str, pinned: Option<&str>) -> Result<Option<P
     Ok(best.map(|b| b.1))
 }
 
-pub fn compare(repo: &Path, a: &CompareArgs) -> Result<ExitCode> {
-    let lineup_path = a.lineup.clone().unwrap_or_else(|| repo.join(LINEUP));
-    let lineup = if lineup_path.exists() || a.lineup.is_some() { read_lineup(&lineup_path)? } else { Vec::new() };
-    ensure!(!lineup.is_empty() || !a.waf.is_empty(), "no lineup at {} - pass --waf a,b", lineup_path.display());
+pub fn compare(p: &Places, a: &CompareArgs) -> Result<ExitCode> {
+    let lineup_path = a.lineup.clone().or_else(|| p.lineup());
+    let lineup = match &lineup_path {
+        Some(path) => read_lineup(path)?,
+        None => Vec::new(),
+    };
+    ensure!(!lineup.is_empty() || !a.waf.is_empty(), "no {LINEUP} or {DEFAULT_LINEUP} to read - pass --waf a,b");
     let chosen = slots(&lineup, &a.waf);
     let mut groups = groups(&lineup);
     let mut entries = Vec::new();
@@ -131,8 +133,8 @@ pub fn compare(repo: &Path, a: &CompareArgs) -> Result<ExitCode> {
         if !groups.contains(&s.group) {
             groups.push(s.group.clone());
         }
-        let run = match find_run(repo, &s.waf, s.run.as_deref())? {
-            Some(p) => Some(crate::tools::load_summary(repo, &p).with_context(|| repo::rel(repo, &p))?),
+        let run = match find_run(&p.root, &s.waf, s.run.as_deref())? {
+            Some(dir) => Some(crate::tools::load_summary(p, &dir).with_context(|| p.rel(&dir))?),
             None => None,
         };
         let label = match &run {
@@ -156,13 +158,13 @@ pub fn compare(repo: &Path, a: &CompareArgs) -> Result<ExitCode> {
             flags: Vec::new(),
         });
     }
-    let published = match std::fs::read(repo.join(PUBLISHED)) {
+    let published = match std::fs::read(p.repo.join(PUBLISHED)) {
         Ok(b) => Some(serde_json::from_slice::<Published>(&b).with_context(|| PUBLISHED.to_string())?),
         Err(_) => None,
     };
     let today = chrono::Local::now().format("%Y-%m-%d").to_string();
     let c = Comparison::new(groups, entries, published, today);
-    let out = a.out.clone().unwrap_or_else(|| repo.join("results").join("compare"));
+    let out = a.out.clone().unwrap_or_else(|| p.results().join("compare"));
     std::fs::create_dir_all(&out)?;
     let mut json = serde_json::to_vec_pretty(&c.json())?;
     json.push(b'\n');
@@ -174,7 +176,7 @@ pub fn compare(repo: &Path, a: &CompareArgs) -> Result<ExitCode> {
         "{} slots, {ran} with a stored run, {} not run yet - {}",
         c.entries.len(),
         c.entries.len() - ran,
-        repo::rel(repo, &out.join("compare.html"))
+        p.rel(&out.join("compare.html"))
     );
     if a.pdf {
         crate::tools::print_pdf(themis_report::compare_pdf(&c, &out.join("compare.pdf"))?);
@@ -191,14 +193,32 @@ mod tests {
     }
 
     #[test]
-    fn the_repo_lineup_reads_and_names_each_waf_once() {
-        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").join(LINEUP);
-        let l = read_lineup(&root).unwrap();
-        assert!(l.len() >= 10);
-        assert_eq!(l[0].group, "Argus");
-        let g = groups(&l);
-        assert_eq!(g[0], "Argus");
-        assert!(l.iter().any(|s| s.waf == "hermes"));
+    fn the_repo_lineups_read_and_name_each_waf_once() {
+        let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let l = read_lineup(&repo.join(DEFAULT_LINEUP)).unwrap();
+        assert_eq!(groups(&l)[0], "OWASP CRS");
+        assert!(l.iter().any(|s| s.waf == "libinjection"));
+        let full = repo.join(LINEUP);
+        if full.exists() {
+            assert!(!read_lineup(&full).unwrap().is_empty());
+        }
+    }
+
+    #[test]
+    fn the_results_root_lineup_wins_over_the_checkout() {
+        let base = std::env::temp_dir().join(format!("themis-lineups-{}", std::process::id()));
+        let (repo, root) = (base.join("themis"), base.join("results-repo"));
+        std::fs::create_dir_all(&repo).unwrap();
+        std::fs::create_dir_all(&root).unwrap();
+        let p = Places { repo: repo.clone(), root: root.clone(), clone: true };
+        assert_eq!(p.lineup(), None);
+        std::fs::write(repo.join(DEFAULT_LINEUP), "").unwrap();
+        assert_eq!(p.lineup(), Some(repo.join(DEFAULT_LINEUP)));
+        std::fs::write(repo.join(LINEUP), "").unwrap();
+        assert_eq!(p.lineup(), Some(repo.join(LINEUP)));
+        std::fs::write(root.join(LINEUP), "").unwrap();
+        assert_eq!(p.lineup(), Some(root.join(LINEUP)));
+        std::fs::remove_dir_all(base).unwrap();
     }
 
     #[test]

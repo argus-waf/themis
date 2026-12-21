@@ -9,7 +9,7 @@ use themis_results::RunDir;
 use themis_speed::{GateReading, Kind, Roles, SpeedInfo, StatsOptions};
 use themis_subjects::{Kind as SubjectKind, Loaded};
 
-use crate::repo;
+use crate::repo::{self, Places};
 use crate::run::{Target, client, describe, origin_for, probes, rt};
 use crate::serve::{self, Servers};
 
@@ -55,10 +55,14 @@ pub struct SpeedArgs {
     /// time from a build with uncommitted changes - recorded in speed.json and flagged, never an official reading
     #[arg(long)]
     pub allow_dirty: bool,
+    /// keep the reading on this machine - with a results repo set up, it otherwise goes onto the run's branch and pull
+    /// request
+    #[arg(long)]
+    pub no_submit: bool,
 }
 
-pub(crate) fn newest_run(repo: &Path, waf: &str) -> Result<PathBuf> {
-    let base = repo.join("results").join(waf);
+pub(crate) fn newest_run(p: &Places, waf: &str) -> Result<PathBuf> {
+    let base = p.results().join(waf);
     let mut runs: Vec<(String, PathBuf)> = Vec::new();
     for e in std::fs::read_dir(&base)
         .with_context(|| format!("{} holds no runs - run `themis run` first", base.display()))?
@@ -73,14 +77,15 @@ pub(crate) fn newest_run(repo: &Path, waf: &str) -> Result<PathBuf> {
     runs.pop().map(|r| r.1).with_context(|| format!("{} holds no runs - run `themis run` first", base.display()))
 }
 
-pub fn speed(repo: &Path, a: &SpeedArgs) -> Result<ExitCode> {
+pub fn speed(p: &Places, a: &SpeedArgs) -> Result<ExitCode> {
+    let repo = p.repo.as_path();
     crate::run::dirty_gate(crate::COMMIT, a.allow_dirty)?;
     let m = repo::manifest(repo)?;
     let entry = m.set(SUITE).context("data-1 has no speed suite")?;
     let path = entry.path(repo)?;
     ensure!(path.exists(), "{SUITE} isn't built - `themis wcp import` builds it beside wcp-diag");
-    let l = themis_subjects::find(repo, &a.target.waf)?;
-    let reference = themis_subjects::find(repo, &a.reference)?;
+    let l = p.find(&a.target.waf)?;
+    let reference = p.find(&a.reference)?;
     ensure!(
         reference.subject.kind == SubjectKind::Http,
         "the reference {} is not reached over http",
@@ -94,11 +99,11 @@ pub fn speed(repo: &Path, a: &SpeedArgs) -> Result<ExitCode> {
                 std::env::current_dir()?.join(p)
             }
         }
-        None => newest_run(repo, &l.subject.name)?,
+        None => newest_run(p, &l.subject.name)?,
     };
     let dir = RunDir::open(&run_path)?;
     let record = dir.read_record()?;
-    ensure!(record.waf == l.subject.name, "{} is a run of {}", repo::rel(repo, &run_path), record.waf);
+    ensure!(record.waf == l.subject.name, "{} is a run of {}", p.rel(&run_path), record.waf);
     let w = read_wire(&path, entry, None)?;
     let rows: Vec<u32> = (0..w.rows() as u32).collect();
     let (probe_set, _) = probes(repo, &m)?;
@@ -107,8 +112,8 @@ pub fn speed(repo: &Path, a: &SpeedArgs) -> Result<ExitCode> {
     let mut servers = Servers::default();
     let stages = match (&l.subject.kind, &l.subject.compose) {
         (SubjectKind::Compose, Some(c)) => Some((
-            themis_subjects::find(repo, a.flagger.as_deref().unwrap_or(&c.flagger))?,
-            themis_subjects::find(repo, a.decider.as_deref().unwrap_or(&c.decider))?,
+            p.find(a.flagger.as_deref().unwrap_or(&c.flagger))?,
+            p.find(a.decider.as_deref().unwrap_or(&c.decider))?,
         )),
         (SubjectKind::Compose, None) => bail!("a pipeline names its stages"),
         _ => None,
@@ -145,7 +150,7 @@ pub fn speed(repo: &Path, a: &SpeedArgs) -> Result<ExitCode> {
             servers.records.push(serve::by_hand(name, &url, why));
             url
         } else {
-            servers.start(repo, side, a.as_served)?
+            servers.start(p, side, a.as_served)?
         };
         urls.push(url);
     }
@@ -268,9 +273,9 @@ pub fn speed(repo: &Path, a: &SpeedArgs) -> Result<ExitCode> {
     for n in &report.notes {
         println!("note: {n}");
     }
-    crate::tools::write_reports(repo, &run_path, false)?;
-    println!("{}", repo::rel(repo, &run_path.join("speed").join("speed.json")));
-    Ok(ExitCode::SUCCESS)
+    crate::tools::write_reports(p, &run_path, false)?;
+    println!("{}", p.rel(&run_path.join("speed").join("speed.json")));
+    Ok(crate::results_repo::after(p, &run_path, a.no_submit, ExitCode::SUCCESS))
 }
 
 pub fn speed_of(run: &Path) -> Option<themis_core::SpeedSummary> {
@@ -278,8 +283,8 @@ pub fn speed_of(run: &Path) -> Option<themis_core::SpeedSummary> {
     r.summary(Kind::Browsing).or_else(|| r.summary(Kind::All))
 }
 
-pub fn loaded_for(repo: &Path, record: &themis_results::RunRecord) -> Result<Loaded> {
-    Loaded::read(&repo.join(&record.subject.manifest_path))
-        .or_else(|_| themis_subjects::find(repo, &record.waf))
+pub fn loaded_for(p: &Places, record: &themis_results::RunRecord) -> Result<Loaded> {
+    Loaded::read(&p.open(&record.subject.manifest_path))
+        .or_else(|_| p.find(&record.waf))
         .context("the run's subject manifest")
 }
