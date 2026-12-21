@@ -1,12 +1,13 @@
 //! the results repo's clone - the look door's pull, commit and push, and `themis submit`'s branch and pull request.
 //! Nothing here switches the clone's branch or touches its index: a run branch is built in a scratch index
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
 use anyhow::{Context, Result, ensure};
 use themis_core::LookPermit;
-use themis_results::{Entry, Ledger, LookRequest, RunDir};
+use themis_results::{Entry, Ledger, LookRequest, RunDir, RunRecord};
 
 use crate::repo::Places;
 
@@ -42,9 +43,62 @@ fn has(dir: &Path, object: &str) -> bool {
     git(dir, &["cat-file", "-e", object]).is_ok()
 }
 
+/// one themis at a time on a clone - the look door and a submit both read, write and push its state
+struct Lock(PathBuf);
+
+impl Lock {
+    fn take(root: &Path) -> Result<Lock> {
+        let path = PathBuf::from(git(root, &["rev-parse", "--git-path", "themis.lock"])?);
+        let path = if path.is_absolute() { path } else { root.join(path) };
+        std::fs::OpenOptions::new().write(true).create_new(true).open(&path).with_context(|| {
+            format!("another themis is using the results clone - if none is running, delete {}", path.display())
+        })?;
+        Ok(Lock(path))
+    }
+}
+
+impl Drop for Lock {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
+}
+
+/// the run ids origin already holds for a WAF, on main or as a run branch - empty when origin can't be reached, and the
+/// submit then refuses a clash instead
+pub fn taken_ids(root: &Path, waf: &str) -> BTreeSet<String> {
+    let mut out = BTreeSet::new();
+    if git(root, &["fetch", "-q", "origin", "main"]).is_err() {
+        return out;
+    }
+    let on_main = git(root, &["ls-tree", "--name-only", &format!("origin/main:results/{waf}")]).unwrap_or_default();
+    out.extend(on_main.lines().map(str::to_string));
+    let prefix = format!("refs/heads/run/{waf}/");
+    let branches = git(root, &["ls-remote", "--heads", "origin", &format!("run/{waf}/*")]).unwrap_or_default();
+    out.extend(
+        branches
+            .lines()
+            .filter_map(|l| l.split_once('\t'))
+            .filter_map(|(_, r)| r.strip_prefix(&prefix))
+            .map(str::to_string),
+    );
+    out
+}
+
+/// today's folder for a new run, under an id no machine has used yet when a results repo is set up
+pub fn new_run_dir(p: &Places, waf: &str, label: &str) -> Result<RunDir> {
+    let date = chrono::Local::now().format("%Y-%m-%d").to_string();
+    let taken = if p.clone { taken_ids(&p.root, waf) } else { BTreeSet::new() };
+    RunDir::create_except(&p.root, waf, &date, label, &|id| taken.contains(id))
+}
+
 /// brings the clone's main up to origin/main. A submitted run folder that origin now holds with the same bytes is
 /// cleared first, since git refuses to write over an untracked file even when it matches
 pub fn sync(root: &Path) -> Result<()> {
+    let _lock = Lock::take(root)?;
+    sync_locked(root)
+}
+
+fn sync_locked(root: &Path) -> Result<()> {
     let branch = git(root, &["symbolic-ref", "--short", "-q", "HEAD"]).unwrap_or_default();
     ensure!(
         branch == "main",
@@ -62,6 +116,7 @@ pub fn sync(root: &Path) -> Result<()> {
         "the results clone's main holds commits origin/main lacks - push or drop them, then run again"
     );
     let added = git(root, &["diff", "--name-only", "--no-renames", "--diff-filter=A", "HEAD", "origin/main"])?;
+    let mut clear = Vec::new();
     for rel in added.lines().filter(|l| !l.is_empty()) {
         let local = root.join(rel);
         if !local.is_file() {
@@ -72,6 +127,9 @@ pub fn sync(root: &Path) -> Result<()> {
             ours == rev(root, &format!("origin/main:{rel}"))?,
             "{rel} here differs from the copy on origin/main - move it aside, then run again"
         );
+        clear.push(local);
+    }
+    for local in clear {
         std::fs::remove_file(&local)?;
     }
     git(root, &["merge", "-q", "--ff-only", "origin/main"]).context("fast-forwarding the results clone")?;
@@ -83,7 +141,8 @@ pub fn sync(root: &Path) -> Result<()> {
 pub fn look(p: &Places, req: &LookRequest<'_>) -> Result<(Entry, LookPermit)> {
     ensure!(p.clone, "a look needs a results repo - run `themis setup --results-repo <clone>` first");
     let root = &p.root;
-    sync(root)?;
+    let _lock = Lock::take(root)?;
+    sync_locked(root)?;
     ensure!(
         git(root, &["status", "--porcelain", "--", LEDGER])?.is_empty(),
         "{LEDGER} has uncommitted changes in the results clone - a look starts only from the pushed ledger"
@@ -101,15 +160,24 @@ pub fn look(p: &Places, req: &LookRequest<'_>) -> Result<(Entry, LookPermit)> {
     );
     let pushed = git(root, &["add", "--", LEDGER])
         .and_then(|_| git(root, &["commit", "-q", "-m", &msg, "--", LEDGER]))
-        .and_then(|_| git(root, &["push", "-q", "origin", "HEAD:refs/heads/main"]));
+        .and_then(|_| rev(root, "HEAD"))
+        .and_then(|ours| git(root, &["push", "-q", "origin", &format!("{ours}:refs/heads/main")]));
     if let Err(err) = pushed {
         let ours = rev(root, "HEAD")?;
-        // a push whose answer was lost may still have landed - origin is the truth
-        let landed = ours != head
-            && git(root, &["fetch", "-q", "origin", "main"]).is_ok()
-            && git(root, &["merge-base", "--is-ancestor", &ours, "origin/main"]).is_ok();
-        if landed {
-            return Ok((e, permit));
+        if ours != head {
+            // a push whose answer was lost may still have landed - only origin can say, so with no answer the line stays
+            if git(root, &["fetch", "-q", "origin", "main"]).is_err() {
+                return Err(err.context(format!(
+                    "the look's push may or may not have reached origin, and the set was not opened - run `themis \
+                     sync` once origin answers: if it says main holds commits origin lacks, `git -C {} push origin \
+                     main` records the look",
+                    root.display()
+                )));
+            }
+            if git(root, &["merge-base", "--is-ancestor", &ours, "origin/main"]).is_ok() {
+                println!("ledger: look {} reached the results repo", e.look.unwrap_or(0));
+                return Ok((e, permit));
+            }
         }
         match &before {
             Some(b) => std::fs::write(&path, b)?,
@@ -157,10 +225,11 @@ pub struct Submitted {
 }
 
 /// pushes the run folder to run/<waf>/<run-id> - a new branch from origin/main, or a commit on top of the branch when
-/// it is already there, as `themis speed` does after `themis run`. The ledger rides along only when the clone's copy
-/// extends the base's
+/// it is already there, as `themis speed` does after `themis run`. The ledger never rides along: the look door puts
+/// every line on main itself, and a branch's older copy would conflict with it
 pub fn push_run(p: &Places, run: &Path) -> Result<Submitted> {
     let root = &p.root;
+    let _lock = Lock::take(root)?;
     let run = run.canonicalize().with_context(|| format!("{} does not exist", run.display()))?;
     let results = p.results().canonicalize()?;
     ensure!(run.starts_with(&results), "{} is not in the results repo's results/", run.display());
@@ -181,20 +250,22 @@ pub fn push_run(p: &Places, run: &Path) -> Result<Submitted> {
         git(root, &["fetch", "-q", "origin", &format!("+refs/heads/{branch}:{remote}")])?;
     }
     let parent = rev(root, if on_origin { &remote } else { "origin/main" })?;
-    let index = PathBuf::from(git(root, &["rev-parse", "--git-path", "themis-submit.index"])?);
+    if let Ok(theirs) = git(root, &["show", &format!("{parent}:{rel}/run.json")]) {
+        let theirs: RunRecord = serde_json::from_str(&theirs).context("origin's run.json for this id")?;
+        ensure!(
+            theirs.started == record.started && theirs.runner == record.runner,
+            "origin already holds another run as {rel} (started {} by {}) - this one is not submitted over it",
+            theirs.started,
+            theirs.runner
+        );
+    }
+    let index = format!("themis-submit-{}.index", std::process::id());
+    let index = PathBuf::from(git(root, &["rev-parse", "--git-path", &index])?);
     let index = if index.is_absolute() { index } else { root.join(index) };
     let env = [("GIT_INDEX_FILE", index.as_path())];
     let built = (|| -> Result<String> {
         git_env(root, &env, &["read-tree", &parent])?;
         git_env(root, &env, &["add", "-A", "-f", "--", &rel])?;
-        let base_ledger = git(root, &["show", &format!("{parent}:{LEDGER}")]).ok();
-        let ours = std::fs::read_to_string(p.ledger()).ok();
-        if let (Some(base), Some(ours)) = (&base_ledger, &ours)
-            && ours.trim_end() != base.trim_end()
-            && ours.starts_with(base.trim_end())
-        {
-            git_env(root, &env, &["add", "-f", "--", LEDGER])?;
-        }
         git_env(root, &env, &["write-tree"])
     })();
     let _ = std::fs::remove_file(&index);
@@ -256,7 +327,7 @@ pub fn submit(p: &Places, a: &SubmitArgs) -> Result<ExitCode> {
             "no results repo is set up, so runs stay in {} - `themis setup --results-repo <clone>`",
             p.results().display()
         );
-        return Ok(ExitCode::SUCCESS);
+        return Ok(if a.run.is_some() { ExitCode::from(1) } else { ExitCode::SUCCESS });
     }
     let run = match &a.run {
         Some(r) if r.is_absolute() => r.clone(),
@@ -280,10 +351,22 @@ fn quoted(s: &str) -> String {
 }
 
 /// the command that submits the run again, exactly as this process was started
-pub fn retry_line(p: &Places, run: &Path) -> String {
+pub fn retry_command(p: &Places, run: &Path) -> String {
     let exe = std::env::args().next().unwrap_or_else(|| "themis".into());
+    let config =
+        std::env::var("THEMIS_CONFIG")
+            .ok()
+            .filter(|c| !c.is_empty())
+            .map(|c| {
+                if cfg!(windows) {
+                    format!("set THEMIS_CONFIG={c}&& ")
+                } else {
+                    format!("THEMIS_CONFIG={} ", quoted(&c))
+                }
+            })
+            .unwrap_or_default();
     format!(
-        "retry with: {} --repo {} submit --run {}",
+        "{config}{} --repo {} submit --run {}",
         quoted(&exe),
         quoted(&p.repo.display().to_string()),
         quoted(&run.display().to_string())
@@ -308,7 +391,8 @@ pub fn after(p: &Places, run: &Path, no_submit: bool, code: ExitCode) -> ExitCod
         }
         Err(e) => {
             eprintln!("submit failed: {e:#}");
-            println!("{}", retry_line(p, run));
+            println!("the run is kept here - submit it again with:");
+            println!("{}", retry_command(p, run));
             ExitCode::from(1)
         }
     }
@@ -368,9 +452,18 @@ mod tests {
     }
 
     fn sealed_run(p: &Places, waf: &str) -> RunDir {
+        sealed_at(p, waf, "2026-01-01T00:00:00Z")
+    }
+
+    fn sealed_at(p: &Places, waf: &str, started: &str) -> RunDir {
         let dir = RunDir::create(&p.root, waf, "2026-01-01", "check").unwrap();
-        let record =
-            RunRecord { waf: waf.into(), run_id: dir.id.clone(), status: "complete".into(), ..Default::default() };
+        let record = RunRecord {
+            waf: waf.into(),
+            run_id: dir.id.clone(),
+            status: "complete".into(),
+            started: started.into(),
+            ..Default::default()
+        };
         dir.write_json("run.json", &record).unwrap();
         dir.write("score.json", b"{}").unwrap();
         dir.seal().unwrap();
@@ -461,6 +554,32 @@ mod tests {
         std::fs::write(other.path.join("score.json"), b"{\"changed\": true}").unwrap();
         let err = sync(&p.root).unwrap_err().to_string();
         assert!(err.contains("differs from the copy on origin/main"), "{err}");
+        assert!(other.path.join("run.json").exists(), "nothing is cleared until every file is checked");
+        std::fs::remove_dir_all(base).unwrap();
+    }
+
+    #[test]
+    fn two_machines_never_share_a_run_id() {
+        let (base, c) = origin_and_clones("ids", 2);
+        let first = sealed_at(&c[0], "alpha", "2026-01-01T00:00:00Z");
+        push_run(&c[0], &first.path).unwrap();
+        let fresh = new_run_dir(&c[1], "alpha", "check").unwrap();
+        assert!(!taken_ids(&c[1].root, "alpha").contains(&fresh.id));
+        assert!(taken_ids(&c[1].root, "alpha").contains(&first.id));
+        let clash = sealed_at(&c[1], "alpha", "2026-01-01T09:00:00Z");
+        assert_eq!(clash.id, first.id);
+        let err = push_run(&c[1], &clash.path).unwrap_err().to_string();
+        assert!(err.contains("origin already holds another run"), "{err}");
+        std::fs::remove_dir_all(base).unwrap();
+    }
+
+    #[test]
+    fn one_themis_at_a_time_holds_a_clone() {
+        let (base, c) = origin_and_clones("lock", 1);
+        let held = Lock::take(&c[0].root).unwrap();
+        assert!(sync(&c[0].root).unwrap_err().to_string().contains("another themis"));
+        drop(held);
+        sync(&c[0].root).unwrap();
         std::fs::remove_dir_all(base).unwrap();
     }
 

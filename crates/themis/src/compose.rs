@@ -153,8 +153,7 @@ pub fn composed(p: &Places, a: &RunArgs, mut l: Loaded) -> Result<ExitCode> {
         done.push(Done { entry, table, decisions, stage1: Some(stage1), breakdown });
     }
     let runner = repo::runner(a.runner.as_deref());
-    let date = chrono::Local::now().format("%Y-%m-%d").to_string();
-    let dir = RunDir::create(&p.root, &s.name, &date, &a.label)?;
+    let dir = crate::results_repo::new_run_dir(p, &s.name, &a.label)?;
     let now = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
     let out = (|| -> Result<()> {
         for x in &done {

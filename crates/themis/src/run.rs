@@ -550,7 +550,7 @@ pub fn run(places: &Places, a: &RunArgs) -> Result<ExitCode> {
     };
     let dir = match &prior {
         Some(p) => p.dir.clone(),
-        None => RunDir::create(&places.root, &s.name, &chrono::Local::now().format("%Y-%m-%d").to_string(), &a.label)?,
+        None => crate::results_repo::new_run_dir(places, &s.name, &a.label)?,
     };
     let started = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
     println!("run folder: {}", places.rel(&dir.path));

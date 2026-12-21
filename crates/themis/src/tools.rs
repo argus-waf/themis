@@ -134,11 +134,19 @@ pub fn check(p: &Places, waf: Option<&str>) -> Result<ExitCode> {
             }
         }
     }
+    let l = Ledger::load(&p.ledger())?;
     for run in themis_results::runs(&p.root)? {
         let dir = RunDir::open(&run)?;
         let r = dir.check_sealed().and_then(|_| {
-            let _: RunRecord = dir.read_record()?;
+            let record: RunRecord = dir.read_record()?;
             let _: Score = serde_json::from_slice(&std::fs::read(run.join("score.json"))?).context("score.json")?;
+            for s in record.sets.iter().filter(|s| !s.ledger_entry.is_empty()) {
+                ensure!(
+                    l.entries.iter().any(|e| e.hash == s.ledger_entry),
+                    "{}'s look is not in the ledger - a ledger line was dropped",
+                    s.name
+                );
+            }
             Ok(())
         });
         if let Err(err) = r {
@@ -146,7 +154,6 @@ pub fn check(p: &Places, waf: Option<&str>) -> Result<ExitCode> {
             bad += 1;
         }
     }
-    let l = Ledger::load(&p.ledger())?;
     println!("ledger: {} lines, chain holds", l.entries.len());
     println!("{}", if bad == 0 { "check: ok" } else { "check: FAILED" });
     Ok(if bad == 0 { ExitCode::SUCCESS } else { ExitCode::from(1) })

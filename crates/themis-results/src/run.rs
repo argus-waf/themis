@@ -84,13 +84,24 @@ pub struct RunDir {
 impl RunDir {
     /// a fresh folder for a run - a second run under the same label on the same day gets a number
     pub fn create(repo: &Path, waf: &str, date: &str, label: &str) -> Result<RunDir> {
+        RunDir::create_except(repo, waf, date, label, &|_| false)
+    }
+
+    /// a fresh folder whose id `taken` doesn't claim - another machine's runs share the results repo's ids
+    pub fn create_except(
+        repo: &Path,
+        waf: &str,
+        date: &str,
+        label: &str,
+        taken: &dyn Fn(&str) -> bool,
+    ) -> Result<RunDir> {
         ensure!(crate::is_label(label), "label {label:?} must be lowercase letters, digits and '-'");
         let base = repo.join("results").join(waf);
         std::fs::create_dir_all(&base)?;
         for n in 1..1000 {
             let id = if n == 1 { format!("{date}-{label}") } else { format!("{date}-{label}-{n}") };
             let path = base.join(&id);
-            if std::fs::create_dir(&path).is_ok() {
+            if !taken(&id) && std::fs::create_dir(&path).is_ok() {
                 return Ok(RunDir { path, id });
             }
         }
