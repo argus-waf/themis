@@ -98,11 +98,10 @@ pub fn speed_text(run: &RunSummary) -> Option<String> {
     let r = &s.ratio.p50;
     let interval = r.lo.zip(r.hi).map(|(lo, hi)| format!(" {}", pace_interval(r.value, lo, hi))).unwrap_or_default();
     Some(format!(
-        "{}{interval} at p50 - {} against {} - on {}",
+        "{}{interval} at p50 - {} against {}",
         pace_vs(r.value, &s.reference),
         ms(s.subject_latency.p50_ms),
-        ms(s.reference_latency.p50_ms),
-        s.machine
+        ms(s.reference_latency.p50_ms)
     ))
 }
 
@@ -499,14 +498,15 @@ pub fn speed(run: &RunSummary) -> Vec<Block> {
         ("machine".into(), sp.machine.clone()),
         ("suite".into(), format!("{} ({} requests, {})", sp.suite, count(sp.subject_latency.requests), sp.kind)),
     ];
+    let mut notes: Vec<String> = Vec::new();
     if !sp.headline {
-        pairs.push(("note".into(), "not a headline reading - see the notes".into()));
+        notes.push("not a headline reading".into());
     }
-    let mut out = vec![Block::Heading(2, "Speed".into()), Block::Pairs(pairs)];
-    if !sp.notes.is_empty() {
-        out.push(Block::Para(sp.notes.join(" ")));
+    notes.extend(sp.notes.iter().cloned());
+    if !notes.is_empty() {
+        pairs.push(("note".into(), notes.join("; ")));
     }
-    out
+    vec![Block::Heading(2, "Speed".into()), Block::Pairs(pairs)]
 }
 
 /// a sha256 or commit inside any text, cut to its first 12 hex characters
@@ -823,8 +823,8 @@ pub fn kept(s: &Score) -> Vec<Block> {
 pub fn card(run: &RunSummary) -> Vec<Block> {
     let mut out = headline(run);
     out.extend(plain(&run.score));
-    if let Some(t) = speed_text(run) {
-        out.push(Block::Para(format!("Speed: {t}.")));
+    if let (Some(t), Some(sp)) = (speed_text(run), &run.speed) {
+        out.push(Block::Para(format!("Speed: {t} - on {}.", sp.machine)));
     }
     out.extend(notes(run));
     out

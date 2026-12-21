@@ -101,14 +101,18 @@ pub fn reference_name(slug: &str) -> String {
 /// within 2% of the reference a ratio reads as the same speed
 const SAME: f64 = 0.02;
 
-fn factor(x: f64) -> String {
+fn decimals(x: f64) -> usize {
     if x < 1.1 {
-        format!("{x:.2}x")
+        2
     } else if x < 100.0 {
-        format!("{x:.1}x")
+        1
     } else {
-        format!("{x:.0}x")
+        0
     }
+}
+
+fn factor(x: f64) -> String {
+    format!("{x:.*}x", decimals(x))
 }
 
 /// a p50 ratio (subject time over the reference's) as a reader says it - "8.3x faster", "1.4x slower" or "same"
@@ -136,9 +140,11 @@ pub fn pace_interval(ratio: f64, lo: f64, hi: f64) -> String {
     if (ratio - 1.0).abs() <= SAME {
         format!("time ratio [{lo:.2}, {hi:.2}]")
     } else if ratio < 1.0 {
-        format!("[{:.2}, {:.2}]", 1.0 / hi, 1.0 / lo)
+        let d = decimals(1.0 / ratio);
+        format!("[{:.d$}, {:.d$}]", 1.0 / hi, 1.0 / lo)
     } else {
-        format!("[{lo:.2}, {hi:.2}]")
+        let d = decimals(ratio);
+        format!("[{lo:.d$}, {hi:.d$}]")
     }
 }
 
@@ -153,6 +159,13 @@ pub fn timeouts(t: &BTreeMap<u64, Vec<String>>) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_speed_interval_rounds_like_its_ratio() {
+        assert_eq!(pace_interval(1.0 / 109.0, 1.0 / 118.4, 1.0 / 100.51), "[101, 118]");
+        assert_eq!(pace_interval(1.0 / 2.2, 1.0 / 2.94, 1.0 / 1.85), "[1.9, 2.9]");
+        assert_eq!(pace_interval(2.2, 2.07, 2.19), "[2.1, 2.2]");
+    }
 
     #[test]
     fn percentages_keep_small_rates_readable() {
@@ -173,7 +186,7 @@ mod tests {
         assert_eq!(pace(0.97), "1.03x faster");
         assert_eq!(pace_vs(0.5, "crs-pl1"), "2.0x faster than CRS PL1");
         assert_eq!(pace_vs(1.0, "crs-pl1"), "same as CRS PL1");
-        assert_eq!(pace_interval(0.5, 0.4, 0.625), "[1.60, 2.50]");
-        assert_eq!(pace_interval(4.8, 4.66, 4.94), "[4.66, 4.94]");
+        assert_eq!(pace_interval(0.5, 0.4, 0.625), "[1.6, 2.5]");
+        assert_eq!(pace_interval(4.8, 4.66, 4.94), "[4.7, 4.9]");
     }
 }
