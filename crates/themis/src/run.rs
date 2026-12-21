@@ -387,28 +387,25 @@ pub(crate) async fn live_info(client: &Client) -> Option<serde_json::Value> {
     tokio::time::timeout(Duration::from_secs(10), ask).await.ok().flatten()
 }
 
-/// where a server's /info disagrees with the facts its manifest pins - each as "key: served vs pinned"
-fn info_mismatches(info: &serde_json::Value, facts: &BTreeMap<String, String>) -> Vec<String> {
-    let text = |v: &serde_json::Value| match v {
-        serde_json::Value::String(s) => Some(s.clone()),
-        serde_json::Value::Number(n) => Some(n.to_string()),
-        _ => None,
-    };
-    let pairs = [
-        ("fingerprint", info.get("fingerprint")),
-        ("model_sha256", info.get("model_sha256")),
-        ("calibration_sha256", info.get("calibration_sha256")),
-        ("pack_json_sha256", info.pointer("/files_sha256/pack.json")),
-        ("heads_sha256", info.pointer("/files_sha256/heads.bin")),
-        ("tokenizer_sha256", info.pointer("/files_sha256/tokenizer.json")),
-        ("threshold", info.get("threshold")),
-    ];
+/// where a server's /info disagrees with the facts its manifest pins - each as "key: served vs pinned". A number is
+/// compared as a number so a threshold's json spelling can't differ from its fact's
+fn info_mismatches(info: &serde_json::Value, s: &themis_subjects::Subject) -> Vec<String> {
+    use serde_json::Value;
     let mut out = Vec::new();
-    for (key, served) in pairs {
-        let (Some(pinned), Some(served)) = (facts.get(key), served.and_then(text)) else { continue };
-        let same = match (pinned.parse::<f64>(), served.parse::<f64>()) {
-            (Ok(a), Ok(b)) if key == "threshold" => a == b,
-            _ => *pinned == served,
+    for (key, pointer) in &s.pins {
+        let pinned = s.facts.get(key).map(String::as_str).unwrap_or_default();
+        let (served, same) = match info.pointer(pointer) {
+            None | Some(Value::Null) => {
+                out.push(format!("{key}: nothing served at {pointer} vs pinned {pinned}"));
+                continue;
+            }
+            Some(Value::String(v)) => (v.clone(), v == pinned),
+            Some(Value::Number(n)) => (n.to_string(), pinned.parse::<f64>().ok() == n.as_f64()),
+            Some(v) => {
+                let t = v.to_string();
+                let same = t == pinned;
+                (t, same)
+            }
         };
         if !same {
             out.push(format!("{key}: served {served} vs pinned {pinned}"));
@@ -624,14 +621,14 @@ pub fn run(repo: &Path, a: &RunArgs) -> Result<ExitCode> {
             set_host(&mut record, &live.loaded.subject.name, &live.client.endpoint().authority, &added);
         }
         for live in [&single, &flagger, &decider].into_iter().flatten() {
-            if !live.loaded.subject.facts.contains_key("live_record") {
+            if live.loaded.subject.pins.is_empty() {
                 continue;
             }
             let name = &live.loaded.subject.name;
-            let info = live_info(&live.client)
-                .await
-                .with_context(|| format!("{name}: GET /info with X-Themis-Admin: 1 gave no JSON - is it serve_titan.py?"))?;
-            let off = info_mismatches(&info, &live.loaded.subject.facts);
+            let info = live_info(&live.client).await.with_context(|| {
+                format!("{name}: GET /info with X-Themis-Admin: 1 gave no JSON, and its manifest pins what /info reports")
+            })?;
+            let off = info_mismatches(&info, &live.loaded.subject);
             ensure!(
                 off.is_empty(),
                 "{name} serves other files than its manifest pins - {} - serve the pinned model, or update the manifest \
@@ -1470,20 +1467,34 @@ mod tests {
 
     #[test]
     fn info_mismatches_name_each_differing_pin() {
-        let facts: BTreeMap<String, String> = [
-            ("fingerprint", "aa"),
-            ("pack_json_sha256", "bb"),
-            ("threshold", "0.6125"),
-            ("release", "not compared"),
-        ]
-        .into_iter()
-        .map(|(k, v)| (k.to_string(), v.to_string()))
-        .collect();
-        let same = serde_json::json!({"fingerprint": "aa", "files_sha256": {"pack.json": "bb"}, "threshold": 0.6125});
-        assert!(info_mismatches(&same, &facts).is_empty());
-        let off = serde_json::json!({"fingerprint": "cc", "files_sha256": {"pack.json": "bb"}, "threshold": 0.5});
-        let got = info_mismatches(&off, &facts);
+        let s = themis_subjects::Subject::parse(
+            r#"
+name = "pinned"
+version = "1"
+kind = "decisions"
+
+[facts]
+weights_sha256 = "aa"
+table_sha256 = "bb"
+cutoff = "0.25"
+release = "not compared"
+
+[pins]
+weights_sha256 = "/weights_sha256"
+table_sha256 = "/files_sha256/table.bin"
+cutoff = "/cutoff"
+"#,
+        )
+        .unwrap();
+        let same = serde_json::json!({"weights_sha256": "aa", "files_sha256": {"table.bin": "bb"}, "cutoff": 0.250});
+        assert!(info_mismatches(&same, &s).is_empty());
+        let off = serde_json::json!({"weights_sha256": "cc", "files_sha256": {"table.bin": "bb"}, "cutoff": 0.5});
+        let got = info_mismatches(&off, &s);
         assert_eq!(got.len(), 2, "{got:?}");
-        assert!(got[0].starts_with("fingerprint: served cc"));
+        assert!(got.iter().any(|g| g.starts_with("weights_sha256: served cc vs pinned aa")), "{got:?}");
+        assert!(got.iter().any(|g| g.starts_with("cutoff: served 0.5")), "{got:?}");
+        let gone = serde_json::json!({"weights_sha256": "aa", "cutoff": "0.25"});
+        let got = info_mismatches(&gone, &s);
+        assert_eq!(got, vec!["table_sha256: nothing served at /files_sha256/table.bin vs pinned bb".to_string()]);
     }
 }

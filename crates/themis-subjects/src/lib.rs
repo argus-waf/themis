@@ -89,6 +89,8 @@ pub struct Subject {
     pub start: Option<Start>,
     pub speed: Option<Speed>,
     pub facts: BTreeMap<String, String>,
+    /// facts the server must report in its GET /info - each fact's key to the json pointer that holds it there
+    pub pins: BTreeMap<String, String>,
     /// whatever else a WAF.toml records - product settings, features off for the run
     #[serde(flatten)]
     pub other: toml::Table,
@@ -113,6 +115,7 @@ impl Default for Subject {
             start: None,
             speed: None,
             facts: BTreeMap::new(),
+            pins: BTreeMap::new(),
             other: toml::Table::new(),
         }
     }
@@ -166,6 +169,14 @@ impl Subject {
                 ensure!(is_slug(&c.flagger) && is_slug(&c.decider), "{}: [compose] names two subjects", self.name);
             }
             Kind::Decisions => {}
+        }
+        for (key, pointer) in &self.pins {
+            ensure!(
+                self.facts.contains_key(key),
+                "{}: [pins] {key} names no fact - put its value in [facts]",
+                self.name
+            );
+            ensure!(pointer.starts_with('/'), "{}: [pins] {key} is not a json pointer like /files_sha256/x", self.name);
         }
         Ok(())
     }
@@ -324,6 +335,15 @@ paranoia = "1"
         let bad = CRS.replace("[http.allow]\nstatus = [200]", "[http.allow]\nstatus = [403]");
         assert!(Subject::parse(&bad).is_err());
         assert!(Subject::parse(&CRS.replace("crs-pl1\"", "CRS PL1\"")).is_err());
+    }
+
+    #[test]
+    fn a_pin_needs_its_fact_and_a_pointer() {
+        let pinned = format!("{CRS}\n[facts]\nweights_sha256 = \"aa\"\n\n[pins]\nweights_sha256 = \"/weights\"\n");
+        assert_eq!(Subject::parse(&pinned).unwrap().pins["weights_sha256"], "/weights");
+        assert!(Subject::parse(&pinned.replace("= \"/weights\"", "= \"weights\"")).is_err());
+        let err = Subject::parse(&pinned.replace("[pins]\nweights_sha256", "[pins]\ntable_sha256")).unwrap_err();
+        assert!(format!("{err:#}").contains("names no fact"), "{err:#}");
     }
 
     #[test]
