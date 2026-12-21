@@ -222,6 +222,8 @@ pub struct Submitted {
     pub branch: String,
     pub commit: Option<String>,
     pub pr: Option<String>,
+    /// origin/main already holds the folder as it is here, so no branch was needed
+    pub merged: bool,
 }
 
 /// pushes the run folder to run/<waf>/<run-id> - a new branch from origin/main, or a commit on top of the branch when
@@ -274,7 +276,7 @@ pub fn push_run(p: &Places, run: &Path) -> Result<Submitted> {
     })();
     let _ = std::fs::remove_file(&index);
     let tree = built?;
-    let mut s = Submitted { branch: branch.clone(), commit: None, pr: None };
+    let mut s = Submitted { branch: branch.clone(), commit: None, pr: None, merged: false };
     if tree != rev(root, &format!("{parent}^{{tree}}"))? {
         let msg = if !has(root, &format!("{parent}:{rel}/run.json")) {
             format!("added the {} run {}", record.waf, record.run_id)
@@ -290,7 +292,7 @@ pub fn push_run(p: &Places, run: &Path) -> Result<Submitted> {
             .context("pushing the run branch")?;
         s.commit = Some(commit);
     } else if !on_origin {
-        println!("{rel} is already on origin/main as it is here - nothing to submit");
+        s.merged = true;
         return Ok(s);
     }
     let Some(slug) = git(root, &["remote", "get-url", "origin"]).ok().as_deref().and_then(github_repo) else {
@@ -343,6 +345,10 @@ pub fn submit(p: &Places, a: &SubmitArgs) -> Result<ExitCode> {
 }
 
 fn report(s: &Submitted) {
+    if s.merged {
+        println!("submitted: origin/main already holds this run as it is here");
+        return;
+    }
     let pushed = if s.commit.is_some() { "pushed" } else { "already pushed" };
     match &s.pr {
         Some(pr) => println!("submitted: {pushed} {} - {pr}", s.branch),
@@ -554,6 +560,8 @@ mod tests {
         sync(&p.root).unwrap();
         assert_eq!(sh(&p.root, &["rev-parse", "HEAD"]), sh(&p.root, &["rev-parse", "origin/main"]));
         assert_eq!(sh(&p.root, &["status", "--porcelain"]), "");
+        sh(&p.root, &["push", "-q", "origin", "--delete", &s.branch]);
+        assert!(push_run(p, &dir.path).unwrap().merged, "a merged run whose branch is gone needs nothing");
         let other = sealed_run(p, "beta");
         let s = push_run(p, &other.path).unwrap();
         sh(&p.root, &["push", "-q", "origin", &format!("{}:refs/heads/main", s.commit.unwrap())]);
