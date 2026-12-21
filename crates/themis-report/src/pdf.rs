@@ -77,7 +77,9 @@ pub fn print(html: &str, out: &Path, browser: Option<PathBuf>) -> anyhow::Result
     };
     let page = std::path::absolute(&page)?;
     let out = std::path::absolute(out)?;
-    let _ = std::fs::remove_file(&out);
+    // printed beside the old pdf and moved over it only once it holds bytes - a browser that dies leaves the old one
+    let part = out.with_extension("pdf.part");
+    let _ = std::fs::remove_file(&part);
     // its own profile, so a browser the user has open never takes the job
     let profile = std::env::temp_dir().join(format!("themis-print-{}", std::process::id()));
     let mut child = Command::new(&browser)
@@ -87,7 +89,7 @@ pub fn print(html: &str, out: &Path, browser: Option<PathBuf>) -> anyhow::Result
         .arg("--no-default-browser-check")
         .arg(format!("--user-data-dir={}", profile.display()))
         .arg("--no-pdf-header-footer")
-        .arg(format!("--print-to-pdf={}", out.display()))
+        .arg(format!("--print-to-pdf={}", part.display()))
         .arg(file_url(&page))
         .stdin(Stdio::null())
         .stdout(Stdio::null())
@@ -107,7 +109,12 @@ pub fn print(html: &str, out: &Path, browser: Option<PathBuf>) -> anyhow::Result
         std::thread::sleep(Duration::from_millis(100));
     };
     let _ = std::fs::remove_dir_all(&profile);
-    let printed = std::fs::metadata(&out).map(|m| m.len() > 0).unwrap_or(false);
+    let printed = std::fs::metadata(&part).map(|m| m.len() > 0).unwrap_or(false);
+    if printed {
+        std::fs::rename(&part, &out).with_context(|| format!("moving {} to {}", part.display(), out.display()))?;
+    } else {
+        let _ = std::fs::remove_file(&part);
+    }
     Ok(match (status, printed) {
         (_, true) => PdfOutcome::Pdf(out),
         (None, false) => {

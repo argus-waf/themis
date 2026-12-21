@@ -178,8 +178,8 @@ pub fn compare(p: &Places, a: &CompareArgs) -> Result<ExitCode> {
         c.entries.len() - ran,
         p.rel(&out.join("compare.html"))
     );
-    if a.pdf {
-        crate::tools::print_pdf(themis_report::compare_pdf(&c, &out.join("compare.pdf"))?);
+    if a.pdf && !crate::tools::print_pdf(themis_report::compare_pdf(&c, &out.join("compare.pdf"))?) {
+        return Ok(ExitCode::from(1));
     }
     Ok(ExitCode::SUCCESS)
 }

@@ -283,17 +283,17 @@ pub(crate) fn load_summary(p: &Places, path: &Path) -> Result<themis_report::Run
     Ok(s)
 }
 
-/// rewrites a run's reports from its score.json and speed.json, then seals the folder again
-pub fn write_reports(p: &Places, path: &Path, pdf: bool) -> Result<()> {
+/// rewrites a run's reports from its score.json and speed.json, then seals the folder again - false when a pdf was
+/// asked for and not printed
+pub fn write_reports(p: &Places, path: &Path, pdf: bool) -> Result<bool> {
     let s = load_summary(p, path)?;
     let dir = RunDir::open(path)?;
     dir.write("scorecard.md", themis_report::scorecard_md(&s).as_bytes())?;
     dir.write("report.md", themis_report::detailed_md(&s).as_bytes())?;
     dir.write("report.html", themis_report::report_html(&s).as_bytes())?;
-    if pdf {
-        print_pdf(themis_report::report_pdf(&s, &path.join("report.pdf"))?);
-    }
-    dir.seal()
+    let printed = !pdf || print_pdf(themis_report::report_pdf(&s, &path.join("report.pdf"))?);
+    dir.seal()?;
+    Ok(printed)
 }
 
 pub fn report(p: &Places, path: Option<&Path>, all: bool, pdf: bool, out: Option<PathBuf>) -> Result<ExitCode> {
@@ -302,15 +302,22 @@ pub fn report(p: &Places, path: Option<&Path>, all: bool, pdf: bool, out: Option
     }
     let path = path.context("pass --run PATH, or --all")?;
     let path = if path.is_absolute() { path.to_path_buf() } else { std::env::current_dir()?.join(path) };
-    write_reports(p, &path, pdf)?;
+    let printed = write_reports(p, &path, pdf)?;
     println!("{}", p.rel(&path));
-    Ok(ExitCode::SUCCESS)
+    Ok(if printed { ExitCode::SUCCESS } else { ExitCode::from(1) })
 }
 
-pub(crate) fn print_pdf(o: themis_report::PdfOutcome) {
+/// whether the pdf was printed - a failed print leaves any earlier pdf as it was
+pub(crate) fn print_pdf(o: themis_report::PdfOutcome) -> bool {
     match o {
-        themis_report::PdfOutcome::Pdf(p) => println!("pdf: {}", p.display()),
-        themis_report::PdfOutcome::HtmlOnly(p, why) => println!("no pdf ({why}) - the html is at {}", p.display()),
+        themis_report::PdfOutcome::Pdf(p) => {
+            println!("pdf: {}", p.display());
+            true
+        }
+        themis_report::PdfOutcome::HtmlOnly(p, why) => {
+            println!("no pdf ({why}) - the html is at {}", p.display());
+            false
+        }
     }
 }
 
