@@ -13,7 +13,7 @@ use crate::RunSummary;
 use crate::doc::{Block, Shaded, counted, short_hashes};
 use crate::fmt::{figure_pct, ms, pace, pace_interval, pace_vs, pct, points, rate_short, reference_name};
 use crate::html::{self, esc};
-use crate::svg::{self, Bar, Point};
+use crate::svg::{self, Bar, Dot, Point, Wing};
 
 /// the validated categorical order - a group keeps its place in the lineup, so its color never moves when a run
 /// lands or a WAF is left out
@@ -130,6 +130,18 @@ fn unbroken(text: &str) -> String {
 /// a folder path that breaks only after a slash
 fn breaks_at_slash(path: &str) -> String {
     path.split('/').map(unbroken).collect::<Vec<_>>().join("/\u{200b}")
+}
+
+/// a published WAF's name short enough to sit beside its dot - "open-appsec critical", "ModSecurity CRS"
+pub(crate) fn short_name(name: &str) -> String {
+    let setting = name.rsplit(" - ").next().and_then(|t| t.split_whitespace().next()).unwrap_or("").to_lowercase();
+    if name.contains("open-appsec") {
+        format!("open-appsec {setting}")
+    } else if name.contains("ModSecurity") && name.contains("CRS") {
+        "ModSecurity CRS".into()
+    } else {
+        name.split(" - ").next().unwrap_or(name).to_string()
+    }
 }
 
 fn has_set(run: &RunSummary, name: &str) -> bool {
@@ -437,6 +449,86 @@ impl Comparison {
         })
     }
 
+    fn butterfly(&self) -> Option<Block> {
+        let wings: Vec<Wing> = self
+            .ranked()
+            .into_iter()
+            .filter_map(|(e, r)| {
+                let o = r.score.overall.as_ref()?;
+                Some(Wing {
+                    label: e.label.clone(),
+                    left: o.fpr.value?,
+                    right: o.tpr.value?,
+                    color: Some(self.color(e)),
+                })
+            })
+            .collect();
+        (!wings.is_empty()).then(|| Block::Chart {
+            svg: svg::butterfly(
+                "Attacks blocked and false alarms - overall, on one 0 to 100% scale",
+                "false alarms (FPR)",
+                "attacks blocked (TPR)",
+                &wings,
+            ),
+            table: None,
+        })
+    }
+
+    /// the Themis-run rows filled and the published ones hollow - two reads of the WCP side by side, never ranked
+    fn wcp_scatter(&self, ran: &[(&Entry, &RunSummary)]) -> Option<Block> {
+        let mut dots: Vec<(f64, Dot)> = ran
+            .iter()
+            .filter_map(|(e, r)| {
+                let t = r.score.wcp.themis.as_ref()?;
+                let dot = Dot {
+                    name: e.label.clone(),
+                    x: t.fpr.value?,
+                    y: t.tpr.value?,
+                    color: Some(self.color(e)),
+                    hollow: false,
+                    labelled: false,
+                };
+                Some((t.ba.value?, dot))
+            })
+            .collect();
+        if let Some(p) = &self.published {
+            dots.extend(p.wafs.iter().map(|w| {
+                let named =
+                    w.name.contains("open-appsec") || (w.name.contains("ModSecurity") && w.name.contains("CRS"));
+                let dot = Dot {
+                    name: short_name(&w.name),
+                    x: (100.0 - w.tnr) / 100.0,
+                    y: w.tpr / 100.0,
+                    color: Some(NEUTRAL.to_string()),
+                    hollow: true,
+                    labelled: named,
+                };
+                (w.ba / 100.0, dot)
+            }));
+        }
+        if dots.len() < 2 {
+            return None;
+        }
+        let mut by_ba: Vec<usize> = (0..dots.len()).collect();
+        by_ba.sort_by(|&a, &b| dots[b].0.total_cmp(&dots[a].0));
+        for &i in by_ba.iter().take(3) {
+            dots[i].1.labelled = true;
+        }
+        let dots: Vec<Dot> = dots.into_iter().map(|(_, d)| d).collect();
+        Some(Block::Chart {
+            svg: svg::rate_scatter(
+                "WCP attacks blocked (TPR) against false alarms (FPR)",
+                &dots,
+                &[
+                    (false, "filled - run by Themis on the WCP's diagnosis half."),
+                    (true, "hollow - published by the WCP's authors on the whole WCP with their harness."),
+                    (true, "The two are different reads and are not ranked together."),
+                ],
+            ),
+            table: None,
+        })
+    }
+
     fn comparability(&self) -> Vec<Block> {
         let ran = self.ran();
         let shared: Vec<&String> = ran
@@ -705,6 +797,7 @@ impl Comparison {
                     if ran.iter().any(|(_, r)| degraded(r)) { " Degraded: over 0.1% of wcp-diag's rows unanswered." } else { "" }
                 )),
             });
+            out.extend(self.wcp_scatter(&ran));
         }
         if let Some(p) = &self.published {
             let mut wafs = p.wafs.clone();
@@ -903,6 +996,7 @@ impl Comparison {
         if let Some(c) = self.scatter() {
             out.push(Block::Heading(2, "Attacks stopped against false alarms".into()));
             out.push(c);
+            out.extend(self.butterfly());
         }
         out.extend(self.comparability());
         out.extend(self.matrices());

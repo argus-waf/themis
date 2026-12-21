@@ -405,3 +405,231 @@ pub fn scatter(title: &str, points: &[Point]) -> String {
     }
     s
 }
+
+/// one WAF across the butterfly - a share on each wing
+pub struct Wing {
+    pub label: String,
+    pub left: f64,
+    pub right: f64,
+    pub color: Option<String>,
+}
+
+/// two shares per row on one linear 0 to 100% scale - the left wing grows leftward from the names in the middle
+pub fn butterfly(title: &str, left_name: &str, right_name: &str, rows: &[Wing]) -> String {
+    let gutter = rows.iter().map(|w| w.label.chars().count()).max().unwrap_or(10).clamp(10, 30) as f64 * 6.2 + 20.0;
+    let (tip, row_h, bar_h, width) = (54.0, 24.0, 13.0, 660.0);
+    let side = (width - gutter) / 2.0 - tip;
+    let (left_end, right_start) = (tip + side, tip + side + gutter);
+    let top = 50.0;
+    let plot_h = rows.len() as f64 * row_h;
+    let height = top + plot_h + 26.0;
+    let mut s = String::new();
+    open(&mut s, title, width, height);
+    let _ = write!(
+        s,
+        r#"<text x="{:.1}" y="40" fill="{MUTED}" text-anchor="middle">{}</text><text x="{:.1}" y="40" fill="{MUTED}" text-anchor="middle">{}</text>"#,
+        tip + side / 2.0,
+        esc(left_name),
+        right_start + side / 2.0,
+        esc(right_name)
+    );
+    for t in [0.0, 0.25, 0.5, 0.75, 1.0] {
+        for xv in [left_end - t * side, right_start + t * side] {
+            let _ = write!(
+                s,
+                r#"<line x1="{xv:.1}" x2="{xv:.1}" y1="{top}" y2="{:.1}" stroke="{RULE}" stroke-width="1"/>"#,
+                top + plot_h
+            );
+            if t == 0.0 || t == 0.5 || t == 1.0 {
+                let _ = write!(
+                    s,
+                    r#"<text x="{xv:.1}" y="{:.1}" fill="{MUTED}" text-anchor="middle">{:.0}%</text>"#,
+                    top + plot_h + 16.0,
+                    t * 100.0
+                );
+            }
+        }
+    }
+    for (i, w) in rows.iter().enumerate() {
+        let y = top + i as f64 * row_h + (row_h - bar_h) / 2.0;
+        let fill = w.color.as_deref().unwrap_or(ACCENT);
+        let (lw, rw) = (w.left.clamp(0.0, 1.0) * side, w.right.clamp(0.0, 1.0) * side);
+        let _ = write!(
+            s,
+            r#"<text x="{:.1}" y="{:.1}" fill="{INK}" text-anchor="middle">{}</text>"#,
+            left_end + gutter / 2.0,
+            y + 10.5,
+            esc(&w.label)
+        );
+        let _ = write!(s, r#"<path d="{}" fill="{fill}"/>"#, bar_path(left_end, y, -lw, bar_h));
+        let _ = write!(s, r#"<path d="{}" fill="{fill}"/>"#, bar_path(right_start, y, rw, bar_h));
+        let _ = write!(
+            s,
+            r#"<text x="{:.1}" y="{:.1}" fill="{INK}" text-anchor="end">{}</text><text x="{:.1}" y="{:.1}" fill="{INK}">{}</text>"#,
+            left_end - lw - 5.0,
+            y + 10.5,
+            crate::fmt::pct(w.left),
+            right_start + rw + 5.0,
+            y + 10.5,
+            crate::fmt::pct(w.right)
+        );
+    }
+    s.push_str("</svg>");
+    s
+}
+
+/// one point on a rate scatter - a hollow one is drawn as a grey ring under the filled ones
+pub struct Dot {
+    pub name: String,
+    pub x: f64,
+    pub y: f64,
+    pub color: Option<String>,
+    pub hollow: bool,
+    pub labelled: bool,
+}
+
+/// TPR against FPR on a log scale, with only the chosen dots named and the legend lines under the plot
+pub fn rate_scatter(title: &str, dots: &[Dot], legend: &[(bool, &str)]) -> String {
+    let (left, right, top) = (56.0, 24.0, 44.0);
+    let (pw, ph) = (580.0, 230.0);
+    let legend_h = 18.0 * legend.len() as f64 + 8.0;
+    let width = left + pw + right;
+    let height = top + ph + 40.0 + legend_h;
+    let floor = 1e-4;
+    let xs: Vec<f64> = dots.iter().map(|d| d.x.max(floor)).collect();
+    let lo_dec = xs.iter().copied().fold(1.0, f64::min).log10().floor();
+    let hi_dec = 0.0f64.max(lo_dec + 1.0);
+    let y_min = dots.iter().map(|d| d.y).fold(1.0, f64::min);
+    let y_lo = ((y_min - 0.02) * 10.0).floor().max(0.0) / 10.0;
+    let x = |f: f64| left + (f.max(floor).log10() - lo_dec) / (hi_dec - lo_dec) * pw;
+    let y = |r: f64| top + (1.0 - (r - y_lo) / (1.0 - y_lo)) * ph;
+    let mut s = String::new();
+    open(&mut s, title, width, height);
+    let mut d = lo_dec;
+    while d <= hi_dec + 1e-9 {
+        let xv = x(10f64.powf(d));
+        let _ = write!(
+            s,
+            r#"<line x1="{xv:.1}" x2="{xv:.1}" y1="{top}" y2="{}" stroke="{RULE}" stroke-width="1"/><text x="{xv:.1}" y="{}" fill="{MUTED}" text-anchor="middle">{}</text>"#,
+            top + ph,
+            top + ph + 16.0,
+            tick(10f64.powf(d))
+        );
+        d += 1.0;
+    }
+    let step = if 1.0 - y_lo > 0.5 { 0.2 } else { 0.1 };
+    let mut r = 1.0;
+    while r >= y_lo - 1e-9 {
+        let yv = y(r);
+        let _ = write!(
+            s,
+            r#"<line x1="{left}" x2="{}" y1="{yv:.1}" y2="{yv:.1}" stroke="{RULE}" stroke-width="1"/><text x="{}" y="{:.1}" fill="{MUTED}" text-anchor="end">{:.0}%</text>"#,
+            left + pw,
+            left - 6.0,
+            yv + 4.0,
+            r * 100.0
+        );
+        r -= step;
+    }
+    let _ = write!(
+        s,
+        r#"<text x="{}" y="{}" fill="{MUTED}" text-anchor="middle">FPR, false alarms (log scale)</text><text transform="translate(14 {}) rotate(-90)" fill="{MUTED}" text-anchor="middle">TPR, attacks blocked</text>"#,
+        left + pw / 2.0,
+        top + ph + 34.0,
+        top + ph / 2.0
+    );
+    let mut taken: Vec<(f64, f64, f64, f64)> = Vec::new();
+    for hollow in [true, false] {
+        for dot in dots.iter().filter(|d| d.hollow == hollow) {
+            let (px, py) = (x(dot.x), y(dot.y));
+            taken.push((px - 6.0, py - 6.0, px + 6.0, py + 6.0));
+            if hollow {
+                let _ = write!(
+                    s,
+                    r#"<circle cx="{px:.1}" cy="{py:.1}" r="4.5" fill="{SURFACE}" stroke="{}" stroke-width="1.5"/>"#,
+                    dot.color.as_deref().unwrap_or(MUTED)
+                );
+            } else {
+                let fill = dot.color.as_deref().unwrap_or(ACCENT);
+                let _ = write!(
+                    s,
+                    r#"<circle cx="{px:.1}" cy="{py:.1}" r="5" fill="{fill}" stroke="{SURFACE}" stroke-width="2"/>"#
+                );
+            }
+        }
+    }
+    let mut unplaced = Vec::new();
+    for dot in dots.iter().filter(|d| d.labelled) {
+        if !place_label(&mut s, &mut taken, (x(dot.x), y(dot.y)), &dot.name, (width, top - 20.0, top + ph)) {
+            unplaced.push(dot.name.clone());
+        }
+    }
+    for (i, (hollow, text)) in legend.iter().enumerate() {
+        let ly = top + ph + 52.0 + 18.0 * i as f64;
+        if i == 0 || legend[i - 1].0 != *hollow {
+            let mark = if *hollow {
+                format!(
+                    r#"<circle cx="6" cy="{:.1}" r="4.5" fill="{SURFACE}" stroke="{MUTED}" stroke-width="1.5"/>"#,
+                    ly - 4.0
+                )
+            } else {
+                format!(r#"<circle cx="6" cy="{:.1}" r="5" fill="{INK}"/>"#, ly - 4.0)
+            };
+            s.push_str(&mark);
+        }
+        let _ = write!(s, r#"<text x="18" y="{ly:.1}" fill="{MUTED}">{}</text>"#, esc(text));
+    }
+    s.push_str("</svg>");
+    if !unplaced.is_empty() {
+        let _ = write!(
+            s,
+            r#"<p class="note">Points too close to name on the chart: {} - their numbers are in the tables.</p>"#,
+            esc(&unplaced.join(", "))
+        );
+    }
+    s
+}
+
+/// the first free spot in three rings around a dot, its name drawn there with a halo in the chart's surface color
+fn place_label(
+    s: &mut String,
+    taken: &mut Vec<(f64, f64, f64, f64)>,
+    (px, py): (f64, f64),
+    name: &str,
+    (width, top, bottom): (f64, f64, f64),
+) -> bool {
+    let w = 6.4 * name.chars().count() as f64;
+    let mut spots = Vec::new();
+    for ring in [0.0, 1.0, 2.0] {
+        let d = ring * 14.0;
+        spots.extend([
+            (px + 9.0 + d, py + 4.0, "start"),
+            (px - 9.0 - d, py + 4.0, "end"),
+            (px + 8.0, py - 8.0 - d, "start"),
+            (px + 8.0, py + 17.0 + d, "start"),
+            (px - 8.0, py - 8.0 - d, "end"),
+            (px - 8.0, py + 17.0 + d, "end"),
+        ]);
+    }
+    let boxed = |&(lx, ly, anchor): &(f64, f64, &str)| {
+        let bx = if anchor == "end" { lx - w } else { lx };
+        (bx, ly - 10.0, bx + w, ly + 2.0)
+    };
+    let inside = |b: &(f64, f64, f64, f64)| b.0 >= 2.0 && b.2 <= width - 2.0 && b.1 >= top && b.3 <= bottom + 2.0;
+    let clear = |b: &(f64, f64, f64, f64), taken: &[(f64, f64, f64, f64)]| {
+        taken.iter().all(|t| b.2 < t.0 || b.0 > t.2 || b.3 < t.1 || b.1 > t.3)
+    };
+    let Some(spot) = spots.iter().find(|sp| inside(&boxed(sp)) && clear(&boxed(sp), taken)) else {
+        return false;
+    };
+    taken.push(boxed(spot));
+    let _ = write!(
+        s,
+        r#"<text x="{:.1}" y="{:.1}" fill="{INK}" stroke="{SURFACE}" stroke-width="3" stroke-linejoin="round" paint-order="stroke" text-anchor="{}">{}</text>"#,
+        spot.0,
+        spot.1,
+        spot.2,
+        esc(name)
+    );
+    true
+}

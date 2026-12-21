@@ -356,3 +356,32 @@ fn the_comparison_leads_with_one_line_and_bolds_only_two_sided_tables() {
     let one = Comparison::new(vec!["Argus".into()], vec![entry(&runs[1], "argus", "Argus")], None, "x".into());
     assert!(one.lead().is_none());
 }
+
+#[test]
+fn the_comparison_draws_the_butterfly_and_the_wcp_scatter() {
+    let mut runs = runs();
+    let fig =
+        |v: f64| themis_score::Figure { value: Some(v), lo: None, hi: None, method: "test".into(), approximate: false };
+    runs[0].score.wcp.themis = Some(themis_score::WcpThemisView {
+        ba: fig(0.99),
+        tpr: fig(0.985),
+        tnr: fig(0.995),
+        fpr: fig(0.005),
+        attacks: 10,
+        browsing: 10,
+        classes: Vec::new(),
+    });
+    let mut c = lineup(&runs);
+    let more =
+        PublishedWaf { name: "open-appsec / a product - Critical Confidence".into(), tpr: 99.0, tnr: 99.5, ba: 99.25 };
+    c.published.as_mut().unwrap().wafs.push(more);
+    let html = c.html();
+    clean(&html);
+    let scatter = html.find("Attacks stopped (R) against false alarms (F)").unwrap();
+    let wings = html.find("Attacks blocked and false alarms").unwrap();
+    assert!(scatter < wings, "the butterfly follows the scatter");
+    let wcp = html.find("WCP attacks blocked (TPR) against false alarms (FPR)").unwrap();
+    assert!(wcp < html.find("Published by the WCP").unwrap(), "between the Themis-run table and the published panel");
+    assert!(html[wcp..].contains("not ranked together"));
+    assert_eq!(super::compare::short_name("NGINX ModSecurity - Default (CRS 4.20.0 Ruleset)"), "ModSecurity CRS");
+}
