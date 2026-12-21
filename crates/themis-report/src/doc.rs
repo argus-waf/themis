@@ -163,7 +163,7 @@ pub fn plain(s: &Score) -> Vec<Block> {
     let flags = s.subject.role == Role::Flagger;
     let (t, f) = if flags { ("flag rate on attacks", "flag rate on benign") } else { ("TPR", "FPR") };
     let mut rows = Vec::new();
-    if let Some(o) = &s.overall {
+    if let Some(o) = s.pooled() {
         rows.push(plain_row("overall", &o.tpr, &o.fpr, &o.tnr, &o.ba));
     }
     for set in &s.sets {
@@ -179,11 +179,12 @@ pub fn plain(s: &Score) -> Vec<Block> {
             head: vec!["".into(), t.into(), f.into(), "TNR".into(), "BA".into()],
             rows,
             note: Some(format!(
-                "overall pools {} per request. Every row counted on its own, never paired, with 95% intervals. Only placed-eval and crawl3-check feed the score. All numbers {}.",
-                s.overall
-                    .as_ref()
-                    .map(|o| o.sets.join(" and "))
-                    .unwrap_or_else(|| "placed-eval and crawl3-check".into()),
+                "{} Every row counted on its own, never paired, with 95% intervals. Only placed-eval and crawl3-check feed the score. All numbers {}.",
+                if s.pooled().is_some() {
+                    "overall pools placed-eval and crawl3-check per request."
+                } else {
+                    "No overall row - it needs both placed-eval and crawl3-check."
+                },
                 s.label
             )),
         },

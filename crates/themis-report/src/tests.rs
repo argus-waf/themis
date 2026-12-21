@@ -385,3 +385,19 @@ fn the_comparison_draws_the_butterfly_and_the_wcp_scatter() {
     assert!(html[wcp..].contains("not ranked together"));
     assert_eq!(super::compare::short_name("NGINX ModSecurity - Default (CRS 4.20.0 Ruleset)"), "ModSecurity CRS");
 }
+
+#[test]
+fn a_run_without_crawl3_check_has_no_overall_row_anywhere() {
+    let runs = runs();
+    let partial = runs.iter().find(|r| r.score.overall.is_some() && r.score.pooled().is_none()).expect("a partial sample");
+    let md = detailed_md(partial);
+    assert!(!md.contains("| overall |"), "{md}");
+    assert!(md.contains("No overall row - it needs both placed-eval and crawl3-check."));
+    let c = lineup(&runs);
+    let md = c.markdown();
+    let label = &c.entries.iter().find(|e| e.run.as_ref().is_some_and(|r| r.run_id == partial.run_id)).unwrap().label;
+    let row = md.lines().find(|l| l.contains(&format!("| {label} |")) && l.starts_with("| -")).unwrap();
+    let cells: Vec<&str> = row.split(" | ").collect();
+    assert_eq!(&cells[5..8], ["-", "-", "-"], "{row}");
+    assert!(md.contains(&format!("{label} is left out - no crawl3-check read yet.")), "{md}");
+}

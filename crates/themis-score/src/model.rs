@@ -390,6 +390,12 @@ impl Score {
         self.sets.iter().find(|s| s.name == name)
     }
 
+    /// the overall row only when it pools both placed-eval and crawl3-check - with one of them missing it would
+    /// read a single set's rates as the whole run's
+    pub fn pooled(&self) -> Option<&Overall> {
+        self.overall.as_ref().filter(|o| [PLACED_EVAL, CRAWL3_CHECK].iter().all(|n| o.sets.iter().any(|s| s == n)))
+    }
+
     /// the Themis score in points, when the run has one
     pub fn ts(&self) -> Option<f64> {
         self.headline.as_ref().and_then(|h| h.ts.value)

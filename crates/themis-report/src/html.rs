@@ -378,7 +378,7 @@ fn hero(run: &RunSummary) -> String {
     };
     let r = s.recall.as_ref().and_then(|r| r.value.value).map(pct).unwrap_or_else(|| "-".into());
     let f = s.false_alarms.as_ref().and_then(|f| f.value.value).map(pct).unwrap_or_else(|| "-".into());
-    let ba = s.overall.as_ref().and_then(|o| o.ba.value).map(pct).unwrap_or_else(|| "-".into());
+    let ba = s.pooled().and_then(|o| o.ba.value).map(pct);
     let speed = run.speed.as_ref().map(|sp| {
         let name = reference_name(&sp.reference);
         match pace(sp.ratio.p50.value).as_str() {
@@ -386,9 +386,10 @@ fn hero(run: &RunSummary) -> String {
             p => (p.to_string(), format!("than {name} at p50")),
         }
     });
+    let ba = ba.map_or_else(|| "No overall BA without crawl3-check.".into(), |b| format!("Overall BA {b}."));
     let line = match &run.speed {
-        Some(sp) => format!("Overall BA {ba}. Speed: {} at p50.", pace_vs(sp.ratio.p50.value, &sp.reference)),
-        None => format!("Overall BA {ba}. No speed reading yet."),
+        Some(sp) => format!("{ba} Speed: {} at p50.", pace_vs(sp.ratio.p50.value, &sp.reference)),
+        None => format!("{ba} No speed reading yet."),
     };
     let (sv, ss) = speed.unwrap_or_else(|| ("-".into(), "no speed reading".into()));
     let main_label =

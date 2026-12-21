@@ -366,7 +366,7 @@ impl Comparison {
             .enumerate()
             .map(|(i, (e, r))| {
                 let s = &r.score;
-                let o = s.overall.as_ref();
+                let o = s.pooled();
                 let rate = |x: Option<&Rate>| x.map(rate_short).unwrap_or_else(|| "-".into());
                 vec![
                     if s.headline.is_some() { (i + 1).to_string() } else { "-".into() },
@@ -449,12 +449,21 @@ impl Comparison {
         })
     }
 
-    fn butterfly(&self) -> Option<Block> {
+    fn butterfly(&self) -> Vec<Block> {
+        let left_out: Vec<String> = self
+            .ranked()
+            .into_iter()
+            .filter(|(_, r)| r.score.pooled().is_none())
+            .map(|(e, r)| {
+                let missing = if r.score.set("crawl3-check").is_none() { "crawl3-check" } else { "placed-eval" };
+                format!("{} is left out - no {missing} read yet.", e.label)
+            })
+            .collect();
         let wings: Vec<Wing> = self
             .ranked()
             .into_iter()
             .filter_map(|(e, r)| {
-                let o = r.score.overall.as_ref()?;
+                let o = r.score.pooled()?;
                 Some(Wing {
                     label: e.label.clone(),
                     left: o.fpr.value?,
@@ -463,15 +472,19 @@ impl Comparison {
                 })
             })
             .collect();
-        (!wings.is_empty()).then(|| Block::Chart {
-            svg: svg::butterfly(
-                "Attacks blocked and false alarms - overall, on one 0 to 100% scale",
-                "false alarms (FPR)",
-                "attacks blocked (TPR)",
-                &wings,
-            ),
-            table: None,
-        })
+        if wings.is_empty() {
+            return Vec::new();
+        }
+        let mut svg = svg::butterfly(
+            "Attacks blocked and false alarms - overall, on one 0 to 100% scale",
+            "false alarms (FPR)",
+            "attacks blocked (TPR)",
+            &wings,
+        );
+        if !left_out.is_empty() {
+            let _ = write!(svg, r#"<p class="note">{}</p>"#, esc(&left_out.join(" ")));
+        }
+        vec![Block::Chart { svg, table: (!left_out.is_empty()).then(|| Box::new(Block::Para(left_out.join(" ")))) }]
     }
 
     /// the Themis-run rows filled and the published ones hollow - two reads of the WCP side by side, never ranked
@@ -574,13 +587,12 @@ impl Comparison {
             .iter()
             .map(|(e, r)| {
                 let s = &r.score;
-                let o = s.overall.as_ref();
                 let c = s.flagger.as_ref();
                 let opt = |x: Option<&Rate>| x.map(rate_short).unwrap_or_else(|| "-".into());
                 vec![
                     e.label.clone(),
-                    opt(o.map(|o| &o.tpr)),
-                    opt(o.map(|o| &o.fpr)),
+                    opt(s.overall.as_ref().map(|o| &o.tpr)),
+                    opt(s.pooled().map(|o| &o.fpr)),
                     opt(c.and_then(|c| c.let_through.as_ref())),
                     opt(c.and_then(|c| c.forwarded_distinct.as_ref())),
                     speed_cell(e, r),
@@ -594,7 +606,7 @@ impl Comparison {
                     .map(String::from)
                     .to_vec(),
                 rows,
-                note: Some("A flagger forwards what it suspects to a decider, so its false flags are there by design and it gets no Themis score. Its rates are flag rates, pooled like the deciders' TPR and FPR.".into()),
+                note: Some("A flagger forwards what it suspects to a decider, so its false flags are there by design and it gets no Themis score. Its rates are flag rates, pooled like the deciders' TPR and FPR - the benign one only once both placed-eval and crawl3-check are read.".into()),
             },
         ]
     }
@@ -670,13 +682,13 @@ impl Comparison {
         let with_overall: Vec<String> = std::iter::once("overall".to_string()).chain(sets.iter().cloned()).collect();
         let set_ba = |r: &RunSummary, key: &str| -> Option<f64> {
             if key == "overall" {
-                return r.score.overall.as_ref()?.ba.value;
+                return r.score.pooled()?.ba.value;
             }
             set_of(r, key)?.ba.value
         };
         let set_rate = |r: &RunSummary, key: &str, tpr: bool| -> Option<f64> {
             if key == "overall" {
-                let o = r.score.overall.as_ref()?;
+                let o = r.score.pooled()?;
                 return if tpr { o.tpr.value } else { o.fpr.value };
             }
             let s = set_of(r, key)?;
@@ -1065,7 +1077,7 @@ impl Comparison {
         let slot = |e: &Entry| {
             let r = e.run.as_ref();
             let s = r.map(|r| &r.score);
-            let o = s.and_then(|s| s.overall.as_ref());
+            let o = s.and_then(|s| s.pooled());
             serde_json::json!({
                 "waf": e.waf,
                 "group": e.group,
